@@ -307,14 +307,7 @@ public class FunctionPanelController {
         if (dialog == null || !dialog.isShowing()) {
             return;
         }
-        dismissFontPickerDialog();
-        dismissOptionPicker();
         dismissFontSizePopup();
-        dismissCommentPickerPage();
-        dismissChartPickerPage();
-        dismissWatermarkSettingsPage();
-        dismissPaperSizePickerPage();
-        dismissTablePickerPage();
         if (shapePicker != null) {
             shapePicker.onConfigurationChanged();
         }

@@ -21,6 +21,7 @@ class WriterEditorSheet {
 	private readonly title: HTMLElement;
 	private readonly closeButton: HTMLButtonElement;
 	private readonly onClose?: () => void;
+	private readonly viewport: MobileDocumentPanelViewport;
 
 	constructor(
 		title: string,
@@ -36,6 +37,7 @@ class WriterEditorSheet {
 			(editMode ? ' writer-function-sheet--edit' : '') +
 			(subPage ? ' writer-function-sheet--overlay-sub' : '');
 		this.root.setAttribute('role', 'presentation');
+		this.viewport = new MobileDocumentPanelViewport(this.root);
 		this.root.onclick = (event) => {
 			if (event.target === this.root) {
 				this.close();
@@ -115,6 +117,7 @@ class WriterEditorSheet {
 		if (!this.root.parentElement) {
 			document.body.appendChild(this.root);
 		}
+		this.viewport.open();
 		this.closeButton.focus();
 	}
 
@@ -122,6 +125,7 @@ class WriterEditorSheet {
 		if (!this.root.isConnected) {
 			return;
 		}
+		this.viewport.close();
 		this.root.remove();
 		if (this.onClose) {
 			this.onClose();

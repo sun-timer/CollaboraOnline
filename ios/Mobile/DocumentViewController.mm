@@ -122,6 +122,8 @@ public:
     NSString *aiFullText;
     CGFloat keyboardHeight;
     BOOL keyboardVisibleForCanvas;
+    BOOL assistantVisible;
+    BOOL assistantChromeHidden;
     BOOL keyboardTransitionActive;
     NSInteger keyboardTransitionDepth;
     AIService *aiService;
@@ -288,6 +290,7 @@ static BOOL isExternalKeyboardAttached()
 // 右侧黑色勾号；箭头继续发送 Shift+Tab/Tab，勾号收起键盘。除修复可复现的 bug 外，
 // 禁止因风格偏好改成系统分组按钮、玻璃效果或蓝色按钮。
 - (UIView *)documentKeyboardAccessory {
+    if (assistantChromeHidden) return nil;
     if (documentKeyboardAccessory) return documentKeyboardAccessory;
     UIView *bar = [[UIView alloc] initWithFrame:CGRectMake(0, 0, UIScreen.mainScreen.bounds.size.width, 64)];
     bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -966,6 +969,7 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
 - (void)updateSlideshowOrientation:(BOOL)active {
     UIWindow *window = self.viewIfLoaded.window ?: orientationWindow;
     if (window) orientationWindow = window;
+    if ([(AppDelegate *)UIApplication.sharedApplication.delegate orientationPolicyForWindow:window] == MobileOrientationPolicyHome) return;
     [(AppDelegate *)UIApplication.sharedApplication.delegate setSlideshowActive:active forWindow:window];
 }
 
@@ -973,6 +977,23 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     if (notification.object != self.viewIfLoaded.window.windowScene || isClosing) return;
     [self.webView evaluateJavaScript:@"window.__iosSyncSlideshowOrientation && window.__iosSyncSlideshowOrientation(true)"
         completionHandler:nil];
+}
+
+- (void)updateAssistantChrome {
+    BOOL hidden = assistantVisible && self.view.bounds.size.width > self.view.bounds.size.height;
+    if (hidden == assistantChromeHidden) return;
+    assistantChromeHidden = hidden;
+    bottomToolbarContainer.hidden = hidden;
+    if (self.webView && webViewBottomConstraint) {
+        webViewBottomConstraint.active = NO;
+        webViewBottomConstraint = [self.webView.bottomAnchor constraintEqualToAnchor:
+            (hidden ? self.view.keyboardLayoutGuide.topAnchor : bottomToolbarContainer.topAnchor)];
+        webViewBottomConstraint.active = YES;
+    }
+    UIView *contentView = self.webView ? FindSubviewWithClassName(self.webView, @"WKContentView") : nil;
+    if (contentView.isFirstResponder) [contentView reloadInputViews];
+    [self.view setNeedsLayout];
+    [self.view layoutIfNeeded];
 }
 
 - (void)installDocumentWebView {
@@ -986,6 +1007,18 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     [userContentController addScriptMessageHandler:self name:@"debug"];
     [userContentController addScriptMessageHandler:self name:@"lok"];
     [userContentController addScriptMessageHandler:self name:@"error"];
+    [userContentController addScriptMessageHandler:self name:@"assistantChrome"];
+    NSString *assistantChromeScript =
+        @"(function(){let previous;function sync(){"
+         "const marker=document.querySelector('.mobile-ai-assistant-clear');"
+         "const visible=!!(marker&&marker.closest('.mobile-ai-sheet-root'));"
+         "if(visible!==previous){previous=visible;"
+         "window.webkit.messageHandlers.assistantChrome.postMessage(visible);}}"
+         "new MutationObserver(sync).observe(document.documentElement,{childList:true,subtree:true});"
+         "sync();})();";
+    [userContentController addUserScript:[[WKUserScript alloc] initWithSource:assistantChromeScript
+        injectionTime:WKUserScriptInjectionTimeAtDocumentEnd forMainFrameOnly:YES]];
+
     if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
         [userContentController addScriptMessageHandler:self name:@"slideshowOrientation"];
         NSString *orientationScript =
@@ -1536,7 +1569,9 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
 }
 
 - (void)tearDownWebView {
-    [self updateSlideshowOrientation:NO];
+    assistantVisible = NO;
+    [self updateAssistantChrome];
+    [(AppDelegate *)UIApplication.sharedApplication.delegate setOrientationPolicy:MobileOrientationPolicyHome forWindow:(self.viewIfLoaded.window ?: orientationWindow)];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:UISceneDidActivateNotification object:nil];
     [self hideWriterCommentInfoClearingWebState];
     if (self.webView == nil) {
@@ -1545,6 +1580,7 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     [self.webView.configuration.userContentController removeScriptMessageHandlerForName:@"debug"];
     [self.webView.configuration.userContentController removeScriptMessageHandlerForName:@"lok"];
     [self.webView.configuration.userContentController removeScriptMessageHandlerForName:@"error"];
+    [self.webView.configuration.userContentController removeScriptMessageHandlerForName:@"assistantChrome"];
     [self.webView.configuration.userContentController removeScriptMessageHandlerForName:@"slideshowOrientation"];
     [self.webView.configuration.userContentController removeScriptMessageHandlerForName:@"nativeBridge"];
     [self.webView.configuration.userContentController removeScriptMessageHandlerForName:@"aiConfiguration"];
@@ -1667,7 +1703,7 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
         return;
     }
     isClosing = YES;
-    [self updateSlideshowOrientation:NO];
+    [(AppDelegate *)UIApplication.sharedApplication.delegate setOrientationPolicy:MobileOrientationPolicyHome forWindow:(self.viewIfLoaded.window ?: orientationWindow)];
     documentOpenGeneration++;
     documentOpeningEpoch++;
     [self hideDocumentOpeningState];
@@ -1751,6 +1787,7 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     LOG_TRC("didFinishNavigation: " << [[navigation description] UTF8String]
             << " url=" << [[webView.URL.absoluteString description] UTF8String]);
     [self notifyWebViewAiConversationDocumentReady];
+    [self syncDocumentWindowGeometry];
     [self syncIosNativeEditingFlag];
     if ([self isDocumentOpeningStateVisible]) {
         // The new page is committed. Earlier "visible" results belong to the
@@ -2543,6 +2580,14 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     int rc;
     struct pollfd p;
 
+    if ([message.name isEqualToString:@"assistantChrome"]) {
+        if (message.webView == self.webView && message.frameInfo.isMainFrame && !isClosing && message.body &&
+            CFGetTypeID((__bridge CFTypeRef)message.body) == CFBooleanGetTypeID()) {
+            assistantVisible = [message.body boolValue];
+            [self updateAssistantChrome];
+        }
+        return;
+    }
     if ([message.name isEqualToString:@"slideshowOrientation"]) {
         if (message.webView == self.webView && message.frameInfo.isMainFrame && !isClosing && message.body &&
             CFGetTypeID((__bridge CFTypeRef)message.body) == CFBooleanGetTypeID()) {
@@ -3496,6 +3541,15 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
     [self sendToolbarJavaScript:@"if(window.app&&app.map&&typeof app.map.invalidateSize==='function'){app.map.invalidateSize();}"];
 }
 
+- (void)syncDocumentWindowGeometry {
+    [self updateAssistantChrome];
+    BOOL landscape = self.view.bounds.size.width > self.view.bounds.size.height;
+    [self sendToolbarJavaScript:[NSString stringWithFormat:
+        @"window.__coolDocumentWindowLandscape=%@;window.dispatchEvent(new Event('resize'));"
+         "if(window.app&&app.map&&typeof app.map.invalidateSize==='function'){app.map.invalidateSize();}",
+        landscape ? @"true" : @"false"]];
+}
+
 - (void)viewWillTransitionToSize:(CGSize)size
        withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator
 {
@@ -3504,9 +3558,7 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
         [topToolbarController relayout];
         [bottomToolbarController relayout];
     } completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
-        [self sendToolbarJavaScript:
-            @"window.dispatchEvent(new Event('resize'));"
-             "if(window.app&&app.map&&typeof app.map.invalidateSize==='function'){app.map.invalidateSize();}"];
+        [self syncDocumentWindowGeometry];
     }];
 }
 
@@ -3938,6 +3990,9 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
 - (void)viewDidAppear:(BOOL)animated
 {
     [super viewDidAppear:animated];
+    [(AppDelegate *)UIApplication.sharedApplication.delegate setOrientationPolicy:(aiDrawer.open ? MobileOrientationPolicyHome : MobileOrientationPolicyDocument) forWindow:self.view.window];
+    [self updateSlideshowOrientation:NO];
+    [self.webView evaluateJavaScript:@"window.__iosSyncSlideshowOrientation && window.__iosSyncSlideshowOrientation(true)" completionHandler:nil];
     documentPageDidAppear = YES;
     [self refreshOpenDocumentCount];
     [self scheduleDocumentCanvasRecover];
@@ -5135,7 +5190,7 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
         return;
     }
     isClosing = YES;
-    [self updateSlideshowOrientation:NO];
+    [(AppDelegate *)UIApplication.sharedApplication.delegate setOrientationPolicy:MobileOrientationPolicyHome forWindow:(self.viewIfLoaded.window ?: orientationWindow)];
     [impressOutlineOverlay dismiss];
     [impressTypesetOverlay dismiss];
 

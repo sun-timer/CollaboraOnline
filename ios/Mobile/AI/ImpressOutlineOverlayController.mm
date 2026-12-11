@@ -1,3 +1,4 @@
+#import "MobileDocumentPanelLayout.h"
 // -*- Mode: ObjC; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*-
 /*
  * Copyright the Collabora Online contributors.
@@ -461,16 +462,24 @@ static NSString *PptxOutlineText(id value) {
     body.axis = UILayoutConstraintAxisVertical;
     body.translatesAutoresizingMaskIntoConstraints = NO;
     [self.panel addSubview:header];
-    [self.panel addSubview:body];
+    UIScrollView *bodyScroll = [UIScrollView new];
+    bodyScroll.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.panel addSubview:bodyScroll];
+    [bodyScroll addSubview:body];
     [NSLayoutConstraint activateConstraints:@[
         [header.topAnchor constraintEqualToAnchor:self.panel.topAnchor constant:12],
         [header.leadingAnchor constraintEqualToAnchor:self.panel.leadingAnchor constant:12],
         [header.trailingAnchor constraintEqualToAnchor:self.panel.trailingAnchor constant:-12],
         [header.heightAnchor constraintEqualToConstant:36],
-        [body.topAnchor constraintEqualToAnchor:header.bottomAnchor constant:12],
-        [body.leadingAnchor constraintEqualToAnchor:self.panel.leadingAnchor constant:16],
-        [body.trailingAnchor constraintEqualToAnchor:self.panel.trailingAnchor constant:-16],
-        [body.bottomAnchor constraintEqualToAnchor:self.panel.bottomAnchor constant:-16],
+        [bodyScroll.topAnchor constraintEqualToAnchor:header.bottomAnchor constant:12],
+        [bodyScroll.leadingAnchor constraintEqualToAnchor:self.panel.leadingAnchor constant:16],
+        [bodyScroll.trailingAnchor constraintEqualToAnchor:self.panel.trailingAnchor constant:-16],
+        [bodyScroll.bottomAnchor constraintEqualToAnchor:self.panel.bottomAnchor constant:-16],
+        [body.topAnchor constraintEqualToAnchor:bodyScroll.contentLayoutGuide.topAnchor],
+        [body.leadingAnchor constraintEqualToAnchor:bodyScroll.contentLayoutGuide.leadingAnchor],
+        [body.trailingAnchor constraintEqualToAnchor:bodyScroll.contentLayoutGuide.trailingAnchor],
+        [body.bottomAnchor constraintEqualToAnchor:bodyScroll.contentLayoutGuide.bottomAnchor],
+        [body.widthAnchor constraintEqualToAnchor:bodyScroll.frameLayoutGuide.widthAnchor],
     ]];
 }
 
@@ -556,13 +565,25 @@ static NSString *PptxOutlineText(id value) {
         self.overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         [hostView addSubview:self.overlay];
         if (!self.panelPinned) {
-            [NSLayoutConstraint activateConstraints:@[
+            NSLayoutConstraint *preferredHeight = [self.panel.heightAnchor constraintEqualToConstant:560];
+            preferredHeight.priority = 750;
+            NSLayoutConstraint *centerY = [self.panel.centerYAnchor constraintEqualToAnchor:self.overlay.centerYAnchor];
+            centerY.priority = 750;
+            NSLayoutConstraint *width = [self.panel.widthAnchor constraintEqualToConstant:670];
+            width.priority = 750;
+            NSArray<NSLayoutConstraint *> *portrait = @[
+                preferredHeight,
+                [self.panel.topAnchor constraintGreaterThanOrEqualToAnchor:self.overlay.safeAreaLayoutGuide.topAnchor constant:12],
+                [self.panel.bottomAnchor constraintLessThanOrEqualToAnchor:self.overlay.keyboardLayoutGuide.topAnchor constant:-12],
                 [self.panel.centerXAnchor constraintEqualToAnchor:self.overlay.centerXAnchor],
-                [self.panel.centerYAnchor constraintEqualToAnchor:self.overlay.centerYAnchor],
-                [self.panel.widthAnchor constraintEqualToAnchor:self.overlay.widthAnchor constant:-48],
-                [self.panel.widthAnchor constraintLessThanOrEqualToConstant:670],
+                centerY,
+                width,
+                [self.panel.widthAnchor constraintLessThanOrEqualToAnchor:self.overlay.widthAnchor constant:-48],
                 [self.panel.heightAnchor constraintLessThanOrEqualToAnchor:self.overlay.heightAnchor multiplier:0.92],
-            ]];
+            ];
+            if ([self.host isKindOfClass:NSClassFromString(@"DocumentViewController")])
+                MobileTrackDocumentPanel(self.panel, self.overlay, portrait);
+            else [NSLayoutConstraint activateConstraints:portrait];
             self.panelPinned = YES;
         }
     }

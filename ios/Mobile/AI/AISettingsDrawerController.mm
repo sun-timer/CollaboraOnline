@@ -1,3 +1,4 @@
+#import "AppDelegate.h"
 // -*- Mode: ObjC++; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*-
 /*
  * Copyright the Collabora Online contributors.
@@ -58,6 +59,8 @@ static NSString *const kProfileNameKey = @"USER_PROFILE_NAME";
 static NSString *const kAvatarFileName = @"ai_profile_avatar.jpg";
 
 @interface AISettingsDrawerController () <UITextFieldDelegate, UIGestureRecognizerDelegate>
+@property (nonatomic) MobileOrientationPolicy previousOrientationPolicy;
+@property (nonatomic) BOOL orientationCaptured;
 @property (weak, nonatomic) UIViewController *host;
 @property (strong, nonatomic, readwrite) UIScreenEdgePanGestureRecognizer *edgePanGesture;
 @property (strong, nonatomic) AIModelConfigStore *modelStore;
@@ -877,6 +880,7 @@ static UIImage *AIDrawerScaledIcon(UIImage *image, CGFloat side) {
     CGFloat width = self.panelView.bounds.size.width;
     CGFloat x = [gesture translationInView:self.host.view].x;
     if (gesture.state == UIGestureRecognizerStateBegan) {
+        [self capturePhoneOrientation];
         [self.host.view endEditing:YES];
         WKWebView *hostWebView = [self.host respondsToSelector:@selector(webView)] ? [self.host valueForKey:@"webView"] : nil;
         [hostWebView evaluateJavaScript:@"if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();" completionHandler:nil];
@@ -896,7 +900,16 @@ static UIImage *AIDrawerScaledIcon(UIImage *image, CGFloat side) {
     }
 }
 
+- (void)capturePhoneOrientation {
+    if (self.orientationCaptured) return;
+    AppDelegate *appDelegate = (AppDelegate *)UIApplication.sharedApplication.delegate;
+    self.previousOrientationPolicy = [appDelegate orientationPolicyForWindow:self.host.view.window];
+    self.orientationCaptured = YES;
+    [appDelegate setOrientationPolicy:MobileOrientationPolicyHome forWindow:self.host.view.window];
+}
+
 - (void)openDrawer {
+    [self capturePhoneOrientation];
     [self.host.view endEditing:YES];
     WKWebView *hostWebView = [self.host respondsToSelector:@selector(webView)] ? [self.host valueForKey:@"webView"] : nil;
     [hostWebView evaluateJavaScript:@"if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();" completionHandler:nil];
@@ -926,6 +939,10 @@ static UIImage *AIDrawerScaledIcon(UIImage *image, CGFloat side) {
     } completion:^(BOOL finished) {
         self.open = NO;
         self.view.userInteractionEnabled = NO;
+        if (self.orientationCaptured) {
+            [(AppDelegate *)UIApplication.sharedApplication.delegate setOrientationPolicy:self.previousOrientationPolicy forWindow:self.host.view.window];
+            self.orientationCaptured = NO;
+        }
     }];
 }
 

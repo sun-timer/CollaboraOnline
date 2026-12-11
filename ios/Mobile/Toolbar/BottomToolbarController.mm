@@ -219,23 +219,7 @@ static UIControl *toolbarItem(NSString *iconName, NSString *title, NSInteger tag
     NSArray<NSArray<NSString *> *> *items =
         isPreview ? [self previewItems] : [self editItemsForDocumentType];
 
-    if (isPreview) {
-        self.itemsStack.distribution = UIStackViewDistributionFillEqually;
-        self.scrollView.scrollEnabled = NO;
-        self.scrollView.contentInset = UIEdgeInsetsZero;
-        if (self.previewEqualWidthConstraint == nil) {
-            self.previewEqualWidthConstraint =
-                [self.itemsStack.widthAnchor constraintEqualToAnchor:self.scrollView.frameLayoutGuide.widthAnchor];
-        }
-        self.previewEqualWidthConstraint.active = YES;
-    } else {
-        self.itemsStack.distribution = UIStackViewDistributionFill;
-        self.scrollView.scrollEnabled = YES;
-        self.scrollView.contentInset = UIEdgeInsetsMake(0.0, 10.0, 0.0, 10.0);
-        if (self.previewEqualWidthConstraint != nil) {
-            self.previewEqualWidthConstraint.active = NO;
-        }
-    }
+    [self updateItemDistributionForCount:items.count];
 
     for (NSArray<NSString *> *definition in items) {
         UIControl *item = toolbarItem(definition[0], definition[1], definition[2].integerValue);
@@ -299,8 +283,30 @@ static UIControl *toolbarItem(NSString *iconName, NSString *title, NSInteger tag
     }
 }
 
+- (void)updateItemDistributionForCount:(NSUInteger)count
+{
+    if (self.mode == IOSBottomToolbarModePreview || self.view.bounds.size.width >= count * 72.0 + 20.0) {
+        self.itemsStack.distribution = UIStackViewDistributionFillEqually;
+        self.scrollView.scrollEnabled = NO;
+        self.scrollView.contentInset = UIEdgeInsetsZero;
+        if (self.previewEqualWidthConstraint == nil) {
+            self.previewEqualWidthConstraint =
+                [self.itemsStack.widthAnchor constraintEqualToAnchor:self.scrollView.frameLayoutGuide.widthAnchor];
+        }
+        self.previewEqualWidthConstraint.active = YES;
+    } else {
+        self.itemsStack.distribution = UIStackViewDistributionFill;
+        self.scrollView.scrollEnabled = YES;
+        self.scrollView.contentInset = UIEdgeInsetsMake(0.0, 10.0, 0.0, 10.0);
+        if (self.previewEqualWidthConstraint != nil) {
+            self.previewEqualWidthConstraint.active = NO;
+        }
+    }
+}
+
 - (void)relayout
 {
+    [self updateItemDistributionForCount:self.itemsStack.arrangedSubviews.count];
     [self.view setNeedsLayout];
     [self.view layoutIfNeeded];
 }

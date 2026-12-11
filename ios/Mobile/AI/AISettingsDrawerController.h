@@ -12,6 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface AISettingsDrawerController : UIViewController
 
 @property (strong, nonatomic, readonly) UIScreenEdgePanGestureRecognizer *edgePanGesture;
+@property (nonatomic, readonly) BOOL open;
 
 + (instancetype)attachToHost:(UIViewController *)host;
 - (void)openDrawer;

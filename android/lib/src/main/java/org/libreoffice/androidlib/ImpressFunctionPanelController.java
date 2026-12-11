@@ -475,17 +475,7 @@ public class ImpressFunctionPanelController {
         if (dialog == null || !dialog.isShowing()) {
             return;
         }
-        dismissSecondaryListPanel();
         dismissFontSizePopup();
-        dismissFontColorPickerPage();
-        dismissSolidColorPickerPage();
-        dismissChartPickerPage();
-        dismissHighlightPickerPage();
-        dismissHyperlinkPickerPage();
-        dismissTablePickerPage();
-        dismissCommentPickerPage();
-        dismissReviewCommentPickerPage();
-        dismissSlideOptionPicker();
         if (shapePickerController != null) {
             shapePickerController.onConfigurationChanged();
         }

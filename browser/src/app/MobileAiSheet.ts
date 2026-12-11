@@ -1,3 +1,117 @@
+/** Tracks the usable App viewport without rebuilding a panel or its inputs. */
+class MobileDocumentPanelViewport {
+	private nativeHeight?: number;
+	private nativeVisibleHeight?: number;
+	private listening = false;
+	private readonly refresh = (): void => this.update();
+	private readonly keyboard = (event: Event): void => {
+		const detail = (event as CustomEvent).detail;
+		if (
+			!detail ||
+			!Number.isFinite(detail.webViewHeight) ||
+			detail.webViewHeight <= 0 ||
+			!Number.isFinite(detail.visibleHeight)
+		)
+			return;
+		this.nativeHeight = detail.webViewHeight;
+		this.nativeVisibleHeight = Math.max(0, detail.visibleHeight);
+		this.update();
+	};
+	private readonly rotate = (): void => {
+		this.nativeHeight = this.nativeVisibleHeight = undefined;
+		this.update();
+	};
+	private readonly focus = (event: Event): void => {
+		const target = event.target;
+		if (!(target instanceof window.HTMLElement)) return;
+		const schedule =
+			window.requestAnimationFrame?.bind(window) ??
+			((callback: FrameRequestCallback) => window.setTimeout(callback, 0));
+		schedule(() => {
+			if (!this.listening || !this.root.contains(target)) return;
+			const panel = this.root.querySelector<HTMLElement>(
+				'.writer-function-sheet__body, .mobile-ai-sheet-body, .writer-find-sheet__main',
+			);
+			if (!panel || !panel.contains(target)) return;
+			const field = target.getBoundingClientRect();
+			const bounds = panel.getBoundingClientRect();
+			if (field.bottom > bounds.bottom - 8)
+				panel.scrollTop += field.bottom - bounds.bottom + 8;
+			else if (field.top < bounds.top + 8)
+				panel.scrollTop -= bounds.top - field.top + 8;
+		});
+	};
+
+	private readonly root: HTMLElement;
+	constructor(root: HTMLElement) {
+		this.root = root;
+	}
+
+	open(): void {
+		const appWindow = window as any;
+		if (
+			this.listening ||
+			!(appWindow.ThisIsTheiOSApp || appWindow.ThisIsTheAndroidApp)
+		)
+			return;
+		this.listening = true;
+		window.addEventListener('resize', this.refresh);
+		window.addEventListener('orientationchange', this.rotate);
+		window.addEventListener('cool-ios-keyboard-frame', this.keyboard);
+		window.visualViewport?.addEventListener('resize', this.refresh);
+		window.visualViewport?.addEventListener('scroll', this.refresh);
+		this.root.addEventListener('focusin', this.focus);
+		this.update();
+	}
+
+	close(): void {
+		this.listening = false;
+		window.removeEventListener('resize', this.refresh);
+		window.removeEventListener('orientationchange', this.rotate);
+		window.removeEventListener('cool-ios-keyboard-frame', this.keyboard);
+		window.visualViewport?.removeEventListener('resize', this.refresh);
+		window.visualViewport?.removeEventListener('scroll', this.refresh);
+		this.root.removeEventListener('focusin', this.focus);
+		this.nativeHeight = this.nativeVisibleHeight = undefined;
+	}
+
+	private update(): void {
+		if (!this.listening) return;
+		const viewport = window.visualViewport;
+		const top = Math.max(0, viewport?.offsetTop ?? 0);
+		let bottom = viewport
+			? viewport.offsetTop + viewport.height
+			: window.innerHeight;
+		if (this.nativeHeight && this.nativeVisibleHeight !== undefined)
+			bottom = Math.min(
+				bottom,
+				(this.nativeVisibleHeight * window.innerHeight) / this.nativeHeight,
+			);
+		const angle = (window as any).orientation;
+		const nativeLandscape = (window as any).__coolDocumentWindowLandscape;
+		const landscape =
+			typeof nativeLandscape === 'boolean' ? nativeLandscape :
+			typeof angle === 'number'
+				? Math.abs(angle) === 90
+				: window.screen?.orientation?.type
+					? window.screen.orientation.type.startsWith('landscape')
+					: window.innerWidth > window.innerHeight;
+		this.root.classList.add('mobile-document-panel-viewport');
+		this.root.classList.toggle(
+			'mobile-document-panel-viewport--landscape',
+			landscape,
+		);
+		this.root.style.setProperty('--document-panel-top', `${top}px`);
+		this.root.style.setProperty(
+			'--document-panel-height',
+			`${Math.max(0, bottom - top)}px`,
+		);
+		const active = document.activeElement;
+		if (active && this.root.contains(active))
+			this.focus({ target: active } as unknown as Event);
+	}
+}
+
 /*
  * Shared Browser BottomSheet-like surface for mobile AI UI.
  */
@@ -8,6 +122,7 @@ interface MobileAiSheetOptions {
 	title: string;
 	/** Android WAI 居中圆角卡；默认 bottom 为 AI 助手/功能列表底 sheet */
 	presentation?: MobileAiSheetPresentation;
+	landscapePresentation?: 'wide' | 'side' | 'center';
 	/** Adapt this sheet to the iOS Calc assistant keyboard viewport. */
 	keyboardAvoidance?: boolean | (() => boolean);
 	/** writer 头图（MobileAiOperationIcons），与 Android 40dp 任务图标一致 */
@@ -33,6 +148,7 @@ const MOBILE_AI_CLOSE_SVG =
 	'</svg>';
 
 class MobileAiSheet {
+	private readonly documentViewport: MobileDocumentPanelViewport;
 	readonly root: HTMLDivElement;
 	readonly panel: HTMLDivElement;
 	readonly body: HTMLDivElement;
@@ -102,8 +218,10 @@ class MobileAiSheet {
 				: () => !!options.keyboardAvoidance;
 		const writer = options.presentation === 'writer';
 		this.root = document.createElement('div');
+		this.documentViewport = new MobileDocumentPanelViewport(this.root);
 		this.root.setAttribute('role', 'presentation');
 		this.root.setAttribute('data-cool-mobile-ai-ui', '1');
+		this.root.dataset.landscapePresentation = options.landscapePresentation || (writer ? 'center' : 'side');
 		this.root.className =
 			'mobile-ai-sheet-root' +
 			(writer ? ' mobile-ai-sheet-root--writer' : '');
@@ -230,6 +348,7 @@ class MobileAiSheet {
 			document.body.appendChild(this.root);
 		}
 		this.bindKeyboardViewport();
+		this.documentViewport.open();
 		if (!focusElement) {
 			return;
 		}
@@ -242,6 +361,7 @@ class MobileAiSheet {
 	}
 
 	close(): void {
+		this.documentViewport.close();
 		const active = document.activeElement as HTMLElement | null;
 		if (active && this.root.contains(active) && typeof active.blur === 'function') {
 			active.blur();

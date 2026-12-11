@@ -7,13 +7,19 @@
 
 #import <UIKit/UIKit.h>
 
-#import <LibreOfficeKit/LibreOfficeKit.h>
+typedef NS_ENUM(NSInteger, MobileOrientationPolicy) {
+    MobileOrientationPolicyHome,
+    MobileOrientationPolicyDocument,
+    MobileOrientationPolicySlideshow
+};
 
 @interface AppDelegate : UIResponder <UIApplicationDelegate>
 
 @property (strong, nonatomic) UIWindow *window;
 
 // Window-specific so a document cannot change another scene's orientation.
+- (MobileOrientationPolicy)orientationPolicyForWindow:(UIWindow *)window;
+- (void)setOrientationPolicy:(MobileOrientationPolicy)policy forWindow:(UIWindow *)window;
 - (void)setSlideshowActive:(BOOL)active forWindow:(UIWindow *)window;
 
 @end

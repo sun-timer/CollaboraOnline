@@ -1,3 +1,4 @@
+#import "MobileDocumentPanelLayout.h"
 // -*- Mode: ObjC; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*-
 /*
  * Copyright the Collabora Online contributors.
@@ -191,12 +192,12 @@ static UIColor *WriterAIColorAccent(void) {
     self.translatesAutoresizingMaskIntoConstraints = NO;
     self.alpha = 0;
     [parent addSubview:self];
-    [NSLayoutConstraint activateConstraints:@[
+    MobileTrackDocumentPanel(self, parent, @[
         [self.leadingAnchor constraintEqualToAnchor:parent.leadingAnchor],
         [self.trailingAnchor constraintEqualToAnchor:parent.trailingAnchor],
         [self.bottomAnchor constraintEqualToAnchor:parent.bottomAnchor constant:-inset],
         [self.heightAnchor constraintEqualToConstant:420],
-    ]];
+    ]);
     [UIView animateWithDuration:0.28 animations:^{
         self.alpha = 1;
     }];
@@ -321,10 +322,22 @@ static UIColor *WriterAIColorAccent(void) {
     actionRow.distribution = UIStackViewDistributionFillEqually;
     [_card addSubview:actionRow];
 
+    NSLayoutConstraint *textHeight = [_textView.heightAnchor constraintEqualToConstant:180];
+    textHeight.priority = 750;
+    textHeight.active = YES;
+    [_textView.heightAnchor constraintGreaterThanOrEqualToConstant:0].active = YES;
+    NSLayoutConstraint *centerY = [_card.centerYAnchor constraintEqualToAnchor:self.centerYAnchor];
+    centerY.priority = 750;
+    NSLayoutConstraint *width = [_card.widthAnchor constraintEqualToConstant:420];
+    width.priority = 750;
+    MobileTrackCenteredDocumentPanel(_card, self, @[
+        [_card.centerXAnchor constraintEqualToAnchor:self.centerXAnchor], centerY, width,
+        [_card.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.safeAreaLayoutGuide.leadingAnchor constant:20],
+        [_card.trailingAnchor constraintLessThanOrEqualToAnchor:self.safeAreaLayoutGuide.trailingAnchor constant:-20],
+        [_card.topAnchor constraintGreaterThanOrEqualToAnchor:self.safeAreaLayoutGuide.topAnchor constant:12],
+        [_card.bottomAnchor constraintLessThanOrEqualToAnchor:self.keyboardLayoutGuide.topAnchor constant:-12],
+    ]);
     [NSLayoutConstraint activateConstraints:@[
-        [_card.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
-        [_card.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-        [_card.widthAnchor constraintEqualToConstant:MIN(parent.bounds.size.width - 40, 420)],
         [titleLabel.topAnchor constraintEqualToAnchor:_card.topAnchor constant:20],
         [titleLabel.centerXAnchor constraintEqualToAnchor:_card.centerXAnchor],
         [closeBtn.centerYAnchor constraintEqualToAnchor:titleLabel.centerYAnchor],
@@ -337,7 +350,7 @@ static UIColor *WriterAIColorAccent(void) {
         [_textView.topAnchor constraintEqualToAnchor:_statusLabel.bottomAnchor constant:8],
         [_textView.leadingAnchor constraintEqualToAnchor:_card.leadingAnchor constant:16],
         [_textView.trailingAnchor constraintEqualToAnchor:_card.trailingAnchor constant:-16],
-        [_textView.heightAnchor constraintEqualToConstant:180],
+
         [actionRow.topAnchor constraintEqualToAnchor:_textView.bottomAnchor constant:12],
         [actionRow.leadingAnchor constraintEqualToAnchor:_card.leadingAnchor constant:16],
         [actionRow.trailingAnchor constraintEqualToAnchor:_card.trailingAnchor constant:-16],
@@ -477,7 +490,10 @@ static UIColor *WriterAIColorAccent(void) {
     rows.translatesAutoresizingMaskIntoConstraints = NO;
     rows.axis = UILayoutConstraintAxisVertical;
     rows.spacing = 2;
-    [sheet addSubview:rows];
+    UIScrollView *scroll = [UIScrollView new];
+    scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    [sheet addSubview:scroll];
+    [scroll addSubview:rows];
 
     for (NSArray<NSString *> *pair in languages) {
         UIButton *row = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -492,16 +508,27 @@ static UIColor *WriterAIColorAccent(void) {
         [row.heightAnchor constraintEqualToConstant:44].active = YES;
     }
 
-    [NSLayoutConstraint activateConstraints:@[
+    NSLayoutConstraint *languageHeight = [sheet.heightAnchor constraintEqualToConstant:480];
+    languageHeight.priority = 750;
+    MobileTrackDocumentPanel(sheet, self, @[
         [sheet.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
         [sheet.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
-        [sheet.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+        [sheet.bottomAnchor constraintEqualToAnchor:self.keyboardLayoutGuide.topAnchor],
+        languageHeight,
+        [sheet.topAnchor constraintGreaterThanOrEqualToAnchor:self.safeAreaLayoutGuide.topAnchor constant:12],
+    ]);
+    [NSLayoutConstraint activateConstraints:@[
         [title.topAnchor constraintEqualToAnchor:sheet.topAnchor constant:16],
         [title.leadingAnchor constraintEqualToAnchor:sheet.leadingAnchor constant:16],
-        [rows.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8],
-        [rows.leadingAnchor constraintEqualToAnchor:sheet.leadingAnchor],
-        [rows.trailingAnchor constraintEqualToAnchor:sheet.trailingAnchor],
-        [rows.bottomAnchor constraintEqualToAnchor:sheet.bottomAnchor constant:-16],
+        [scroll.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8],
+        [scroll.leadingAnchor constraintEqualToAnchor:sheet.leadingAnchor],
+        [scroll.trailingAnchor constraintEqualToAnchor:sheet.trailingAnchor],
+        [scroll.bottomAnchor constraintEqualToAnchor:sheet.bottomAnchor constant:-16],
+        [rows.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor],
+        [rows.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor],
+        [rows.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor],
+        [rows.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor],
+        [rows.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor],
     ]];
 
     [UIView animateWithDuration:0.2 animations:^{

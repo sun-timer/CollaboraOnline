@@ -2235,12 +2235,13 @@ public class LOActivity extends AppCompatActivity {
         ensureBottomToolbarController().onConfigurationChanged();
         ensureTopToolbarController().onConfigurationChanged();
         notifyWebViewOrientationChanged();
+        if (findReplaceSheetController != null) findReplaceSheetController.onConfigurationChanged();
         repositionAiDialogsOnConfigurationChanged();
     }
 
     /** 横竖屏切换后重算 AI overlay / AlertDialog 尺寸与位置，避免面板漂移到屏外。 */
     private void repositionAiDialogsOnConfigurationChanged() {
-        AiDialogHelper.dismissCompactPanelsOnConfigurationChange();
+        AiDialogHelper.reflowCompactPanelsOnConfigurationChange();
         dismissImpressOptionPopup();
         WaiDropdownPopup.dismissIfShowing();
         View contentRoot = findViewById(android.R.id.content);
@@ -2380,6 +2381,8 @@ public class LOActivity extends AppCompatActivity {
             return;
         }
         final String script = "(function(){try{"
+                + "window.__coolDocumentWindowLandscape=" + (getResources().getConfiguration().orientation
+                    == android.content.res.Configuration.ORIENTATION_LANDSCAPE) + ";"
                 + "var btn=document.getElementById('mobile-edit-button');"
                 + "if(btn&&document.body.classList.contains('android-native-bottom-toolbar')){"
                 + "btn.style.left='';btn.style.top='';btn.style.right='';btn.style.bottom='';"
@@ -5565,6 +5568,7 @@ public class LOActivity extends AppCompatActivity {
             ((ViewGroup) panel).setClipToPadding(false);
             ((ViewGroup) panel).setClipChildren(false);
         }
+        DocumentOverlayInsets.trackLandscapePanel(panel, true);
     }
 
     /** Figma Hug 弹窗：宽度随内容区，高度随内容 Hug（maxHeightDp≤0 时用 {@link AiDialogHelper#MAX_HEIGHT_HUG_DP}）。 */
@@ -5622,6 +5626,7 @@ public class LOActivity extends AppCompatActivity {
             ((ViewGroup) panel).setClipToPadding(false);
             ((ViewGroup) panel).setClipChildren(false);
         }
+        DocumentOverlayInsets.trackLandscapePanel(panel);
     }
 
     private float clamp(float value, float min, float max) {
@@ -8988,6 +8993,7 @@ public class LOActivity extends AppCompatActivity {
                 R.id.doc_top_toolbar_include, R.id.doc_bottom_toolbar);
         impressOutlinePanel.setLayoutParams(lp);
         updateImpressOutlineScrollMaxHeights();
+        DocumentOverlayInsets.trackLandscapePanel(impressOutlinePanel);
     }
 
     private void switchImpressOutlineInputType(String type) {
@@ -14886,11 +14892,12 @@ public class LOActivity extends AppCompatActivity {
         int screenHeight = getResources().getDisplayMetrics().heightPixels;
         int screenWidth = getResources().getDisplayMetrics().widthPixels;
         int orientation = getResources().getConfiguration().orientation;
-        aiPanelDialog.setOnShowListener(dialog -> aiPanelContent.post(() ->
+        aiPanelDialog.setOnShowListener(dialog -> aiPanelContent.post(() -> {
+                DocumentLandscapePanel.setPresentation(aiPanelDialog, "wide");
                 aiPanelController.configureBottomSheet(
                         aiPanelDialog, aiPanelContent, screenHeight, screenWidth, orientation,
-                        this::scheduleAiPanelChromeRefresh,
-                        0)));
+                        this::scheduleAiPanelChromeRefresh, 0);
+        }));
         aiPanelDialog.show();
 
         aiPanelController.installMessageScrollTouchPolicy(aiMessagesScroll, new AiPanelController.ScrollCallbacks() {
@@ -16841,6 +16848,7 @@ public class LOActivity extends AppCompatActivity {
         // 配置 BottomSheet
         int screenHeight = getResources().getDisplayMetrics().heightPixels;
         int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        DocumentLandscapePanel.setPresentation(typesetPreviewSheet, "center");
         aiPanelController.configureBottomSheet(typesetPreviewSheet, sheetView,
                 screenHeight, screenWidth,
                 getResources().getConfiguration().orientation, null,
@@ -17205,6 +17213,7 @@ public class LOActivity extends AppCompatActivity {
     /** 居中定位排版预览 panel（对齐续写浮层）。 */
     private void positionTypesetPreviewPanelCenter() {
         positionAiOverlayPanelCenter(typesetPreviewPanel, true);
+        DocumentOverlayInsets.trackLandscapePanel(typesetPreviewPanel);
     }
 
     /**

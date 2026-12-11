@@ -1,3 +1,4 @@
+#import "MobileDocumentPanelLayout.h"
 #import "ImpressTypesetOverlayController.h"
 #import "ImpressTypesetPlan.h"
 #import "AIService.h"
@@ -102,10 +103,10 @@
     width.priority = UILayoutPriorityDefaultHigh;
     self.panelHeight = [self.panel.heightAnchor constraintEqualToConstant:318.5];
     self.panelHeight.priority = UILayoutPriorityDefaultHigh;
-    [NSLayoutConstraint activateConstraints:@[self.centerY, self.bottomLimit, width, self.panelHeight,
+    MobileTrackDocumentPanel(self.panel, self.overlay, @[self.centerY, self.bottomLimit, width, self.panelHeight,
         [self.panel.centerXAnchor constraintEqualToAnchor:self.overlay.centerXAnchor],
         [self.panel.widthAnchor constraintLessThanOrEqualToAnchor:self.overlay.widthAnchor constant:-40],
-        [self.panel.topAnchor constraintGreaterThanOrEqualToAnchor:self.overlay.safeAreaLayoutGuide.topAnchor constant:16]]];
+        [self.panel.topAnchor constraintGreaterThanOrEqualToAnchor:self.overlay.safeAreaLayoutGuide.topAnchor constant:16]]);
     UILabel *title = [[UILabel alloc] init];
     title.text = @"AI 排版";
     title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightMedium];

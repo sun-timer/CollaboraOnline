@@ -755,15 +755,21 @@ public final class AiDialogHelper {
         return session;
     }
 
-    /** 横屏 AlertDialog / 竖屏 BottomSheet 统一 dismiss（配置变更时调用）。 */
+    /** Active compact panels reflow on configuration changes without losing their input. */
     private static final java.util.List<CompactPanelSession> ACTIVE_COMPACT_PANELS =
             new java.util.concurrent.CopyOnWriteArrayList<>();
 
-    public static void dismissCompactPanelsOnConfigurationChange() {
+    public static void reflowCompactPanelsOnConfigurationChange() {
         for (CompactPanelSession session : ACTIVE_COMPACT_PANELS) {
-            session.dismiss();
+            if (session.alertDialog != null && session.alertDialog.isShowing()) {
+                View root = session.alertDialog.findViewById(android.R.id.content);
+                if (root != null) root.post(() -> applyFlexibleDialogSizeOnConfigurationChange(session.alertDialog, root));
+            } else if (session.bottomSheetDialog != null && session.bottomSheetDialog.isShowing()) {
+                View root = session.bottomSheetDialog.findViewById(android.R.id.content);
+                if (root != null) root.post(() -> BottomSheetAnchorHelper.expandWrapContent(
+                        session.bottomSheetDialog, 0.92f, null));
+            }
         }
-        ACTIVE_COMPACT_PANELS.clear();
     }
 
     private static void trackCompactPanel(CompactPanelSession session) {

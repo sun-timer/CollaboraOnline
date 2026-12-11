@@ -490,13 +490,6 @@ public class CalcFunctionPanelController {
         if (dialog == null || !dialog.isShowing()) {
             return;
         }
-        dismissFontPicker();
-        dismissSubmenuPage();
-        dismissChartPickerPage();
-        dismissHyperlinkPickerPage();
-        dismissColorPickerPage();
-        dismissOptionPickerPage();
-        dismissCommentPickerPage();
         dismissFontSizePopup();
         if (shapePickerController != null) {
             shapePickerController.onConfigurationChanged();

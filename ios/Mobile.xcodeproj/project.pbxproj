@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+        D011A0012026121100000001 /* MobileDocumentPanelLayout.mm in Sources */ = {isa = PBXBuildFile; fileRef = D011A0012026121100000002 /* MobileDocumentPanelLayout.mm */; };
         F01111110000000000000001 /* ImpressTypesetPlan.mm in Sources */ = {isa = PBXBuildFile; fileRef = F01111110000000000000011; };
         F01111110000000000000002 /* ImpressTypesetOverlayController.mm in Sources */ = {isa = PBXBuildFile; fileRef = F01111110000000000000012; };
 		1F957DC22BA8229A006C9E78 /* Util-mobile.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1F957DC12BA82296006C9E78 /* Util-mobile.cpp */; };
@@ -181,6 +182,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+        D011A0012026121100000002 /* MobileDocumentPanelLayout.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MobileDocumentPanelLayout.mm; sourceTree = "<group>"; };
+        D011A0012026121100000003 /* MobileDocumentPanelLayout.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MobileDocumentPanelLayout.h; sourceTree = "<group>"; };
         F01111110000000000000011 /* ImpressTypesetPlan.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = ImpressTypesetPlan.mm; sourceTree = "<group>"; };
         F01111110000000000000012 /* ImpressTypesetOverlayController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = ImpressTypesetOverlayController.mm; sourceTree = "<group>"; };
         F01111110000000000000013 /* ImpressTypesetPlan.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ImpressTypesetPlan.h; sourceTree = "<group>"; };
@@ -2921,6 +2924,8 @@
 				BE5EB5D92140363100E0826C /* ios.mm */,
 				BE00F8922139494E001CE2D4 /* Resources */,
 				BE8D772A2136762500AC58EA /* AppDelegate.h */,
+                D011A0012026121100000002 /* MobileDocumentPanelLayout.mm */,
+                D011A0012026121100000003 /* MobileDocumentPanelLayout.h */,
 				BE8D772B2136762500AC58EA /* AppDelegate.mm */,
 				BE8D77332136762500AC58EA /* CODocument.h */,
 				BE8D77342136762500AC58EA /* CODocument.mm */,
@@ -4314,6 +4319,7 @@
 				CA1C20261022000000000006 /* CalcSheetRenameController.mm in Sources */,
 				CA1C20261022000000000003 /* CalcSheetTabMenuController.mm in Sources */,
 				BE8D772C2136762500AC58EA /* AppDelegate.mm in Sources */,
+                D011A0012026121100000001 /* MobileDocumentPanelLayout.mm in Sources */,
 				AB1201002F000000000000D1 /* Mobile/AI/WriterAIComponents.mm in Sources */,
 				E2B010051026090900000001 /* AboutViewController.mm in Sources */,
 				E2B010091026090900000001 /* HTMLAssetViewController.mm in Sources */,

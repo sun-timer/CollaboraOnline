@@ -1,3 +1,4 @@
+#import "AppDelegate.h"
 // -*- Mode: ObjC++; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*-
 /*
  * Copyright the Collabora Online contributors.
@@ -22,6 +23,12 @@ static UIColor *AboutCardColor(void) {
 @end
 
 @implementation AboutViewController
+
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [(AppDelegate *)UIApplication.sharedApplication.delegate setOrientationPolicy:MobileOrientationPolicyHome forWindow:self.view.window];
+}
 
 - (void)viewDidLoad {
     [super viewDidLoad];

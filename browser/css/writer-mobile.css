@@ -4397,3 +4397,146 @@
 .mobile-ai-image-gallery[data-count='1'] { display: block; aspect-ratio: auto; }
 .mobile-ai-image-gallery[data-count='1'] .mobile-ai-image-candidate { width: 100%; max-height: 320px; }
 .mobile-ai-image-gallery[data-count='1'] img { max-height: 320px; object-fit: contain; }
+
+/* App document panels: preserve one component tree across rotation and IME changes. */
+.mobile-document-panel-viewport {
+	top: var(--document-panel-top, 0px);
+	bottom: auto;
+	height: var(--document-panel-height, 100dvh);
+	box-sizing: border-box;
+}
+.mobile-document-panel-viewport--landscape {
+	align-items: flex-start;
+	justify-content: flex-end;
+	padding: max(12px, env(safe-area-inset-top))
+		max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+		max(12px, env(safe-area-inset-left));
+}
+.mobile-document-panel-viewport--landscape > :is(
+.writer-function-sheet__panel,
+.mobile-ai-sheet-panel,
+.writer-find-sheet__panel
+) {
+	position: relative;
+	inset: auto;
+	flex: 0 1 375px;
+	width: 375px;
+	max-width: 100%;
+	height: auto;
+	max-height: 100%;
+	margin: 0;
+	border-radius: 16px;
+	box-sizing: border-box;
+}
+.mobile-document-panel-viewport--landscape .writer-function-sheet__panel--edit {
+	height: 100%;
+}
+.mobile-document-panel-viewport--landscape
+:is(
+	.writer-function-sheet__body,
+	.mobile-ai-sheet-body,
+	.writer-find-sheet__main,
+	.writer-find-sheet__settings
+) {
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.mobile-document-panel-viewport--landscape
+:is(
+	.writer-function-sheet__header,
+	.mobile-ai-sheet-header,
+	.writer-function-tab-bar
+) {
+	flex-shrink: 0;
+}
+.mobile-document-panel-viewport--landscape .writer-function-sheet__grabber {
+	display: none;
+}
+
+.mobile-document-panel-viewport:not(.mobile-document-panel-viewport--landscape)
+.writer-function-sheet__panel {
+	max-height: 100%;
+}
+.mobile-document-panel-viewport:not(.mobile-document-panel-viewport--landscape)
+.writer-function-sheet__panel--edit {
+	max-height: min(50dvh, 100%);
+}
+.mobile-document-panel-viewport:not(.mobile-document-panel-viewport--landscape)
+.writer-function-sheet__panel--edit:has(
+	.writer-function-subpage-host--active
+) {
+	max-height: min(82dvh, 100%);
+}
+
+/* Dedicated landscape designs override the default right-hand function panel. */
+.mobile-document-panel-viewport--landscape[data-landscape-presentation='wide'],
+.writer-find-sheet.mobile-document-panel-viewport--landscape {
+	align-items: flex-end;
+	justify-content: center;
+	padding-left: env(safe-area-inset-left);
+	padding-right: env(safe-area-inset-right);
+	padding-bottom: env(safe-area-inset-bottom);
+}
+.mobile-document-panel-viewport--landscape[data-landscape-presentation='wide'] > .mobile-ai-sheet-panel,
+.writer-find-sheet.mobile-document-panel-viewport--landscape > .writer-find-sheet__panel {
+	flex: 0 1 100%;
+	width: 100%;
+	max-width: 100%;
+	border-radius: 24px 24px 0 0;
+}
+.mobile-document-panel-viewport--landscape[data-landscape-presentation='wide'] > .mobile-ai-sheet-panel {
+	height: 100%;
+}
+.mobile-document-panel-viewport--landscape[data-landscape-presentation='center'] {
+	align-items: center;
+	justify-content: center;
+}
+.mobile-document-panel-viewport--landscape[data-landscape-presentation='center'] > .mobile-ai-sheet-panel {
+	max-height: min(313px, 100%);
+}
+.writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__main {
+	position: relative;
+}
+.writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__title {
+	visibility: hidden;
+}
+.writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__tabs {
+	position: absolute;
+	top: 12px;
+	left: 29%;
+	width: 42%;
+	height: 38px;
+	margin: 0;
+}
+.writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__section {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+	align-items: center;
+	gap: 8px 16px;
+}
+.writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__section[hidden] {
+	display: none;
+}
+.writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__section > .writer-find-sheet__field {
+	min-width: 0;
+	margin: 0;
+}
+.writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__section > .writer-find-sheet__nav-row {
+	margin: 0;
+}
+.writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__status {
+	grid-column: 1;
+	grid-row: 2;
+}
+.writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__status:empty {
+	display: none;
+}
+.writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__nav-row {
+	grid-column: 2;
+	grid-row: 1;
+}
+.writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__nav-row--replace {
+	grid-row: 1 / span 2;
+	flex-wrap: wrap;
+}

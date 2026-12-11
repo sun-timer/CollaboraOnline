@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="document_landscape_panel_controller" type="id" />
+    <item name="document_panel_presentation" type="id" />
+    <item name="document_find_layout" type="id" />
+</resources>

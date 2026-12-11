@@ -58,7 +58,7 @@
 
         <!-- The main document editing Activity -->
         <activity
-            android:screenOrientation="@integer/phone_screen_orientation"
+            android:screenOrientation="unspecified"
             android:name="org.libreoffice.androidlib.LOActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:launchMode="singleTask"
