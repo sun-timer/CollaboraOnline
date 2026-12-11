@@ -455,5 +455,6 @@ public class LocalModelActivity extends AppCompatActivity {
                 });
             }
         });
+        if (listController != null) listController.refreshAll();
     }
 }

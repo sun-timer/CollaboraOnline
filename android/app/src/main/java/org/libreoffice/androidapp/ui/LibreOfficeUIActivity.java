@@ -1725,18 +1725,13 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
             if (isImpress) {
                 dialog.findViewById(R.id.pptCreateOptions).setVisibility(aiSwitchChecked[0] ? View.VISIBLE : View.GONE);
                 createButton.setText(aiSwitchChecked[0] ? "生成和创建" : "创建演示");
-                createButton.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                        aiSwitchChecked[0] ? new int[]{0xFF438BFF, 0xFF8C50FF, 0xFFE600EB}
-                                : new int[]{0xFFEC5D1F, 0xFFEC5D1F}));
-                ((GradientDrawable) createButton.getBackground()).setCornerRadius(8 * getResources().getDisplayMetrics().density);
+                if (aiSwitchChecked[0]) applyCreateAiButton(createButton);
+                else applyCreateButtonColor(createButton, style.buttonColorHex);
             } else if (requestCode == CREATE_DOCUMENT_REQUEST_CODE
                     || requestCode == CREATE_SPREADSHEET_REQUEST_CODE) {
                 if (aiSwitchChecked[0]) {
                     createButton.setText("生成和创建");
-                    GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                            new int[]{0xFF438BFF, 0xFF8C50FF, 0xFFE600EB});
-                    gradient.setCornerRadius(8 * getResources().getDisplayMetrics().density);
-                    createButton.setBackground(gradient);
+                    applyCreateAiButton(createButton);
                 } else {
                     createButton.setText(style.buttonTextResId);
                     applyCreateButtonColor(createButton, style.buttonColorHex);
@@ -1862,24 +1857,64 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         dialog.show();
     }
 
+    private void showCreationOutlineInput(EditText target) {
+        Dialog sheet = new Dialog(this);
+        android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+        card.setOrientation(android.widget.LinearLayout.VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_rename_dialog_card);
+        int pad = dpToPx(12);
+        card.setPadding(pad, pad, pad, dpToPx(24));
+        android.widget.FrameLayout header = new android.widget.FrameLayout(this);
+        TextView title = new TextView(this);
+        title.setText("粘贴大纲"); title.setTextColor(0xFF1F1F1F); title.setTextSize(20); title.setGravity(Gravity.CENTER);
+        header.addView(title, new android.widget.FrameLayout.LayoutParams(-1, dpToPx(48)));
+        ImageButton close = new ImageButton(this);
+        close.setImageResource(org.libreoffice.androidlib.R.drawable.lolib_ic_ai_close_figma);
+        close.setBackgroundColor(Color.TRANSPARENT); close.setPadding(pad, pad, pad, pad);
+        close.setContentDescription("关闭");
+        android.widget.FrameLayout.LayoutParams closeLp = new android.widget.FrameLayout.LayoutParams(dpToPx(48), dpToPx(48), Gravity.END);
+        header.addView(close, closeLp); card.addView(header);
+        EditText draft = new EditText(this);
+        draft.setText(target.getText()); draft.setTextSize(14); draft.setGravity(Gravity.TOP);
+        draft.setHint("在此处输入或粘贴大纲，大纲层级尽量不超过4级，AI将为你整理幻灯片大纲");
+        draft.setBackgroundResource(R.drawable.bg_create_file_input);
+        draft.setPadding(pad, pad, pad, pad);
+        draft.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        card.addView(draft, new android.widget.LinearLayout.LayoutParams(-1, dpToPx(160)));
+        TextView accept = new TextView(this); accept.setContentDescription("开始生成");
+        accept.setBackgroundResource(R.drawable.outline_start_button_figma);
+        android.widget.LinearLayout.LayoutParams buttonLp = new android.widget.LinearLayout.LayoutParams(-1, dpToPx(35));
+        buttonLp.topMargin = dpToPx(16); card.addView(accept, buttonLp);
+        close.setOnClickListener(v -> sheet.dismiss());
+        accept.setOnClickListener(v -> {
+            target.setText(draft.getText()); sheet.dismiss();
+            if (pptCreateDialog != null) pptCreateDialog.findViewById(R.id.createButton).performClick();
+        });
+        sheet.setContentView(card); sheet.show();
+        sheet.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        sheet.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dpToPx(40), dpToPx(335)), -2);
+    }
+
     private void bindPresentationCreationOptions(Dialog dialog, EditText input, int[] choices) {
         pptCreateDialog = dialog;
         pptCreateSourceInput = input;
         pptCreateSourceLabel = dialog.findViewById(R.id.pptCreateDocument);
         pptCreateSourceLoading = false;
         TextView mode = dialog.findViewById(R.id.pptCreateMode);
-        mode.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("生成方式")
-                .setSingleChoiceItems(PPT_CREATE_MODES, choices[0], (picker, index) -> {
+        mode.setOnClickListener(v -> org.libreoffice.androidlib.ai.WaiDropdownPopup.show(this,
+                mode, PPT_CREATE_MODES, choices[0], 0,
+                org.libreoffice.androidlib.ai.WaiDropdownPopup.Style.GRADIENT, null, (index, label) -> {
                     choices[0] = index;
                     ++pptCreateSourceGeneration;
                     pptCreateSourceLoading = false;
                     mode.setText(PPT_CREATE_MODES[index]);
                     input.setText("");
                     input.setHint(index == 0 ? "请输入PPT主题和要求" : index == 1 ? "粘贴已有大纲文本…" : "选择来源文档后可编辑正文");
-                    pptCreateSourceLabel.setText("选择 TXT / DOCX / PDF 文件");
+                    pptCreateSourceLabel.setText("点击选择文件\n支持Doc文档、PDF文档、思维导图\n文件≤120M，思维导入≤5M，字数≤15万字");
                     pptCreateSourceLabel.setVisibility(index == 2 ? View.VISIBLE : View.GONE);
-                    picker.dismiss();
-                }).show());
+                    dialog.findViewById(R.id.pptCreatePromptCard).setVisibility(index == 0 ? View.VISIBLE : View.GONE);
+                    if (index == 1) showCreationOutlineInput(input);
+                }));
         bindPresentationChoice(dialog, R.id.pptCreatePages, PPT_CREATE_PAGES, choices, 1);
         bindPresentationChoice(dialog, R.id.pptCreateAudience, PPT_CREATE_AUDIENCES, choices, 2);
         bindPresentationChoice(dialog, R.id.pptCreateStyle, PPT_CREATE_STYLES, choices, 3);
@@ -1894,12 +1929,12 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
     private void bindPresentationChoice(Dialog dialog, int id, String[] items, int[] choices, int slot) {
         TextView button = dialog.findViewById(id);
         button.setText(items[choices[slot]]);
-        button.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setSingleChoiceItems(items, choices[slot], (picker, index) -> {
+        button.setOnClickListener(v -> org.libreoffice.androidlib.ai.WaiDropdownPopup.show(this,
+                button, items, choices[slot], 144,
+                org.libreoffice.androidlib.ai.WaiDropdownPopup.Style.CHECK_ORANGE, null, (index, label) -> {
                     choices[slot] = index;
                     button.setText(items[index]);
-                    picker.dismiss();
-                }).show());
+                }));
     }
 
     private void readPresentationCreationSource(Uri uri) {
@@ -2119,12 +2154,22 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
                 });
             }
         });
+        if (listController != null) listController.refreshAll();
+    }
+
+    private void applyCreateAiButton(TextView button) {
+        // Plumb 125:7099: preserve the exported colours and lettering.
+        button.setText("");
+        button.setContentDescription("生成和创建");
+        button.setBackgroundResource(R.drawable.create_ai_button_figma);
     }
 
     private void applyCreateButtonColor(TextView createButton, String buttonColorHex) {
         if (createButton == null) {
             return;
         }
+        createButton.setBackgroundResource(R.drawable.bg_create_file_button);
+        createButton.setContentDescription(null);
         GradientDrawable background = (GradientDrawable) createButton.getBackground().mutate();
         background.setColor(Color.parseColor(buttonColorHex));
     }
@@ -2300,11 +2345,7 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         if (uri == null)
             return;
 
-        Intent intentShareFile = new Intent(Intent.ACTION_SEND);
-        intentShareFile.putExtra(Intent.EXTRA_STREAM, uri);
-        intentShareFile.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        intentShareFile.setDataAndType(uri, LibreOfficeUIActivity.this.getContentResolver().getType(uri));
-        LibreOfficeUIActivity.this.startActivity(Intent.createChooser(intentShareFile, LibreOfficeUIActivity.this.getString(R.string.share_document)));
+        org.libreoffice.androidlib.DocumentShareHelper.shareDocument(this, uri, null);
     }
 
     /** Context menu item handling. */

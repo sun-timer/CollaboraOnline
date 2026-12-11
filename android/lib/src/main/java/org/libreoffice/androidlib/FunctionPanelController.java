@@ -2116,6 +2116,15 @@ public class FunctionPanelController {
     private static final java.util.Map<String, String> BUILTIN_STYLE_NAMES = new java.util.HashMap<>();
     static {
         String[][] names = {
+            {"Default Style", "默认样式"},
+            {"Text Body Indent", "正文缩进"},
+            {"Appendix", "附录"},
+            {"Figure Index Heading", "插图索引标题"},
+            {"Figure Index1", "插图索引 1"},
+            {"Header and Footer", "页眉和页脚"},
+            {"Figure", "插图"},
+            {"Comment", "批注"},
+
             {"Addressee", "收件人"},
             {"Background", "背景"},
             {"Background objects", "背景对象"},

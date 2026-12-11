@@ -440,6 +440,8 @@ public class AiPanelController {
     /** 与功能面板一致：无窗口遮罩，避免三键导航区被 dim 成灰条。 */
     private static void applySheetPresentation(BottomSheetDialog dialog) {
         AiDialogHelper.applyNoDimScrim(dialog);
+        org.libreoffice.androidlib.SheetShadowHelper.install(dialog.findViewById(
+                com.google.android.material.R.id.design_bottom_sheet));
     }
 
     private static int dpToPx(View view, int dp) {

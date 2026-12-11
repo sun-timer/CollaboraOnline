@@ -70,7 +70,12 @@ public class ClearCacheActivity extends AppCompatActivity {
 
         View bottomBar = findViewById(R.id.clearCacheBottomBar);
         int footerPad = getResources().getDimensionPixelSize(R.dimen.clear_cache_bottom_bar_padding_v);
-        SystemUiHelper.applyNavigationBarPadding(bottomBar, footerPad);
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(bottomBar, (v, insets) -> {
+            int navigation = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom;
+            v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), navigation + footerPad);
+            return insets;
+        });
+        androidx.core.view.ViewCompat.requestApplyInsets(bottomBar);
 
         bindViews();
         setupPullRefresh();
@@ -269,6 +274,7 @@ public class ClearCacheActivity extends AppCompatActivity {
             titleView.setText(R.string.clear_cache_title);
         }
         if (messageView != null) {
+            messageView.setGravity(android.view.Gravity.CENTER);
             messageView.setText(getString(R.string.clear_cache_confirm_message,
                     ClearCacheHelper.formatSize(clearableBytes)));
         }
@@ -276,6 +282,13 @@ public class ClearCacheActivity extends AppCompatActivity {
             ((TextView) confirmButton).setText(R.string.clear_cache_confirm_positive);
         }
 
+        android.widget.ImageButton closeIcon = (android.widget.ImageButton) closeButton;
+        closeIcon.setImageResource(org.libreoffice.androidlib.R.drawable.lolib_ic_ai_close_figma);
+        int iconPad = Math.round(8 * getResources().getDisplayMetrics().density);
+        closeIcon.setPadding(iconPad, iconPad, iconPad, iconPad);
+        View header = (View) closeIcon.getParent();
+        int dp = Math.round(8 * getResources().getDisplayMetrics().density);
+        header.setPadding(dp, header.getPaddingTop(), dp, header.getPaddingBottom());
         Runnable dismiss = dialog::dismiss;
         closeButton.setOnClickListener(v -> dismiss.run());
         cancelButton.setOnClickListener(v -> dismiss.run());

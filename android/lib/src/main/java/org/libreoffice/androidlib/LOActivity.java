@@ -11828,16 +11828,24 @@ public class LOActivity extends AppCompatActivity {
             Toast.makeText(this, "无法分享当前文档", Toast.LENGTH_SHORT).show();
             return;
         }
-        // Export to docx on background thread so we share a standard format
+        // Export current edits with the source display name and format.
         new Thread(() -> {
             try {
                 String baseName = getFileName(false);
                 if (baseName == null || baseName.trim().isEmpty()) baseName = "document";
                 else baseName = baseName.replaceAll("[\\\\/:*?\"<>|]+", "_");
-                File shareFile = new File(getCacheDir(), baseName + ".docx");
+                String displayName = getFileName(true);
+                String extension = displayName != null && displayName.lastIndexOf('.') > 0
+                        ? displayName.substring(displayName.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT) : "docx";
+                if (!java.util.Arrays.asList("docx", "doc", "odt", "xlsx", "xls", "ods", "pptx", "ppt", "odp").contains(extension)) {
+                    extension = "docx";
+                }
+                File directory = new File(getCacheDir(), "share/" + java.util.UUID.randomUUID());
+                if (!directory.mkdirs()) throw new java.io.IOException("Cannot prepare share directory");
+                File shareFile = new File(directory, baseName + "." + extension);
                 // Avoid overwriting if a previous export exists at the same path
                 if (shareFile.exists()) shareFile.delete();
-                saveAs(Uri.fromFile(shareFile).toString(), "docx", null);
+                saveAs(Uri.fromFile(shareFile).toString(), extension, null);
                 if (shareFile.exists() && shareFile.length() > 0) {
                     Uri shareUri = FileProvider.getUriForFile(LOActivity.this,
                             getPackageName() + ".fileprovider", shareFile);
@@ -22153,18 +22161,18 @@ public class LOActivity extends AppCompatActivity {
     }
 
     private String getFileName(boolean withExtension) {
-        Cursor cursor = null;
         String filename = null;
-        try {
-            cursor = getContentResolver().query(getIntent().getData(), null, null, null, null);
-            if (cursor != null && cursor.moveToFirst())
-                filename = cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME));
-        } catch (Exception e) {
-            return null;
-        }
-        if (!withExtension)
-            filename = filename.substring(0, filename.lastIndexOf("."));
-        return filename;
+        Uri uri = getIntent().getData();
+        if (uri == null) return null;
+        try (Cursor cursor = getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) filename = cursor.getString(0);
+        } catch (Exception e) { Log.w(TAG, "document_display_name_failed", e); }
+        if ((filename == null || filename.isEmpty()) && "file".equals(uri.getScheme()))
+            filename = new File(uri.getPath()).getName();
+        if (filename == null) return null;
+        int dot = filename.lastIndexOf('.');
+        return !withExtension && dot > 0 ? filename.substring(0, dot) : filename;
     }
 
     private void requestForCopy() {

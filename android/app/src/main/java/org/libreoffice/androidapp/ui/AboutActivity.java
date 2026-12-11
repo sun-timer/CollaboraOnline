@@ -28,7 +28,14 @@ public class AboutActivity extends AppCompatActivity {
         SystemUiHelper.applyDocumentChrome(this, SystemUiHelper.isLightMode(this));
         SystemUiHelper.applyStatusBarPadding(findViewById(R.id.aboutHeader), 0);
         int footerPad = getResources().getDimensionPixelSize(R.dimen.about_footer_padding_bottom);
-        SystemUiHelper.applyNavigationBarPadding(findViewById(R.id.aboutFooter), footerPad);
+        View footer = findViewById(R.id.aboutFooter);
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(footer, (v, insets) -> {
+            int navigation = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom;
+            v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(),
+                    navigation + Math.round(6 * getResources().getDisplayMetrics().density));
+            return insets;
+        });
+        androidx.core.view.ViewCompat.requestApplyInsets(footer);
 
         ImageButton backButton = findViewById(R.id.aboutBackButton);
         backButton.setOnClickListener(v -> finish());

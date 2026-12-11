@@ -30,6 +30,7 @@ public final class WaiDropdownPopup {
     /** 选中态样式。 */
     public enum Style {
         CHECK,
+        CHECK_ORANGE,
         GRADIENT
     }
 
@@ -121,9 +122,10 @@ public final class WaiDropdownPopup {
             row.addView(label);
 
             boolean selected = i == selectedIndex;
-            if (selected && style == Style.CHECK) {
+            if (selected && (style == Style.CHECK || style == Style.CHECK_ORANGE)) {
                 ImageView check = new ImageView(activity);
                 check.setImageResource(R.drawable.lolib_wai_ic_check_blue);
+                if (style == Style.CHECK_ORANGE) check.setColorFilter(0xFFEC5D1F);
                 LinearLayout.LayoutParams checkLp = new LinearLayout.LayoutParams(
                         Math.round(24f * density), Math.round(24f * density));
                 check.setLayoutParams(checkLp);
@@ -197,11 +199,19 @@ public final class WaiDropdownPopup {
         int contentHeight = Math.min(listHeight, maxListH);
         scroller.getLayoutParams().height = Math.max(1, contentHeight - padPx * 2);
 
-        PopupWindow popup = new PopupWindow(content, contentWidth, contentHeight, true);
+        org.libreoffice.androidlib.RoundedPopupShadow shadow =
+                new org.libreoffice.androidlib.RoundedPopupShadow(activity.getResources(), 8);
+        int gutter = shadow.gutter();
+        android.widget.FrameLayout shell = new android.widget.FrameLayout(activity);
+        shell.setBackground(shadow);
+        shell.setPadding(gutter, gutter, gutter, gutter);
+        shell.addView(content, new android.widget.FrameLayout.LayoutParams(contentWidth, contentHeight));
+        PopupWindow popup = new PopupWindow(shell, contentWidth + gutter * 2,
+                contentHeight + gutter * 2, true);
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         popup.setOutsideTouchable(true);
         popup.setFocusable(true);
-        popup.setElevation(6f * density);
+        popup.setElevation(0);
         popup.setOnDismissListener(() -> {
             activePopup = null;
             if (onDismiss != null) {
@@ -218,7 +228,7 @@ public final class WaiDropdownPopup {
             // The 750px canvas uses 2px per dp, so the polish list gap is 5dp.
             int gap = Math.round((anchor.getId() == R.id.wai_text_op_polish_style_card
                     ? 5f : 8f) * density);
-            popup.showAsDropDown(anchor, horizontalOffset, gap);
+            popup.showAsDropDown(anchor, horizontalOffset - gutter, gap - gutter);
             android.util.Log.d("WaiDropdownPopup", "dropdown_position anchor=" + anchor.getId()
                     + " bottom=" + (anchorLocation[1] + anchor.getHeight())
                     + " gap=" + gap + " height=" + contentHeight);
