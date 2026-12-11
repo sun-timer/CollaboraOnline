@@ -19,6 +19,8 @@ class AutoFillBaseSection extends CanvasSectionObject {
 	map: any;
 	cursorBorderWidth: number = 2;
 	selectionBorderWidth: number = 1;
+	private androidTouchPending = false;
+	private androidTouchDragging = false;
 
 	_showSection: boolean = true; // Store the internal show/hide section through forced readonly hides...
 
@@ -224,6 +226,11 @@ class AutoFillBaseSection extends CanvasSectionObject {
 		)
 			return; // No dragging or no event handling or auto fill marker is not visible.
 
+		if (this.androidTouchPending) {
+			this.androidTouchPending = false;
+			this.androidTouchDragging = true;
+			this.startAutoFillDrag();
+		}
 		const p2 = this.getDocumentPositionFromLocal(point);
 		app.map._docLayer._postMouseEvent('move', p2.x, p2.y, 1, 1, 0);
 
@@ -235,11 +242,32 @@ class AutoFillBaseSection extends CanvasSectionObject {
 	}
 
 	public onMouseUp(point: cool.SimplePoint, e: MouseEvent) {
+		if (this.isAndroidTouch(e)) {
+			const dragging = this.androidTouchDragging;
+			this.androidTouchPending = false;
+			this.androidTouchDragging = false;
+			if (!dragging) return;
+		}
 		const p2 = this.getDocumentPositionFromLocal(point);
 		app.map._docLayer._postMouseEvent('buttonup', p2.x, p2.y, 1, 1, 0);
 	}
 
+	private isAndroidTouch(e: MouseEvent): boolean {
+		return !!window.ThisIsTheAndroidApp &&
+			(e.type.startsWith('touch') || AndroidCalcTap.shouldIgnoreWebClick(e));
+	}
+
 	public onMouseDown(point: cool.SimplePoint, e: MouseEvent) {
+		if (this.isAndroidTouch(e)) {
+			// Native Calc handles taps. Start autofill only once the touch moves.
+			this.androidTouchPending = e.type === 'touchstart';
+			this.androidTouchDragging = false;
+			return;
+		}
+		this.startAutoFillDrag();
+	}
+
+	private startAutoFillDrag() {
 		// revert coordinates to global and fire event again with position in the center
 		// inverse of convertPositionToCanvasLocale
 		const p2 = this.getCenterRegardingDocument();
@@ -256,6 +284,7 @@ class AutoFillBaseSection extends CanvasSectionObject {
 	}
 
 	public onDoubleClick(point: cool.SimplePoint, e: MouseEvent) {
+		if (this.isAndroidTouch(e)) return;
 		const pos = this.getCenterRegardingDocument();
 		this.sectionProperties.docLayer._postMouseEvent(
 			'buttondown',

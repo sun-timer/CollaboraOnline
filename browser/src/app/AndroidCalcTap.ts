@@ -181,13 +181,20 @@ class AndroidCalcTap {
 					previousTap.at = now;
 					return true;
 				}
-				AndroidCalcTap.lastCellTap = null;
-				AndroidSelectionMenu.beginTextInputRequest(position);
-				if (!app.sectionContainer.dispatchCalcTapAtClient(viewX, viewY, 2)) {
-					AndroidSelectionMenu.cancelTextInputRequest('calc_double_tap_failed');
-					return false;
+				const address = app.calc?.cellAddress;
+				const bounds = app.calc?.cellCursorRectangle;
+				if (!app.calc?.cellCursorVisible || !address || !bounds ||
+					address.x + ':' + address.y !== cell) {
+					return true;
 				}
-				AndroidCalcTap.lastCellTap = { at: now, x: position.x, y: position.y, docLayer, part, cell, editStarted: true };
+				// The first tap identified this cell. Send the double click in document
+				// coordinates so the canvas transform cannot move it across a row boundary.
+				const x = Math.round((bounds.x1 + bounds.x2) / 2);
+				const y = Math.round((bounds.y1 + bounds.y2) / 2);
+				AndroidSelectionMenu.beginTextInputRequest({ x, y });
+				docLayer._postMouseEvent('buttondown', x, y, 2, app.LOButtons.left, 0);
+				docLayer._postMouseEvent('buttonup', x, y, 2, app.LOButtons.left, 0);
+				AndroidCalcTap.lastCellTap = { at: now, x, y, docLayer, part, cell, editStarted: true };
 				AndroidSelectionMenu.resolveTextInputTap();
 				AndroidCalcTap.report('double_tap_cell=' + cell);
 			} else {

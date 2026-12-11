@@ -9,12 +9,13 @@ import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * Used to send messages to the webview from the native parts of the app
@@ -35,8 +36,12 @@ public class MobileSocket {
     }
 
     int serial = 0;
-    BlockingQueue<byte[]> sendingMessages;
-    ExecutorService socketMessageExecutor;
+    private final BlockingQueue<byte[]> sendingMessages;
+    private final ExecutorService socketMessageExecutor;
+    private final Object lifecycleLock = new Object();
+    // Includes queued responses, so close() also releases tasks that never start.
+    private final Set<PipedOutputStream> responseOutputs = new HashSet<>();
+    private volatile boolean closed;
 
     private static String LOGTAG = MobileSocket.class.getSimpleName();
 
@@ -99,21 +104,32 @@ public class MobileSocket {
         }
 
         for (byte[] message : messages) {
+            if (closed) {
+                break;
+            }
             sendMessage(message, output);
         }
-        output.close();
     }
 
     public void queueSend(byte[] message, Callback callback) throws InterruptedException {
-        sendingMessages.put(message);
+        synchronized (lifecycleLock) {
+            if (closed) {
+                return;
+            }
+            sendingMessages.put(message);
+        }
+        // Do not hold the lifecycle lock while calling back into the Activity.
         callback.call();
     }
 
     public boolean hasPendingMessages() {
-        return !sendingMessages.isEmpty();
+        return !closed && !sendingMessages.isEmpty();
     }
 
     public WebResourceResponse open() {
+        if (closed) {
+            return COWebViewClient.response(410, "Gone");
+        }
         this.serial = 0;
 
         byte[] name = "mobile".getBytes();
@@ -126,22 +142,78 @@ public class MobileSocket {
     }
 
     public WebResourceResponse write() {
-        PipedInputStream data;
-        try {
-            PipedOutputStream output = new PipedOutputStream();
-            data = new PipedInputStream(output);
+        synchronized (lifecycleLock) {
+            if (closed) {
+                return COWebViewClient.response(410, "Gone");
+            }
 
-            socketMessageExecutor.execute(() -> {
+            final PipedOutputStream output = new PipedOutputStream();
+            try {
+                final PipedInputStream data = new PipedInputStream(output);
+                responseOutputs.add(output);
                 try {
-                    flushMessageBuffer(output);
-                } catch (IOException e) {
-                    throw new RuntimeException(e);
+                    socketMessageExecutor.execute(() -> {
+                        // WebView owns the read end and may close it on navigation/cancellation.
+                        // Always close the write end, including when a partial write fails.
+                        try (PipedOutputStream responseOutput = output) {
+                            if (!closed) {
+                                flushMessageBuffer(responseOutput);
+                            }
+                        } catch (IOException e) {
+                            Log.w(LOGTAG, "mobile_socket_write_aborted reason="
+                                    + (closed ? "socket_closed" : "response_pipe_closed")
+                                    + " error=" + e.getMessage());
+                        } finally {
+                            synchronized (lifecycleLock) {
+                                responseOutputs.remove(output);
+                            }
+                        }
+                    });
+                } catch (RejectedExecutionException e) {
+                    responseOutputs.remove(output);
+                    closeOutput(output);
+                    data.close();
+                    Log.w(LOGTAG, "mobile_socket_write_aborted reason=executor_stopped");
+                    return COWebViewClient.response(410, "Gone");
                 }
-            });
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+                return COWebViewClient.response(200, "OK", data);
+            } catch (IOException e) {
+                responseOutputs.remove(output);
+                closeOutput(output);
+                Log.e(LOGTAG, "mobile_socket_write_aborted reason=pipe_init_failed", e);
+                return COWebViewClient.response(500, "Internal Server Error");
+            }
         }
+    }
 
-        return COWebViewClient.response(200, "OK", data);
+    /** End this WebView's socket without waiting for a response reader on the UI thread. */
+    public void close() {
+        final ArrayList<PipedOutputStream> outputs;
+        final int pendingMessages;
+        synchronized (lifecycleLock) {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            pendingMessages = sendingMessages.size();
+            sendingMessages.clear();
+            outputs = new ArrayList<>(responseOutputs);
+            responseOutputs.clear();
+            // Interrupt a writer blocked by an abandoned pipe; discard queued flush tasks.
+            socketMessageExecutor.shutdownNow();
+        }
+        for (PipedOutputStream output : outputs) {
+            closeOutput(output);
+        }
+        Log.i(LOGTAG, "mobile_socket_closed pendingMessages=" + pendingMessages
+                + " responsePipes=" + outputs.size());
+    }
+
+    private static void closeOutput(PipedOutputStream output) {
+        try {
+            output.close();
+        } catch (IOException e) {
+            Log.w(LOGTAG, "mobile_socket_close_failed", e);
+        }
     }
 }

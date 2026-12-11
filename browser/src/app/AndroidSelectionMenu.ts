@@ -469,6 +469,7 @@ class AndroidSelectionMenu {
 			return null;
 		}
 		if (
+			!AndroidSelectionMenu.isAndroid() &&
 			app.calc.cellCursorVisible &&
 			(!app.calc.cellCursorRectangle ||
 				!app.calc.cellCursorRectangle.equals(snapshot.bounds))
@@ -1403,10 +1404,11 @@ class AndroidSelectionMenu {
 		const right = Math.max(startRect.pX1, endRect.pX1, startRect.pX2, endRect.pX2);
 		const top = Math.min(startRect.pY1, endRect.pY1, startRect.pY2, endRect.pY2);
 		const bottom = Math.max(startRect.pY1, endRect.pY1, startRect.pY2, endRect.pY2);
-		return (
-			right - left >= AndroidSelectionMenu.minSelectionSpanTwips ||
-			bottom - top >= AndroidSelectionMenu.minSelectionSpanTwips
-		);
+		// pX/pY are core pixels. Convert the twip threshold before comparing on Android.
+		const minSpan = AndroidSelectionMenu.isAndroid()
+			? AndroidSelectionMenu.minSelectionSpanTwips / app.pixelsToTwips
+			: AndroidSelectionMenu.minSelectionSpanTwips;
+		return right - left >= minSpan || bottom - top >= minSpan;
 	}
 
 	static updateTextSelectionEndAt(

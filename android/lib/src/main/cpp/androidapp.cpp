@@ -1503,15 +1503,21 @@ Java_org_libreoffice_androidlib_LOActivity_appendContinueWriteOnKitThread(
         const bool sameDocument = session == g_coolwsdSessionGeneration.load()
                 && actionGeneration == g_androidPendingKitActionGeneration.load()
                 && getLOKDocumentForAndroidOnly() == document;
-        bool originalViewCurrent = false;
-        if (sameDocument)
+        if (!sameDocument)
         {
-            std::vector<int> viewIds(std::max(1, document->getViewsCount()));
-            originalViewCurrent = document->getViewIds(viewIds.data(), viewIds.size())
-                    && std::find(viewIds.begin(), viewIds.end(), viewId) != viewIds.end()
-                    && document->getView() == viewId;
+            __android_log_print(ANDROID_LOG_WARN, "LOActivity",
+                    "continue_write_insert_rejected reason=stale_document");
+            finish(false);
+            return;
         }
-        if (sameDocument && originalViewCurrent)
+
+        const int previousView = document->getView();
+        std::vector<int> viewIds(std::max(1, document->getViewsCount()), -1);
+        const bool originalViewExists = document->getViewIds(viewIds.data(), viewIds.size())
+                && std::find(viewIds.begin(), viewIds.end(), viewId) != viewIds.end();
+        if (originalViewExists && previousView != viewId)
+            document->setView(viewId);
+        if (originalViewExists && document->getView() == viewId)
         {
             char* selected = document->getTextSelection("text/plain;charset=utf-8", nullptr);
             const std::string actualSelection = selected == nullptr ? "" : selected;
@@ -1537,6 +1543,15 @@ Java_org_libreoffice_androidlib_LOActivity_appendContinueWriteOnKitThread(
                 }
             }
         }
+        else
+        {
+            __android_log_print(ANDROID_LOG_WARN, "LOActivity",
+                    "continue_write_insert_rejected reason=invalid_view requested=%d current=%d exists=%d",
+                    viewId, previousView, originalViewExists);
+        }
+        if (originalViewExists && previousView != viewId
+                && std::find(viewIds.begin(), viewIds.end(), previousView) != viewIds.end())
+            document->setView(previousView);
         finish(success);
     };
 

@@ -701,13 +701,13 @@ public class BottomToolbarController {
         showQuickActionGroup(group);
     }
 
-    boolean isWriterCharacterPanelVisible() {
-        return !isCalcDocument && !isImpressDocument && activeQuickActionGroup == QuickActionGroup.CHARACTER
+    boolean isTextCharacterPanelVisible() {
+        return !isCalcDocument && activeQuickActionGroup == QuickActionGroup.CHARACTER
                 && isQuickActionPanelVisible();
     }
 
     void refreshVisibleCharacterPanel() {
-        if (!isWriterCharacterPanelVisible()) return;
+        if (!isTextCharacterPanelVisible()) return;
         quickActionPanelView.removeCallbacks(refreshWriterCharacterActions);
         quickActionPanelView.postDelayed(refreshWriterCharacterActions, 80L);
     }
@@ -799,11 +799,14 @@ public class BottomToolbarController {
             showColorPicker("荧光颜色", ".uno:CharBackColor", "CharBackColor.Color");
             return;
         }
-        if (!isCalcDocument && !isImpressDocument
-                && activeQuickActionGroup == QuickActionGroup.CHARACTER
+        if (isTextCharacterPanelVisible()
                 && (".uno:Italic".equals(item.unoCommand) || ".uno:Underline".equals(item.unoCommand)
                     || ".uno:Strikeout".equals(item.unoCommand) || ".uno:Bold".equals(item.unoCommand))) {
-            host.executeWriterCharacterToggle(item.unoCommand);
+            if (isImpressDocument) {
+                host.executeUnoCommand(item.unoCommand);
+            } else {
+                host.executeWriterCharacterToggle(item.unoCommand);
+            }
             refreshVisibleCharacterPanel();
             return;
         }

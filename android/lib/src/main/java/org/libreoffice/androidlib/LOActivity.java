@@ -261,7 +261,7 @@ public class LOActivity extends AppCompatActivity {
     private String urlToLoad;
     private COWebView mWebView = null;
     private String writerSelectionSession = "";
-    private MobileSocket mMobileSocket = null;
+    private volatile MobileSocket mMobileSocket = null;
     private SharedPreferences sPrefs;
     private Handler mMainHandler = null;
     private RateAppController rateAppController;
@@ -410,6 +410,7 @@ public class LOActivity extends AppCompatActivity {
     private View aiOperationSheetPanel;
     private TextView aiOpSelectionHint;
     private String aiOpPendingSelection = "";
+    private final Map<String, Consumer<String>> selectionReadCallbacks = new HashMap<>();
     // AI排版相关
     private boolean typesetInProgress = false;  // 排版进行中，抑制选区弹窗
     /** V2 插入文档：已将排版 docx 覆盖回原文件 URI，换文档时勿把旧 mTempFile 写回（会冲掉排版结果）。 */
@@ -2407,6 +2408,13 @@ public class LOActivity extends AppCompatActivity {
     }
 
     private void destroyWebViewSafely(boolean deferDestroy) {
+        // Stop queued/in-flight response writes before WebView closes its pipe readers.
+        final MobileSocket socket = mMobileSocket;
+        mMobileSocket = null;
+        mobileSocketDrainScheduled.set(false);
+        if (socket != null) {
+            socket.close();
+        }
         if (mWebView == null) {
             return;
         }
@@ -2420,8 +2428,6 @@ public class LOActivity extends AppCompatActivity {
         if (viewGroup != null) {
             viewGroup.removeView(mWebView);
         }
-        mMobileSocket = null;
-        mobileSocketDrainScheduled.set(false);
         final COWebView detached = mWebView;
         mWebView = null;
         if (deferDestroy) {
@@ -3144,13 +3150,16 @@ public class LOActivity extends AppCompatActivity {
         if (!documentBridgeEnabled || isFinishing()) {
             return;
         }
+        final MobileSocket socket = mMobileSocket;
+        if (socket == null) {
+            return;
+        }
         try {
-            if (mMobileSocket == null) {
-                return;
-            }
-            mMobileSocket.queueSend(message, this::scheduleMobileSocketDrain);
+            socket.queueSend(message, this::scheduleMobileSocketDrain);
         } catch (InterruptedException e) {
-            throw new RuntimeException(e);
+            Thread.currentThread().interrupt();
+            Log.w(TAG, "mobile_socket_queue_aborted reason=interrupted");
+            return;
         }
 
         // update progress bar when loading
@@ -3750,6 +3759,22 @@ public class LOActivity extends AppCompatActivity {
             }
             case "UNDOREDO": {
                 handleUndoRedoStateFromWeb(messageAndParam.length > 1 ? messageAndParam[1] : "");
+                return false;
+            }
+            case "AI_SELECTION_READ": {
+                if (messageAndParam.length > 1) {
+                    try {
+                        JSONObject result = new JSONObject(messageAndParam[1]);
+                        String id = result.optString("id");
+                        String text = result.optString("text");
+                        getMainHandler().post(() -> {
+                            Consumer<String> callback = selectionReadCallbacks.remove(id);
+                            if (callback != null) callback.accept(text);
+                        });
+                    } catch (JSONException e) {
+                        Log.w(TAG, "ai_selection_read_invalid", e);
+                    }
+                }
                 return false;
             }
             case "SELECTIONMENU": {
@@ -5837,9 +5862,9 @@ public class LOActivity extends AppCompatActivity {
                 }
 
                 @Override
-                public boolean keepWriterCharacterPanel() {
+                public boolean keepCharacterPanel() {
                     BottomToolbarController toolbar = ensureBottomToolbarController();
-                    if (!toolbar.isWriterCharacterPanelVisible()) return false;
+                    if (!toolbar.isTextCharacterPanelVisible()) return false;
                     toolbar.refreshVisibleCharacterPanel();
                     return true;
                 }
@@ -6395,17 +6420,17 @@ public class LOActivity extends AppCompatActivity {
         });
     }
 
-    /** Read context from a temporary ODT copy; only use an unambiguous selection match. */
+    /** Read optional context from the on-disk document without changing the active selection. */
     private void captureContinueNeighboringContext(String selectedText, Consumer<String> callback) {
         if (continueImpressTarget != null) {
             callback.accept("当前文本框：" + continueImpressTarget.fullText);
             return;
         }
         final long documentGeneration = documentLifecycleGeneration;
+        final File source = mTempFile;
         new Thread(() -> {
             String context = "";
-            FullTextExtractionResult extracted = extractOutlineDocumentText("continue-context");
-            String fullText = extracted.success ? extracted.text : "";
+            String fullText = readContinueContextFromFile(source);
             if (!fullText.isEmpty() && selectedText != null && !selectedText.isEmpty()) {
                 int index = fullText.indexOf(selectedText);
                 int selectedEnd = index < 0 ? -1 : index + selectedText.length();
@@ -6430,6 +6455,51 @@ public class LOActivity extends AppCompatActivity {
                 }
             });
         }, "cool-ai-continue-context").start();
+    }
+
+    private String readContinueContextFromFile(File source) {
+        if (source == null || !source.isFile()) {
+            return "";
+        }
+        try (java.util.zip.ZipFile archive = new java.util.zip.ZipFile(source)) {
+            java.util.zip.ZipEntry docx = archive.getEntry("word/document.xml");
+            java.util.zip.ZipEntry content = docx == null ? archive.getEntry("content.xml") : docx;
+            if (content == null) {
+                return "";
+            }
+            // Android's DOM factory does not implement disallow-doctype-decl.
+            try (InputStream stream = archive.getInputStream(content)) {
+                org.xmlpull.v1.XmlPullParser parser = android.util.Xml.newPullParser();
+                parser.setInput(stream, null);
+                int event;
+                do {
+                    event = parser.nextToken();
+                    if (event == org.xmlpull.v1.XmlPullParser.DOCDECL) {
+                        return "";
+                    }
+                } while (event != org.xmlpull.v1.XmlPullParser.START_TAG
+                        && event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT);
+            }
+            if (docx == null) {
+                return extractOutlineOdfPlainText(source);
+            }
+            final String namespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
+            try (InputStream stream = archive.getInputStream(docx)) {
+                Document document = factory.newDocumentBuilder().parse(stream);
+                NodeList paragraphs = document.getElementsByTagNameNS(namespace, "p");
+                StringBuilder text = new StringBuilder();
+                for (int i = 0; i < paragraphs.getLength(); i++) {
+                    if (text.length() > 0) text.append('\n');
+                    text.append(extractDocxParagraphText((Element) paragraphs.item(i)));
+                }
+                return text.toString();
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "continue_context_read_failed", e);
+            return "";
+        }
     }
 
     private boolean isCodePointBoundary(String text, int index) {
@@ -6591,7 +6661,9 @@ public class LOActivity extends AppCompatActivity {
             }
             COWebView targetWebView = mWebView;
             String viewIdScript = "(function(){try{return window.app&&app.map&&app.map._docLayer"
-                    + "?app.map._docLayer._viewId:-1;}catch(e){return -1;}})()";
+                    + "?(Number.isInteger(app.map._docLayer._viewId)?app.map._docLayer._viewId:"
+                    + "(app.activeDocument&&Number.isInteger(app.activeDocument.activeViewID)"
+                    + "?app.activeDocument.activeViewID:-1)):-1;}catch(e){return -1;}})()";
             targetWebView.evaluateJavascript(viewIdScript, value -> {
                 if (!requestId.equals(continueInsertRequestId)) {
                     return;
@@ -8889,8 +8961,13 @@ public class LOActivity extends AppCompatActivity {
                 targetHeight = dpToPx(280);
                 break;
             case IMPRESS_OUTLINE_STATE_INPUT:
-            case IMPRESS_OUTLINE_STATE_GENERATING:
+                // The scrollable form has a fixed footer. Measure it with a bounded viewport.
+                targetHeight = dpToPx(540);
+                break;
             case IMPRESS_OUTLINE_STATE_ERROR:
+                targetHeight = dpToPx(240);
+                break;
+            case IMPRESS_OUTLINE_STATE_GENERATING:
             default:
                 targetHeight = ViewGroup.LayoutParams.WRAP_CONTENT;
                 break;
@@ -15261,20 +15338,11 @@ public class LOActivity extends AppCompatActivity {
             });
             return;
         }
-        new Thread(() -> {
-            String nativeText = getTextSelection("text/plain;charset=utf-8");
-            if (nativeText != null && !nativeText.isEmpty()) {
-                aiOpPendingSelection = nativeText;
-            }
-            getSelectedTextFromJs(selection -> {
-                if (selection != null && !selection.isEmpty()) {
-                    aiOpPendingSelection = selection;
-                }
-                final boolean hasSelection = aiOpPendingSelection != null
-                        && !aiOpPendingSelection.trim().isEmpty();
-                runOnUiThread(() -> setAiOpButtonsEnabled(panel, hasSelection));
-            });
-        }, "ai-op-selection-refresh").start();
+        getSelectedTextFromJs(selection -> {
+            if (panel != aiOperationSheetPanel) return;
+            aiOpPendingSelection = selection;
+            setAiOpButtonsEnabled(panel, !selection.trim().isEmpty());
+        });
     }
 
     private static final int AI_FUNCTION_GRID_COLUMNS = 3;
@@ -15510,22 +15578,9 @@ public class LOActivity extends AppCompatActivity {
         View button = panel.findViewById(viewId);
         if (button != null) {
             button.setOnClickListener(v -> {
-                // 弹窗流程：直接打开对话框，不走 operate-mode 加载条
-                if (AiChatCoordinator.MODE_CONTINUE.equals(mode)
-                        || AiChatCoordinator.MODE_EXPAND.equals(mode)
-                        || AiChatCoordinator.MODE_CONDENSE.equals(mode)
-                        || AiChatCoordinator.MODE_POLISH.equals(mode)
-                        || AiChatCoordinator.MODE_TRANSLATE.equals(mode)
-                        || AiChatCoordinator.MODE_REWRITE.equals(mode)) {
-                    if (aiOperationSheet != null) {
-                        aiOperationSheet.dismiss();
-                    }
-                    startAiOperationFromSelection(mode);
-                    return;
-                }
-                if (aiOperationSheet != null) {
-                    aiOperationSheet.dismiss();
-                }
+                String selection = aiOpPendingSelection;
+                dismissAiOperationSheetIfShowing();
+                aiOpPendingSelection = selection;
                 startAiOperationFromSelection(mode);
             });
         }
@@ -20269,46 +20324,47 @@ public class LOActivity extends AppCompatActivity {
     }
 
     private void getSelectedTextFromJs(final Consumer<String> callback) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            runOnUiThread(() -> getSelectedTextFromJs(callback));
+            return;
+        }
         if (mWebView == null) {
             callback.accept("");
             return;
         }
-        injectAiBridgeIfNeeded();
-
-        // Primary: JNI direct call to LOK getTextSelection — synchronous, no clipboard, no polling
-        new Thread(() -> {
-            String text = getTextSelection("text/plain;charset=utf-8");
-            if (text != null && !text.trim().isEmpty()) {
-                Log.i(TAG, "ai_op_selection_native_lok chars=" + text.length());
-                runOnUiThread(() -> callback.accept(text));
-                return;
-            }
-            // Fallback: JS bridge (preview mode _selectedTextContent / edit mode _selectionPlainTextContent)
-            // ⚠️ WebView.evaluateJavascript 必须在主线程调用，否则 checkThread() 抛 RuntimeException，
-            // 致子线程未捕获异常 → 进程崩溃（"跳回主页"闪退）。这里切回主线程执行。
-            runOnUiThread(() -> {
-                if (mWebView == null) {
-                    callback.accept("");
-                    return;
-                }
-                mWebView.evaluateJavascript(
-                    "window.__coolAiBridge?window.__coolAiBridge.getSelectedText():''",
-                    value -> {
-                        String jsText = "";
-                        if (value != null && !"null".equals(value)) {
-                            try {
-                                jsText = new JSONObject("{\"v\":" + value + "}").optString("v", "");
-                            } catch (JSONException e) {
-                                jsText = "";
-                            }
-                        }
-                        if (!jsText.isEmpty()) {
-                            Log.i(TAG, "ai_op_selection_js_bridge chars=" + jsText.length());
-                        }
-                        callback.accept(jsText);
-                    });
-            });
-        }, "cool-ai-op-selection").start();
+        final COWebView webView = mWebView;
+        final long generation = documentLifecycleGeneration;
+        final String id = UUID.randomUUID().toString();
+        selectionReadCallbacks.put(id, text -> {
+            boolean current = webView == mWebView && generation == documentLifecycleGeneration
+                    && !isFinishing() && !documentSwitchInProgress;
+            Log.i(TAG, "ai_selection_read chars=" + (current ? text.length() : 0)
+                    + " current=" + current);
+            callback.accept(current ? text : "");
+        });
+        // Read both formats and wait for the actual content response. A plain-only
+        // response is interpreted as HTML by the existing clipboard message handler.
+        webView.evaluateJavascript(
+                "(function(){var id=" + JSONObject.quote(id) + ";"
+                + "var c=window.app&&app.map&&app.map._clip;"
+                + "function send(key,text){window.postMobileMessage('AI_SELECTION_READ '+JSON.stringify({id:key,text:text||''}));}"
+                + "if(!c||!c.setTextSelectionHTML||!app.socket){send(id,'');return;}"
+                + "var pending=window.__coolSelectionRead;"
+                + "if(pending&&pending.clip===c){pending.ids.push(id);return;}"
+                + "var state={clip:c,ids:[id],original:c.setTextSelectionHTML,done:false,timer:0};"
+                + "function finish(text){if(state.done)return;state.done=true;clearTimeout(state.timer);"
+                + "if(c.setTextSelectionHTML===hook)c.setTextSelectionHTML=state.original;"
+                + "if(window.__coolSelectionRead===state)delete window.__coolSelectionRead;"
+                + "state.ids.forEach(function(key){send(key,text);});}"
+                + "function hook(html,plain){state.original.apply(this,arguments);finish(plain);}"
+                + "window.__coolSelectionRead=state;c.setTextSelectionHTML=hook;"
+                + "state.timer=setTimeout(function(){finish('');},1500);"
+                + "try{app.socket.sendMessage('gettextselection mimetype=text/html,text/plain;charset=utf-8');}"
+                + "catch(e){finish('');}})();", null);
+        getMainHandler().postDelayed(() -> {
+            Consumer<String> pending = selectionReadCallbacks.remove(id);
+            if (pending != null) pending.accept("");
+        }, 2000L);
     }
 
     private void onAiOperationDone(String requestId, String fullText) {
