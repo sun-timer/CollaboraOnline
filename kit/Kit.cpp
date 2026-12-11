@@ -2677,6 +2677,20 @@ void Document::drainQueue()
             TilePrioritizer::Priority prio = TilePrioritizer::Priority::VERYHIGH;
             while (!_queue->isTileQueueEmpty() && prio >= TilePrioritizer::Priority::VERYHIGH)
             {
+#if defined(__ANDROID__)
+                // A queued disconnect can remove the last view above. Android keeps the
+                // in-process kit alive, so obsolete tiles may outlive all of its sessions.
+                // Check each iteration as rendering can re-enter the event loop.
+                if (_stop || _sessions.empty())
+                {
+                    __android_log_print(ANDROID_LOG_INFO, "LOActivity",
+                                        "android_tile_queue_discard reason=%s docKey=%s pid=%d",
+                                        _stop ? "document_stopped" : "no_sessions",
+                                        _docKey.c_str(), getpid());
+                    _queue->clearTileQueue();
+                    break;
+                }
+#endif
                 TileCombined tileCombined = _queue->popTileQueue(prio);
                 LOG_TRC("Tile priority is " << static_cast<int>(prio) << " for " << tileCombined.serialize());
 

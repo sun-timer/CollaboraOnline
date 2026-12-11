@@ -81,7 +81,7 @@ public class SelectionMenuController {
         void saveDocument();
 
         void hideQuickActionPanel();
-        boolean keepWriterCharacterPanel();
+        boolean keepCharacterPanel();
 
         boolean onAiOperation(String taskType);
 
@@ -228,7 +228,7 @@ public class SelectionMenuController {
                     + " calcMode=" + calcMode);
             return;
         }
-        if (!calcMode && host.keepWriterCharacterPanel()) {
+        if (!calcMode && !graphicMode && host.keepCharacterPanel()) {
             return;
         }
         host.hideQuickActionPanel();
