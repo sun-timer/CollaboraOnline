@@ -14,9 +14,9 @@ const { stripTypeScriptTypes } = require('node:module');
 const test = require('node:test');
 const vm = require('node:vm');
 
-function createHarness({ connected = true } = {}) {
+function createHarness({ connected = true, commandResult } = {}) {
 	const messages = [];
-	const window = { setTimeout, clearTimeout, app: connected ? { map: { on: (_n, fn) => window.listener = fn, off: async () => {} }, socket: { sendMessage: message => { messages.push(message); queueMicrotask(() => window.listener({commandName: '.uno:InsertObjectChart', success: true})); } } } : {} };
+	const window = { setTimeout, clearTimeout, app: connected ? { map: { on: (_n, fn) => window.listener = fn, off: async () => {} }, socket: { sendMessage: message => { messages.push(message); queueMicrotask(() => window.listener(commandResult || {commandName: '.uno:InsertObjectChart', success: true})); } } } : {} };
 	const context = vm.createContext({ window, console });
 	for (const file of ['WriterEditorCatalog.ts', 'CalcAiCatalog.ts', 'CalcAiMutateApply.ts']) {
 		const source = fs.readFileSync(path.resolve(__dirname, '../src/app', file), 'utf8');
@@ -52,6 +52,19 @@ test('accepts a top-level plan and normalizes chart type whitespace and case', a
 	const args = JSON.parse(harness.messages[0].slice('uno .uno:InsertObjectChart '.length));
 	assert.equal(args.ChartTemplate.value, 'com.sun.star.chart2.template.Pie');
 	assert.equal(args.RangeList.value, 'A1:B6');
+});
+
+test('accepts the void result returned by InsertObjectChart', async () => {
+	const harness = createHarness({
+		commandResult: {
+			commandName: '.uno:InsertObjectChart',
+			success: false,
+			result: { type: 'void' },
+		},
+	});
+	const result = await harness.apply({ chart: { chartType: 'pie', dataRange: 'A1:B6' } });
+	assert.equal(result.ok, true);
+	assert.equal(harness.messages.length, 1);
 });
 
 test('invalid or missing chart type does not silently insert a column chart', async () => {

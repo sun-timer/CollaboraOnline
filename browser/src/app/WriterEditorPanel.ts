@@ -148,11 +148,22 @@ class WriterEditorPanel {
 	}
 
 	open(): void {
+		this.closeCompetingPanels();
 		MobileDocTheme.applyFromMap();
 		this.renderTabs();
 		this.renderContent();
 		this.subscribeReviewState();
 		this.sheet.open();
+	}
+
+	private closeCompetingPanels(): void {
+		for (const name of [
+			'__coolWriterAiPanel', '__coolWriterCharPanel', '__coolWriterParaPanel',
+			'__coolImpressEditorPanel', '__coolCalcEditorPanel',
+		]) {
+			const panel = (window as any)[name];
+			if (panel && typeof panel.close === 'function') panel.close();
+		}
 	}
 
 	/** Closes the panel and any picker/dialog sheets opened from it. */
@@ -165,8 +176,24 @@ class WriterEditorPanel {
 	}
 
 	private presentSub(dialog: { open(): void; close(): void }): void {
+		// The bottom bar can be tapped again while a picker is open: replace the
+		// previous sheet instead of stacking a second window on top of it, and do
+		// not leave the iOS editing keyboard up behind the new sheet.
+		this.dismissIosKeyboard();
+		const previous = this.subDialogs.splice(0);
+		previous.forEach((child) => child.close());
 		this.subDialogs.push(dialog);
 		dialog.open();
+	}
+
+	private dismissIosKeyboard(): void {
+		if (!(window as any).ThisIsTheiOSApp) return;
+		const active = document.activeElement as HTMLElement | null;
+		if (active && active !== document.body && typeof active.blur === 'function') {
+			active.blur();
+		}
+		const textArea = (window as any).app?.map?._textInput?._textArea;
+		if (textArea && typeof textArea.blur === 'function') textArea.blur();
 	}
 	private renderTabs(): void {
 		this.tabScroll.replaceChildren();

@@ -50,20 +50,47 @@ class WriterAiPanel {
 		if (findReplace && typeof findReplace.close === 'function') {
 			findReplace.close();
 		}
+		this.closeEditPanels();
+		// AI助手 and AI功能 are peer surfaces. Opening either one must replace
+		// the other; otherwise two full-height sheets remain mounted together.
+		this.operationSheet.close();
+		this.closeActiveDialog();
 		this.assistantPanel.open();
 	}
 
 	openOperationSheet(): void {
+		this.closeEditPanels();
+		this.assistantPanel.close();
+		this.closeActiveDialog();
 		this.operationSheet.open();
+	}
+
+	private closeActiveDialog(): void {
+		if (this.activeDialog && typeof (this.activeDialog as any).close === 'function') {
+			(this.activeDialog as any).close();
+		}
+		this.activeDialog = null;
+	}
+
+	/**
+	 * The edit-mode function panel and the AI sheet both take the bottom of the
+	 * screen. Opening AI from that bar has to leave the panel behind instead of
+	 * showing two windows at once.
+	 */
+	private closeEditPanels(): void {
+		for (const name of [
+			'__coolWriterEditorPanel', '__coolImpressEditorPanel', '__coolCalcEditorPanel',
+			'__coolWriterCharPanel', '__coolWriterParaPanel',
+		]) {
+			const panel = (window as any)[name];
+			if (panel && typeof panel.close === 'function') panel.close();
+		}
 	}
 
 	close(): void {
 		this.assistantPanel.close();
 		this.operationSheet.close();
-		if (this.activeDialog && typeof (this.activeDialog as any).close === 'function') {
-			(this.activeDialog as any).close();
-			this.activeDialog = null;
-		}
+		this.closeActiveDialog();
 	}
 
 	openTask(taskType: string, closeOrigin?: () => void): void {

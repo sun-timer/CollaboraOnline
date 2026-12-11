@@ -949,8 +949,10 @@ didCompleteWithError:(NSError *)error {
             ? context[@"cellData"] : @"";
         systemPrompt = [NSString stringWithFormat:
             @"你是电子表格数据处理专家。只返回 JSON："
-             "{\"description\":\"...\",\"actions\":[{\"type\":\"set_formula|set_value|clear_contents|sort|filter|clear_formatting|merge_cells|bold|calculate\","
-             "\"range\":\"A1:C10\",\"value\":\"...\",\"ascending\":true}]}。\n"
+             "{\"description\":\"...\",\"actions\":[{\"type\":\"set_formula|set_value|set_value_if|clear_contents|sort|filter|clear_formatting|merge_cells|bold|calculate\","
+             "\"range\":\"A1:C10\",\"value\":\"...\",\"operator\":\"greater|greater_equal|less|less_equal|equal|not_equal\",\"compareValue\":\"...\",\"ascending\":true}]}。\n"
+             "条件替换必须使用 set_value_if，例如“C列大于5%的改成7%”返回 {\"type\":\"set_value_if\",\"range\":\"C2:C5\",\"operator\":\"greater\",\"compareValue\":\"5%\",\"value\":\"7%\"}。"
+             "严禁生成引用目标单元格自身的公式（例如向 C2 写入 =IF(C2>5%;7%;C2)），这会产生 Err:522 循环引用。\n"
              "清除或删除数据必须使用 clear_contents，不能用 clear_formatting，也不能删除行列。\n"
              "例如删除 B 列所有数据：{\"description\":\"清除 B 列内容，保留格式\",\"actions\":[{\"type\":\"clear_contents\",\"range\":\"B1:B1048576\"}]}。\n"
              "每个动作必须明确 range。清除整列保持完整范围。生成数据与公式仅限实际相关数据行，每次最多 1000 个单元格；不得把整列选区直接变成 B1:B1048576 等百万行写入。先参考已用区域与数据样本确定行数；无法确定对应数据或计算规则时返回 actions:[] 并在 description 中文说明缺少信息，不得擅自生成序号或默认值。\n"

@@ -11,7 +11,7 @@ const { JSDOM } = require('jsdom');
 const nameCommand = '.uno:CharFontName';
 const sizeCommand = '.uno:FontHeight';
 
-function harness(docType) {
+function harness(docType, mapEditMode = true) {
 	const dom = new JSDOM('<!doctype html><div id="document-container"></div>');
 	const { window } = dom;
 	const { document } = window;
@@ -22,7 +22,7 @@ function harness(docType) {
 	const map = {
 		_docLayer: layer,
 		getDocType: () => docType,
-		isEditMode: () => true,
+		isEditMode: () => mapEditMode,
 		stateChangeHandler: { getItemValue: (command) => state[command] },
 		sendUnoCommand: (command) => commands.push(command),
 		on(types, listener) {
@@ -153,6 +153,20 @@ test('Impress font pick is scoped to the visible slide and open panel', async ()
 		h.panel.close();
 		h.panel.open();
 		assert.equal(h.value('字体'), 'Liberation Serif');
+	} finally {
+		h.close();
+	}
+});
+
+test('Impress keeps the first font pick while native sheet transiently reports view mode', async () => {
+	const h = harness('presentation', false);
+	try {
+		h.open('字体');
+		await h.choose('Arial');
+		assert.equal(h.commands.length, 1);
+		assert.equal(h.value('字体'), 'Arial');
+		h.reportState(nameCommand, 'Liberation Serif');
+		assert.equal(h.value('字体'), 'Arial');
 	} finally {
 		h.close();
 	}

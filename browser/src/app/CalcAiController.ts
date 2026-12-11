@@ -214,11 +214,18 @@ class CalcAiController {
 		if (this.state.state !== 'ready' || !this.state.requestId || !this.state.preview) {
 			return false;
 		}
-		if (this.requestContext !== CalcAiContext.snapshot()) {
+		if (
+			this.resultMode !== 'mutateConfirm' &&
+			this.requestContext !== CalcAiContext.snapshot()
+		) {
 			this.setError('文档、工作表或选区已变化，请重新生成');
 			return false;
 		}
 		if (this.resultMode === 'mutateConfirm') {
+			// The mutation writes to the range captured when the user asked, so a
+			// selection change while the preview was on screen must not cancel the
+			// apply the user just confirmed. Otherwise the sheet stays open on a
+			// document the user already acted on.
 			const { requestId, taskType, preview } = this.state;
 			const applyingState: CalcAiControllerState = { ...this.state, state: 'applying' };
 			const sourceRange = this.lastRequest?.context.cellRange;

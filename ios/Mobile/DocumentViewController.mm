@@ -36,6 +36,7 @@ using rtl::OUString;
 #import <sys/stat.h>
 
 #import "ios.h"
+#import "AppDelegate.h"
 #import "FakeSocket.hpp"
 #import "COOLWSD.hpp"
 #import "Log.hpp"
@@ -106,6 +107,7 @@ public:
 };
 
 @interface DocumentViewController() <WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, UIScrollViewDelegate, UIDocumentPickerDelegate, UIFontPickerViewControllerDelegate, PHPickerViewControllerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, IOSTopToolbarControllerDelegate, IOSBottomToolbarControllerDelegate, PreviewFunctionSheetControllerDelegate, CommentListSheetControllerDelegate, DocumentTabsSheetControllerDelegate> {
+    __weak UIWindow *orientationWindow;
     int closeNotificationPipeForForwardingThread[2];
     NSURL *downloadAsTmpURL;
     NativeBridgeHandler *nativeBridgeHandler;
@@ -960,6 +962,19 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     [self.webView evaluateJavaScript:script completionHandler:nil];
 }
 
+// Only this iOS WebView reports presentation state; shared browser code stays unchanged.
+- (void)updateSlideshowOrientation:(BOOL)active {
+    UIWindow *window = self.viewIfLoaded.window ?: orientationWindow;
+    if (window) orientationWindow = window;
+    [(AppDelegate *)UIApplication.sharedApplication.delegate setSlideshowActive:active forWindow:window];
+}
+
+- (void)resyncSlideshowOrientation:(NSNotification *)notification {
+    if (notification.object != self.viewIfLoaded.window.windowScene || isClosing) return;
+    [self.webView evaluateJavaScript:@"window.__iosSyncSlideshowOrientation && window.__iosSyncSlideshowOrientation(true)"
+        completionHandler:nil];
+}
+
 - (void)installDocumentWebView {
     if (self.webView != nil) {
         return;
@@ -971,6 +986,28 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     [userContentController addScriptMessageHandler:self name:@"debug"];
     [userContentController addScriptMessageHandler:self name:@"lok"];
     [userContentController addScriptMessageHandler:self name:@"error"];
+    if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
+        [userContentController addScriptMessageHandler:self name:@"slideshowOrientation"];
+        NSString *orientationScript =
+            @"(function(){let previous;"
+             "function sync(force){"
+             "const canvas=document.getElementById('slideshow-canvas');"
+             "const frame=document.querySelector('iframe.leaflet-slideshow');"
+             "const active=!!((canvas&&canvas.isConnected)||(frame&&frame.isConnected&&frame.getAttribute('src')));"
+             "if(force||active!==previous){previous=active;"
+             "window.webkit.messageHandlers.slideshowOrientation.postMessage(active);}}"
+             "window.__iosSyncSlideshowOrientation=sync;"
+             "new MutationObserver(function(){sync(false);}).observe(document.documentElement,"
+             "{childList:true,subtree:true,attributes:true,attributeFilter:['src']});"
+             "document.addEventListener('fullscreenchange',function(){sync(false);});"
+             "document.addEventListener('webkitfullscreenchange',function(){sync(false);});"
+             "sync(true);})();";
+        [userContentController addUserScript:[[WKUserScript alloc] initWithSource:orientationScript
+            injectionTime:WKUserScriptInjectionTimeAtDocumentEnd forMainFrameOnly:YES]];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(resyncSlideshowOrientation:)
+            name:UISceneDidActivateNotification object:nil];
+    }
+
     __weak DocumentViewController *weakSelf = self;
     aiService = [[AIService alloc] init];
     nativeBridgeHandler = [[NativeBridgeHandler alloc]
@@ -1499,6 +1536,8 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
 }
 
 - (void)tearDownWebView {
+    [self updateSlideshowOrientation:NO];
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:UISceneDidActivateNotification object:nil];
     [self hideWriterCommentInfoClearingWebState];
     if (self.webView == nil) {
         return;
@@ -1506,6 +1545,7 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     [self.webView.configuration.userContentController removeScriptMessageHandlerForName:@"debug"];
     [self.webView.configuration.userContentController removeScriptMessageHandlerForName:@"lok"];
     [self.webView.configuration.userContentController removeScriptMessageHandlerForName:@"error"];
+    [self.webView.configuration.userContentController removeScriptMessageHandlerForName:@"slideshowOrientation"];
     [self.webView.configuration.userContentController removeScriptMessageHandlerForName:@"nativeBridge"];
     [self.webView.configuration.userContentController removeScriptMessageHandlerForName:@"aiConfiguration"];
     nativeBridgeHandler = nil;
@@ -1627,6 +1667,7 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
         return;
     }
     isClosing = YES;
+    [self updateSlideshowOrientation:NO];
     documentOpenGeneration++;
     documentOpeningEpoch++;
     [self hideDocumentOpeningState];
@@ -1726,6 +1767,7 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
 }
 
 - (void)webView:(WKWebView *)webView didStartProvisionalNavigation:(WKNavigation *)navigation {
+    [self updateSlideshowOrientation:NO];
     LOG_TRC("didStartProvisionalNavigation: " << [[navigation description] UTF8String]);
 }
 
@@ -2501,6 +2543,13 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     int rc;
     struct pollfd p;
 
+    if ([message.name isEqualToString:@"slideshowOrientation"]) {
+        if (message.webView == self.webView && message.frameInfo.isMainFrame && !isClosing && message.body &&
+            CFGetTypeID((__bridge CFTypeRef)message.body) == CFBooleanGetTypeID()) {
+            [self updateSlideshowOrientation:[message.body boolValue]];
+        }
+        return;
+    }
     if ([message.name isEqualToString:@"error"]) {
         NSString *body = [message.body isKindOfClass:[NSString class]]
             ? message.body : [message.body description];
@@ -5086,6 +5135,7 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
         return;
     }
     isClosing = YES;
+    [self updateSlideshowOrientation:NO];
     [impressOutlineOverlay dismiss];
     [impressTypesetOverlay dismiss];
 

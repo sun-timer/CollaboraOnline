@@ -60,18 +60,52 @@ test('iOS reads after prolonged idle and drains notifications received during th
 	assert.equal(socket.msgInflight, 0);
 });
 
-test('iOS closes on an actual overdue read and ignores its late response', () => {
+test('iOS keeps a slow in-flight poll open instead of forcing a reconnect', () => {
+	// A cold LO core can take much longer than 20s to answer; the old code
+	// treated that as a dead socket and the user saw 正在重新连接 mid-edit.
+	const { socket, requests, advanceTo } = openSocket();
+	let closes = 0;
+	socket.onclose = () => closes++;
+	socket.parseIncomingArray = () => {};
+	advanceTo(31000);
+	socket.doSend();
+	advanceTo(51000);
+	socket.doSend();
+	assert.equal(socket.readyState, 1);
+	assert.equal(closes, 0);
+	requests[1].finish(200);
+	assert.equal(socket.readyState, 1);
+	assert.equal(closes, 0);
+});
+
+test('iOS closes only after a minute with no data at all', () => {
 	const { socket, requests, advanceTo } = openSocket();
 	let closes = 0;
 	socket.onclose = () => closes++;
 	socket.parseIncomingArray = () => assert.fail('a stale response must not reach the editor');
 	advanceTo(31000);
 	socket.doSend();
-	advanceTo(51001);
+	advanceTo(61001);
 	socket.doSend();
 	assert.equal(socket.readyState, 3);
 	assert.equal(closes, 1);
 	requests[1].finish(200);
 	assert.equal(socket.msgInflight, 0);
 	assert.equal(requests.length, 2);
+});
+
+test('iOS data arriving inside the window keeps the session alive', () => {
+	const { socket, requests, advanceTo } = openSocket();
+	let delivered = 0;
+	socket.parseIncomingArray = () => delivered++;
+	advanceTo(31000);
+	socket.doSend();
+	advanceTo(50000);
+	requests[1].finish(200); // a real payload refreshes the data timestamp
+	assert.equal(delivered, 1);
+	// 15s later the session is 65s old but data arrived 15s ago: still alive.
+	advanceTo(65000);
+	socket.doSend();
+	assert.equal(socket.readyState, 1);
+	assert.equal(socket.msgInflight, 1);
 });

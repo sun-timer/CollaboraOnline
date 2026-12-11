@@ -1436,10 +1436,26 @@ function getInitializerClass() {
 				// The local iOS transport only reads when native code has data.
 				// Time spent idle before starting this read is normal.
 				const waitingSince = iosWrite ? iosWrite.startedAt : that.lastDataTimestamp;
-				if (mobileNow - waitingSince > 20 * 1000)
+				// On iOS the transport is the native app, not a browser socket:
+				// it reports its own EOF, and a cold LO core (first slide render,
+				// font cache, heavy deck) can legitimately take longer than 20s
+				// to answer a poll. Forcing a reconnect there closes a healthy
+				// session and the user sees the 正在重新连接 overlay mid-edit.
+				// Only give up once nothing at all has arrived for a long time.
+				const mobileIdleLimit = isIOS ? 60 * 1000 : 20 * 1000;
+				if (mobileNow - that.lastDataTimestamp > mobileIdleLimit)
 				{
-					global.app.console.debug('Close mobile connection after no response for 20secs');
+					global.app.console.debug('Close mobile connection after no data for ' +
+						(mobileIdleLimit / 1000) + 'secs, in-flight ' + that.msgInflight);
 					that._signalErrorClose();
+				}
+				else if (mobileNow - waitingSince > 20 * 1000 &&
+					mobileNow - that._lastMobileInflightWaitLogTs > 5000)
+				{
+					global.app.console.debug('Mobile in-flight wait ' +
+						Math.round((mobileNow - waitingSince) / 1000) + 's since write, ' +
+						Math.round((mobileNow - that.lastDataTimestamp) / 1000) + 's since last data');
+					that._lastMobileInflightWaitLogTs = mobileNow;
 				}
 				else if (mobileNow - that._lastMobileInflightWaitLogTs > 1500)
 				{

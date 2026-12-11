@@ -40,9 +40,16 @@ function createHarness(t, bridgeAccepts = true) {
 		},
 		cancel: () => true,
 	};
+	const selectionHides = [];
+	const assistantCalls = [];
 	const context = vm.createContext({
 		window, document, console,
-		MobileAiAssistantPanel: class {},
+		AndroidSelectionMenu: { hide: () => selectionHides.push(Date.now()) },
+		MobileSelectionEvents: { broadcastHide: () => {} },
+		MobileAiAssistantPanel: class {
+			open() { assistantCalls.push('open'); }
+			close() { assistantCalls.push('close'); }
+		},
 		MobileAiBridge: { getInstance: () => bridge },
 		CalcAiContext: {
 			getActiveCellAddress: () => 'A1',
@@ -93,9 +100,22 @@ function createHarness(t, bridgeAccepts = true) {
 		panel, operations, dialog, confirm, openPreview, finish, acceptance, preview,
 		controller: window.CalcAiController,
 		receive: onMessage,
+		selectionHides, assistantCalls,
 		changeSelection: () => { selectionSnapshot = 'C1:C3'; },
 	};
 }
+
+test('AI assistant and AI feature sheet replace each other instead of stacking', t => {
+	const app = createHarness(t);
+	app.panel.openOperationSheet();
+	assert.ok(app.operations());
+	app.panel.openAssistant();
+	assert.equal(app.operations(), undefined);
+	assert.deepEqual(app.assistantCalls.slice(-1), ['open']);
+	app.panel.openOperationSheet();
+	assert.deepEqual(app.assistantCalls.slice(-1), ['close']);
+	assert.ok(app.operations());
+});
 
 for (const label of [chart, 'AI条件格式', 'AI数据处理']) {
 	test(`${label} closes both sheets only after successful confirmed apply`, async t => {
@@ -110,6 +130,25 @@ for (const label of [chart, 'AI条件格式', 'AI数据处理']) {
 		assert.equal(app.operations(), undefined);
 	});
 }
+
+test('a selection change before confirming still applies the captured range', async t => {
+	const app = createHarness(t);
+	await app.openPreview('AI数据处理');
+	// The user looks at the preview and taps another cell; the mutation still
+	// targets the range captured when the AI was asked.
+	app.changeSelection();
+	app.confirm().click();
+	await app.finish({ ok: true });
+	assert.deepEqual(app.acceptance, [{ requestId: 'request-1', text: app.preview }]);
+	assert.equal(app.dialog(), null);
+	assert.equal(app.operations(), undefined);
+});
+
+test('opening an AI sheet dismisses a leftover paste/selection menu', async t => {
+	const app = createHarness(t);
+	await app.openPreview();
+	assert.ok(app.selectionHides.length > 0, 'selection menu is hidden by the AI sheet');
+});
 
 test('a failed apply leaves both sheets open and shows the failure', async t => {
 	const app = createHarness(t);

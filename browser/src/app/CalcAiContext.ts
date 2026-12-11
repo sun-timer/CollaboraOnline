@@ -46,6 +46,34 @@ class CalcAiContext {
 			? address : CalcAiContext.getActiveCellAddress();
 	}
 
+	/**
+	 * Limit a whole-column/whole-row UI selection to Calc's actual used area.
+	 *
+	 * The sheet reports taps on a column header as C1:C1048576. Sending that
+	 * literal range to the model makes safe mutation prompts reject an otherwise
+	 * ordinary request (for example, "C 列大于 5% 的改成 7%"). Keep ordinary
+	 * selections unchanged, but give AI mutation tasks the finite data area that
+	 * the user can actually see and edit.
+	 */
+	static getEffectiveAnalysisRange(): string {
+		const range = CalcAiContext.getSelectedRange();
+		const match = /^\$?([A-Z]+)\$?([1-9]\d*):\$?([A-Z]+)\$?([1-9]\d*)$/i.exec(range);
+		if (!match) return range;
+		const layer = (window as any).app?.map?._docLayer;
+		if (!Number.isInteger(layer?._lastRow) || !Number.isInteger(layer?._lastColumn)) return range;
+		const lastRow = Math.max(1, layer._lastRow + 1);
+		const lastColumn = CalcAiContext.columnToLetters(Math.max(0, layer._lastColumn));
+		const startColumn = match[1].toUpperCase();
+		const endColumn = match[3].toUpperCase();
+		const startRow = Number(match[2]);
+		const endRow = Number(match[4]);
+		if (startRow === 1 && endRow >= 1048576)
+			return `${startColumn}1:${endColumn}${lastRow}`;
+		if (startColumn === 'A' && endColumn === 'XFD')
+			return `A${startRow}:${lastColumn}${endRow}`;
+		return range;
+	}
+
 	static chartRange(range: string): string {
 		if (range.includes('.')) return range;
 		const layer = (window as any).app?.map?._docLayer;
@@ -106,7 +134,7 @@ class CalcAiContext {
 
 	static buildAnalysisContext(): { [key: string]: any } {
 		return {
-			cellRange: CalcAiContext.getSelectedRange(),
+			cellRange: CalcAiContext.getEffectiveAnalysisRange(),
 			cellData: CalcAiContext.usedRangeHint() + CalcAiContext.getSelectedCellData(),
 		};
 	}

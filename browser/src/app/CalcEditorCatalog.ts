@@ -153,6 +153,9 @@ class CalcEditorCatalog {
 		{ label: '两端', unocmd: '.uno:AlignBlock', icon: 'calc-align-justify' },
 		{
 			label: '内容从左到右显示',
+			// KEEP: these exact paragraph-direction UNO commands drive the iOS
+			// Calc Chinese display-order override in lo-core. Do not replace them
+			// with AlignLeft/AlignRight; those only change cell alignment.
 			unocmd: '.uno:ParaLeftToRight',
 			icon: 'calc-direction-ltr',
 		},

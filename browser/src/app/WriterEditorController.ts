@@ -947,7 +947,11 @@ class IosFontPickerState {
 
 	pick(command: IosFontCommand, label: string, value: string): void {
 		const map = (window as any).app?.map;
-		if (!map?.on || map.isEditMode?.() === false) return;
+		// On iOS Impress, map.isEditMode() may briefly report false while the
+		// native function sheet is open even though UNO formatting is accepted.
+		// Do not discard the first pick in that transient state: doing so made the
+		// label refresh only after the user selected the same font a second time.
+		if (!map?.on) return;
 		if (!this.sameSelection()) this.close();
 		if (!this.map) {
 			this.map = map;
@@ -991,7 +995,7 @@ class IosFontPickerState {
 	};
 
 	private readonly onSelectionChanged = () => {
-		if (!this.sameSelection() || this.map?.isEditMode?.() === false)
+		if (!this.sameSelection())
 			this.invalidate();
 	};
 

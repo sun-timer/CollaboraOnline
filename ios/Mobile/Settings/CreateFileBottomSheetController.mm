@@ -585,6 +585,9 @@ static NSString *ImpressTrimmed(NSString *text) {
     nameLabel.textColor = ImpressTextColor();
 
     self.fileNameField = [self borderedFieldWithPlaceholder:@"请输入文件名称"];
+    // The Writer/Calc sheet pre-fills the name; the Impress sheet used to open
+    // with an empty field, so 新建演示 had no default file name.
+    self.fileNameField.text = [self defaultBasename];
     self.fileNameField.delegate = self;
     self.fileNameField.returnKeyType = UIReturnKeyDone;
     [self.fileNameField.heightAnchor constraintEqualToConstant:44].active = YES;
