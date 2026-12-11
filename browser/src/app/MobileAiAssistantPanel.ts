@@ -32,11 +32,10 @@ class MobileAiAssistantPanel {
 		this.controller = MobileAiConversationController.shared();
 		this.sheet = new MobileAiSheet({
 			title: 'AI助手',
-			keyboardAvoidance: () =>
-				!!(window as any).ThisIsTheiOSApp &&
-				(window as any).app?.map?.getDocType?.() === 'spreadsheet',
+			landscapePresentation: 'wide',
+			keyboardAvoidance: () => !!(window as any).ThisIsTheiOSApp,
 			onClose: () => {
-				this.setIosCalcKeyboardLayout(false);
+				this.setIosKeyboardLayout(false);
 				this.controller.cancel();
 			},
 		});
@@ -121,7 +120,7 @@ class MobileAiAssistantPanel {
 	open(): void {
 		this.controller.onDocumentOpened();
 		this.refreshDocQaLabel();
-		this.setIosCalcKeyboardLayout(this.isIosCalc());
+		this.setIosKeyboardLayout(!!(window as any).ThisIsTheiOSApp);
 		this.sheet.open(this.input);
 		this.render();
 	}
@@ -129,17 +128,11 @@ class MobileAiAssistantPanel {
 	close(): void {
 		this.input.blur();
 		this.sheet.close();
-		this.setIosCalcKeyboardLayout(false);
+		this.setIosKeyboardLayout(false);
 	}
 
-	private isIosCalc(): boolean {
-		return (
-			!!(window as any).ThisIsTheiOSApp &&
-			(window as any).app?.map?.getDocType?.() === 'spreadsheet'
-		);
-	}
 
-	private setIosCalcKeyboardLayout(enabled: boolean): void {
+	private setIosKeyboardLayout(enabled: boolean): void {
 		if (enabled) {
 			const tabs = this.tabDocQaCell.parentElement;
 			this.content.insertBefore(this.contextArea, this.content.firstChild);

@@ -43,21 +43,31 @@ NSString *app_locale;
 NSString *app_text_direction;
 
 @implementation AppDelegate {
-    NSMapTable<UIWindow *, NSNumber *> *slideshowWindows;
+    NSMapTable<UIWindow *, NSNumber *> *orientationPolicies;
+}
+
+- (MobileOrientationPolicy)orientationPolicyForWindow:(UIWindow *)window {
+    return window ? (MobileOrientationPolicy)[[orientationPolicies objectForKey:window] integerValue] : MobileOrientationPolicyHome;
 }
 
 - (UIInterfaceOrientationMask)application:(UIApplication *)application supportedInterfaceOrientationsForWindow:(UIWindow *)window {
     if (UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone)
         return UIInterfaceOrientationMaskAll;
-    return (window && [[slideshowWindows objectForKey:window] boolValue])
-        ? UIInterfaceOrientationMaskLandscape : UIInterfaceOrientationMaskPortrait;
+    MobileOrientationPolicy policy = [self orientationPolicyForWindow:window];
+    if (policy == MobileOrientationPolicySlideshow) return UIInterfaceOrientationMaskLandscape;
+    if (policy == MobileOrientationPolicyDocument) return UIInterfaceOrientationMaskAllButUpsideDown;
+    return UIInterfaceOrientationMaskPortrait;
 }
 
 - (void)setSlideshowActive:(BOOL)active forWindow:(UIWindow *)window {
+    [self setOrientationPolicy:active ? MobileOrientationPolicySlideshow : MobileOrientationPolicyDocument forWindow:window];
+}
+
+- (void)setOrientationPolicy:(MobileOrientationPolicy)policy forWindow:(UIWindow *)window {
     if (!window || UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone) return;
-    if (!slideshowWindows) slideshowWindows = [NSMapTable weakToStrongObjectsMapTable];
-    [slideshowWindows setObject:@(active) forKey:window];
-    UIInterfaceOrientationMask mask = active ? UIInterfaceOrientationMaskLandscape : UIInterfaceOrientationMaskPortrait;
+    if (!orientationPolicies) orientationPolicies = [NSMapTable weakToStrongObjectsMapTable];
+    [orientationPolicies setObject:@(policy) forKey:window];
+    UIInterfaceOrientationMask mask = [self application:UIApplication.sharedApplication supportedInterfaceOrientationsForWindow:window];
     UIViewController *controller = window.rootViewController;
     [controller setNeedsUpdateOfSupportedInterfaceOrientations];
     while (controller.presentedViewController) {

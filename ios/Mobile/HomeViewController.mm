@@ -1,3 +1,4 @@
+#import "AppDelegate.h"
 // -*- Mode: ObjC++; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*-
 /*
  * Copyright the Collabora Online contributors.
@@ -35,6 +36,7 @@ static NSString *const kHomeGridModeKey = @"HOME_RECENT_GRID_MODE";
 @end
 
 @implementation HomeRecentCell
+
 
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
     self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
@@ -198,6 +200,11 @@ static NSString *const kHomeGridModeKey = @"HOME_RECENT_GRID_MODE";
 @end
 
 @implementation HomeViewController
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [(AppDelegate *)UIApplication.sharedApplication.delegate setOrientationPolicy:MobileOrientationPolicyHome forWindow:self.view.window];
+}
 
 - (void)viewDidLoad {
     [super viewDidLoad];

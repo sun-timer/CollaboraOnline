@@ -1,3 +1,4 @@
+#import "AppDelegate.h"
 // -*- Mode: ObjC++; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*-
 /*
  * Copyright the Collabora Online contributors.
@@ -19,6 +20,12 @@
 @end
 
 @implementation HTMLAssetViewController
+
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [(AppDelegate *)UIApplication.sharedApplication.delegate setOrientationPolicy:MobileOrientationPolicyHome forWindow:self.view.window];
+}
 
 - (instancetype)initWithTitle:(NSString *)title resourceName:(NSString *)resourceName resourceExtension:(NSString *)resourceExtension {
     self = [super initWithNibName:nil bundle:nil];

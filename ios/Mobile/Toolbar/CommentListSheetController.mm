@@ -1,3 +1,4 @@
+#import "MobileDocumentPanelLayout.h"
 // -*- Mode: ObjC++; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4; fill-column: 100 -*-
 /*
  * Copyright the Collabora Online contributors.
@@ -293,11 +294,13 @@ static const void *CommentInfoOverlayAssociationKey = &CommentInfoOverlayAssocia
     [self.cardsScrollView addSubview:self.cardsStack];
 
     self.cardHeightConstraint = [self.cardView.heightAnchor constraintEqualToConstant:280];
-    [NSLayoutConstraint activateConstraints:@[
+    MobileTrackDocumentPanel(self.cardView, self, @[
         [self.cardView.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
         [self.cardView.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
         [self.cardView.bottomAnchor constraintEqualToAnchor:self.safeAreaLayoutGuide.bottomAnchor],
         self.cardHeightConstraint,
+    ]);
+    [NSLayoutConstraint activateConstraints:@[
         [self.backButton.topAnchor constraintEqualToAnchor:self.cardView.topAnchor constant:8],
         [self.backButton.leadingAnchor constraintEqualToAnchor:self.cardView.leadingAnchor constant:16],
         [self.backButton.heightAnchor constraintEqualToConstant:36],
@@ -385,16 +388,7 @@ static const void *CommentInfoOverlayAssociationKey = &CommentInfoOverlayAssocia
     CommentListSheetController *sheet = [[CommentListSheetController alloc] init];
     sheet.comments = comments ?: @[];
     sheet.actionDelegate = delegate;
-    sheet.modalPresentationStyle = UIModalPresentationPageSheet;
-    if (@available(iOS 15.0, *)) {
-        UISheetPresentationController *presentation = sheet.sheetPresentationController;
-        presentation.detents = @[
-            [UISheetPresentationControllerDetent mediumDetent],
-            [UISheetPresentationControllerDetent largeDetent],
-        ];
-        presentation.prefersGrabberVisible = YES;
-    }
-    [host presentViewController:sheet animated:YES completion:nil];
+    MobilePresentDocumentPanel(sheet, host);
     return sheet;
 }
 

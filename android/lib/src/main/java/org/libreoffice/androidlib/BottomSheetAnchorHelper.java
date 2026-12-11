@@ -88,6 +88,7 @@ public final class BottomSheetAnchorHelper {
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         dialog.getWindow().setLayout(metrics.widthPixels, metrics.heightPixels);
         SystemUiHelper.applyBottomSheetChrome(context, dialog.getWindow());
+        DocumentLandscapePanel.install(dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet));
     }
 
 
@@ -324,6 +325,7 @@ public final class BottomSheetAnchorHelper {
         behavior.setSkipCollapsed(options.skipCollapsed);
         behavior.setHideable(options.hideable);
         behavior.setDraggable(options.draggable);
+        DocumentLandscapePanel.setPortraitDraggable(bottomSheet, options.draggable);
 
         // Bottom inset is applied via expandedOffset; add only a small content safe pad here.
         View contentRoot = bottomSheet.getChildCount() > 0 ? bottomSheet.getChildAt(0) : null;

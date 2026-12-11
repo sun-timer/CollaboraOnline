@@ -1,3 +1,4 @@
+#import "AppDelegate.h"
 // -*- Mode: ObjC++; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*-
 /*
  * Copyright the Collabora Online contributors.
@@ -125,6 +126,12 @@ static NSString *ImpressTrimmed(NSString *text) {
 @end
 
 @implementation CreateFileBottomSheetController
+
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [(AppDelegate *)UIApplication.sharedApplication.delegate setOrientationPolicy:MobileOrientationPolicyHome forWindow:self.view.window];
+}
 
 - (instancetype)initWithDocKind:(CreateFileDocKind)docKind
                      completion:(void (^)(NSString *, BOOL, NSString *, NSDictionary *))completion {

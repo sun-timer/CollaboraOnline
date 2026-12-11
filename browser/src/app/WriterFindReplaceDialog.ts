@@ -39,6 +39,7 @@ class WriterFindReplaceDialog {
 	private replacePanel!: HTMLDivElement;
 	private tabBar!: HTMLDivElement;
 
+	private documentViewport?: MobileDocumentPanelViewport;
 	private viewportHandler: (() => void) | null = null;
 
 	static titleForReplaceEnabled(replaceEnabled: boolean): string {
@@ -93,6 +94,7 @@ class WriterFindReplaceDialog {
 	}
 
 	close(): void {
+		this.documentViewport?.close();
 		this.detachViewportLift();
 		const map = (window as any).app?.map;
 		if (map && this.searchStatusHandler) map.off('writersearchresult', this.searchStatusHandler);
@@ -144,6 +146,8 @@ class WriterFindReplaceDialog {
 		this.panel.appendChild(this.settingsView);
 
 		document.body.appendChild(this.root);
+		this.documentViewport = new MobileDocumentPanelViewport(this.root);
+		this.documentViewport.open();
 		this.attachSearchResults();
 		this.pushOptionsToBridge();
 		this.refreshButtonStates();
@@ -555,6 +559,7 @@ class WriterFindReplaceDialog {
 	}
 
 	private attachViewportLift(): void {
+		if ((window as any).ThisIsTheiOSApp || (window as any).ThisIsTheAndroidApp) return;
 		const vv = window.visualViewport;
 		if (!vv || !this.panel) {
 			return;

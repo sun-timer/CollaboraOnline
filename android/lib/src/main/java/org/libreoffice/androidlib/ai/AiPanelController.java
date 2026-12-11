@@ -1,5 +1,7 @@
 package org.libreoffice.androidlib.ai;
 
+import org.libreoffice.androidlib.DocumentLandscapePanel;
+
 import android.content.Context;
 import android.content.res.Configuration;
 import android.content.res.Resources;
@@ -113,6 +115,7 @@ public class AiPanelController {
         behavior.setSkipCollapsed(true);
         behavior.setHideable(false);
         behavior.setDraggable(false);
+        DocumentLandscapePanel.setPortraitDraggable(bottomSheet, false);
         installSheetInsets(dialog, contentRoot);
 
         bottomSheet.post(() -> postSheetAnchorWithImeSettle(() -> {
@@ -230,6 +233,7 @@ public class AiPanelController {
             marginParams.bottomMargin = 0;
         }
         bottomSheet.setLayoutParams(layoutParams);
+        DocumentLandscapePanel.install(bottomSheet);
     }
 
     public void configureBottomSheetFitContent(BottomSheetDialog dialog, View contentRoot,
@@ -266,6 +270,7 @@ public class AiPanelController {
         behavior.setSkipCollapsed(true);
         behavior.setHideable(false);
         behavior.setDraggable(false);
+        DocumentLandscapePanel.setPortraitDraggable(bottomSheet, false);
         installSheetInsets(dialog, contentRoot);
 
         bottomSheet.post(() -> postSheetAnchorWithImeSettle(() -> applyFitContentAnchor(

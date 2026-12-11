@@ -1,3 +1,4 @@
+#import "MobileDocumentPanelLayout.h"
 // -*- Mode: ObjC++; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4; fill-column: 100 -*-
 /*
  * Copyright the Collabora Online contributors.
@@ -41,17 +42,7 @@ static UIColor *PreviewFunctionSheetColorRowText(void)
     PreviewFunctionSheetController *sheet = [[PreviewFunctionSheetController alloc] init];
     sheet.actionDelegate = delegate;
     sheet.showWordCount = showWordCount;
-    sheet.modalPresentationStyle = UIModalPresentationPageSheet;
-    if (@available(iOS 15.0, *)) {
-        UISheetPresentationController *presentation = sheet.sheetPresentationController;
-        presentation.detents = @[
-            [UISheetPresentationControllerDetent mediumDetent],
-            [UISheetPresentationControllerDetent largeDetent],
-        ];
-        presentation.prefersGrabberVisible = YES;
-        presentation.preferredCornerRadius = 24.0;
-    }
-    [host presentViewController:sheet animated:YES completion:nil];
+    MobilePresentDocumentPanel(sheet, host);
     return sheet;
 }
 
