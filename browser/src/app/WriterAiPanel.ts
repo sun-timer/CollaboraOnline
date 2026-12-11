@@ -21,8 +21,8 @@ class WriterAiPanel {
 
 	private constructor() {
 		this.assistantPanel = new MobileAiAssistantPanel();
-		this.operationSheet = new MobileAiOperationSheet((entry) => {
-			this.openTask(entry.taskType);
+		this.operationSheet = new MobileAiOperationSheet((entry, closeOrigin) => {
+			this.openTask(entry.taskType, closeOrigin);
 		});
 	}
 
@@ -50,23 +50,50 @@ class WriterAiPanel {
 		if (findReplace && typeof findReplace.close === 'function') {
 			findReplace.close();
 		}
+		this.closeEditPanels();
+		// AI助手 and AI功能 are peer surfaces. Opening either one must replace
+		// the other; otherwise two full-height sheets remain mounted together.
+		this.operationSheet.close();
+		this.closeActiveDialog();
 		this.assistantPanel.open();
 	}
 
 	openOperationSheet(): void {
+		this.closeEditPanels();
+		this.assistantPanel.close();
+		this.closeActiveDialog();
 		this.operationSheet.open();
+	}
+
+	private closeActiveDialog(): void {
+		if (this.activeDialog && typeof (this.activeDialog as any).close === 'function') {
+			(this.activeDialog as any).close();
+		}
+		this.activeDialog = null;
+	}
+
+	/**
+	 * The edit-mode function panel and the AI sheet both take the bottom of the
+	 * screen. Opening AI from that bar has to leave the panel behind instead of
+	 * showing two windows at once.
+	 */
+	private closeEditPanels(): void {
+		for (const name of [
+			'__coolWriterEditorPanel', '__coolImpressEditorPanel', '__coolCalcEditorPanel',
+			'__coolWriterCharPanel', '__coolWriterParaPanel',
+		]) {
+			const panel = (window as any)[name];
+			if (panel && typeof panel.close === 'function') panel.close();
+		}
 	}
 
 	close(): void {
 		this.assistantPanel.close();
 		this.operationSheet.close();
-		if (this.activeDialog && typeof (this.activeDialog as any).close === 'function') {
-			(this.activeDialog as any).close();
-			this.activeDialog = null;
-		}
+		this.closeActiveDialog();
 	}
 
-	openTask(taskType: string): void {
+	openTask(taskType: string, closeOrigin?: () => void): void {
 		const entry = MobileAiUiCatalog.getEntry(taskType);
 		if (!entry || !entry.iosSupport) {
 			this.showUnavailable(taskType);
@@ -75,10 +102,30 @@ class WriterAiPanel {
 		if (this.activeDialog && typeof (this.activeDialog as any).close === 'function') {
 			(this.activeDialog as any).close();
 		}
+		if (entry.dialog === 'typeset') {
+			const documentType = MobileAiOperationSheet.resolveDocumentType(
+				(window as any).MobileNativeDocumentType,
+				(window as any).app?.map?.getDocType?.(),
+			);
+			if (documentType === 'presentation') {
+				this.operationSheet.close();
+				this.activeDialog = null;
+				if (typeof (window as any).postMobileMessage === 'function') {
+					(window as any).postMobileMessage('IMPRESS_OPEN_TYPESET');
+				}
+				return;
+			}
+		}
 		if (entry.dialog === 'translate') {
 			this.activeDialog = new MobileAiTranslateDialog();
 		} else if (entry.dialog === 'calc') {
-			this.activeDialog = new MobileAiCalcDialog(taskType);
+			const dialog = new MobileAiCalcDialog(taskType, () => {
+				if (this.activeDialog === dialog) {
+					this.activeDialog = null;
+					closeOrigin?.();
+				}
+			});
+			this.activeDialog = dialog;
 		} else if (entry.dialog === 'formatBatch') {
 			this.activeDialog = new MobileAiFormatBatchDialog();
 		} else if (entry.dialog === 'image') {

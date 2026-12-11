@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity
+            android:screenOrientation="@integer/phone_screen_orientation"
             android:name="org.libreoffice.androidlib.TextExtractCameraActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"

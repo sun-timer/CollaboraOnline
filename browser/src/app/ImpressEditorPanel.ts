@@ -22,6 +22,12 @@ class ImpressEditorPanel {
 		'font-name': '宋体',
 		'font-size': '四号',
 	};
+	/**
+	 * Keeps a font or size the user just picked ahead of stale UNO echoes, as
+	 * the Writer panel does. Without it the row snaps back to the previous font
+	 * after the first pick and only the second pick looks applied.
+	 */
+	private readonly fontPicker = new IosFontPickerState(() => this.refreshFontPickerValues());
 	private selectedTransitionId = 'tr-box';
 	private selectedLayoutId = 'layout-title';
 	private fontColorRgb = 0x000000;
@@ -172,6 +178,7 @@ class ImpressEditorPanel {
 	close(): void {
 		++this.slideBackgroundRequest;
 		this.panelIsOpen = false;
+		this.fontPicker.close();
 		const map = (window as any).app?.map;
 		if (this.stateHandler && map?.off)
 			map.off('commandstatechanged', this.stateHandler);
@@ -192,8 +199,23 @@ class ImpressEditorPanel {
 	}
 
 	private presentSub(dialog: { open(): void; close(): void }): void {
+		// Same rule as the Writer panel: one picker at a time, and no editing
+		// keyboard left up behind the sheet the tap just opened.
+		this.dismissIosKeyboard();
+		const previous = this.subDialogs.splice(0);
+		previous.forEach((child) => child.close());
 		this.subDialogs.push(dialog);
 		dialog.open();
+	}
+
+	private dismissIosKeyboard(): void {
+		if (!(window as any).ThisIsTheiOSApp) return;
+		const active = document.activeElement as HTMLElement | null;
+		if (active && active !== document.body && typeof active.blur === 'function') {
+			active.blur();
+		}
+		const textArea = (window as any).app?.map?._textInput?._textArea;
+		if (textArea && typeof textArea.blur === 'function') textArea.blur();
 	}
 
 	private renderTabs(): void {
@@ -537,7 +559,7 @@ class ImpressEditorPanel {
 		const sizeValue = document.createElement('span');
 		sizeValue.className = 'writer-function-split-picker-row__value';
 		sizeValue.textContent =
-			this.pickerLabels['font-size'] ||
+			this.fontPickerValue('font-size') ||
 			sizeFeature.pickerDefault ||
 			sizeFeature.label;
 		sizeButton.appendChild(sizeValue);
@@ -675,7 +697,7 @@ class ImpressEditorPanel {
 		const value = document.createElement('span');
 		value.className = 'writer-function-picker-row__value';
 		value.textContent =
-			this.pickerLabels[feature.id] || feature.pickerDefault || feature.label;
+			this.fontPickerValue(feature.id) || feature.pickerDefault || feature.label;
 		row.appendChild(value);
 		const chevron = document.createElement('span');
 		chevron.className = 'writer-function-picker-row__chevron';
@@ -875,13 +897,15 @@ class ImpressEditorPanel {
 				'字体',
 				options,
 				(option) => {
-					this.pickerLabels['font-name'] = option.label;
-					this.controller.applyFontName(
-						WriterEditorCatalog.aliasFont(option.value),
-					);
-					this.renderGrid();
+					const font = WriterEditorCatalog.aliasFont(option.value);
+					this.fontPicker.pick('.uno:CharFontName', option.label, font);
+					this.controller.applyFontName(font);
+					this.refreshFontPickerValues();
 				},
-				this.pickerLabels['font-name'],
+				IosFontPickerState.selectedFont(
+					options,
+					this.fontPickerValue('font-name'),
+				),
 				this.subHost(),
 			),
 		);
@@ -898,11 +922,11 @@ class ImpressEditorPanel {
 				'字号',
 				options,
 				(option) => {
-					this.pickerLabels['font-size'] = option.label;
+					this.fontPicker.pick('.uno:FontHeight', option.label, option.value);
 					this.controller.applyFontSize(String(parseFloat(option.value)));
-					this.renderGrid();
+					this.refreshFontPickerValues();
 				},
-				this.pickerLabels['font-size'],
+				this.fontPickerValue('font-size'),
 				this.subHost(),
 			),
 		);
@@ -947,6 +971,28 @@ class ImpressEditorPanel {
 		const values = this.controller.getCommandValues('.uno:CharFontName');
 		const names = values ? Object.keys(values).filter((name) => !!name) : [];
 		return names.length ? names : WriterEditorCatalog.FONT_FALLBACK_OPTIONS;
+	}
+
+	/** Display text for the font rows: the user's pick first, then UNO state. */
+	private fontPickerValue(featureId: string): string {
+		if (featureId !== 'font-name' && featureId !== 'font-size') {
+			return this.pickerLabels[featureId] || '';
+		}
+		const command =
+			featureId === 'font-name' ? '.uno:CharFontName' : '.uno:FontHeight';
+		return this.fontPicker.label(command) || this.pickerLabels[featureId] || '';
+	}
+
+	private refreshFontPickerValues(): void {
+		const nameRow = this.grid.querySelector(
+			'.writer-function-picker-row[aria-label="字体"] .writer-function-picker-row__value',
+		);
+		if (nameRow) nameRow.textContent = this.fontPickerValue('font-name');
+		const sizeRow = this.grid.querySelector(
+			'.writer-function-split-picker-row__cell[aria-label="字号"] .writer-function-split-picker-row__value, ' +
+			'.writer-function-picker-row[aria-label="字号"] .writer-function-picker-row__value',
+		);
+		if (sizeRow) sizeRow.textContent = this.fontPickerValue('font-size');
 	}
 
 	private refreshCommandState(): void {

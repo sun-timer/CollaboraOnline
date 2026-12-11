@@ -55,9 +55,11 @@ class WriterParagraphPanel {
 	}
 
 	private closeSiblingPanels(): void {
-		const charPanel = (window as any).__coolWriterCharPanel;
-		if (charPanel && typeof charPanel.close === 'function') {
-			charPanel.close();
+		for (const name of [
+			'__coolWriterCharPanel', '__coolWriterEditorPanel', '__coolWriterAiPanel',
+		]) {
+			const panel = (window as any)[name];
+			if (panel && typeof panel.close === 'function') panel.close();
 		}
 	}
 

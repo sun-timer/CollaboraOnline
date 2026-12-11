@@ -42,7 +42,36 @@
 NSString *app_locale;
 NSString *app_text_direction;
 
-@implementation AppDelegate
+@implementation AppDelegate {
+    NSMapTable<UIWindow *, NSNumber *> *slideshowWindows;
+}
+
+- (UIInterfaceOrientationMask)application:(UIApplication *)application supportedInterfaceOrientationsForWindow:(UIWindow *)window {
+    if (UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone)
+        return UIInterfaceOrientationMaskAll;
+    return (window && [[slideshowWindows objectForKey:window] boolValue])
+        ? UIInterfaceOrientationMaskLandscape : UIInterfaceOrientationMaskPortrait;
+}
+
+- (void)setSlideshowActive:(BOOL)active forWindow:(UIWindow *)window {
+    if (!window || UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone) return;
+    if (!slideshowWindows) slideshowWindows = [NSMapTable weakToStrongObjectsMapTable];
+    [slideshowWindows setObject:@(active) forKey:window];
+    UIInterfaceOrientationMask mask = active ? UIInterfaceOrientationMaskLandscape : UIInterfaceOrientationMaskPortrait;
+    UIViewController *controller = window.rootViewController;
+    [controller setNeedsUpdateOfSupportedInterfaceOrientations];
+    while (controller.presentedViewController) {
+        controller = controller.presentedViewController;
+        [controller setNeedsUpdateOfSupportedInterfaceOrientations];
+    }
+    UIWindowScene *scene = window.windowScene;
+    if (scene.activationState != UISceneActivationStateForegroundActive) return;
+    [scene requestGeometryUpdateWithPreferences:
+        [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:mask]
+        errorHandler:^(NSError *error) {
+            NSLog(@"[Orientation] Unable to update screen direction: %@", error);
+        }];
+}
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
     const char *configuredLevel = std::getenv("COOL_LOGLEVEL");

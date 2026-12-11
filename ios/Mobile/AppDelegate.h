@@ -13,6 +13,9 @@
 
 @property (strong, nonatomic) UIWindow *window;
 
+// Window-specific so a document cannot change another scene's orientation.
+- (void)setSlideshowActive:(BOOL)active forWindow:(UIWindow *)window;
+
 @end
 
 extern NSString *app_locale;

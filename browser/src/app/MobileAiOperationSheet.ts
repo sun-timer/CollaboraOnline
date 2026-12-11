@@ -2,7 +2,10 @@
  * Android-style grouped AI operation sheet (lolib_sheet_ai_operations.xml).
  */
 
-type MobileAiOperationSelectHandler = (entry: MobileAiUiEntry) => void;
+type MobileAiOperationSelectHandler = (
+	entry: MobileAiUiEntry,
+	closeOrigin: () => void,
+) => void;
 
 const WRITER_AI_ROWS: Array<Array<string | null>> = [
 	['continue', 'outline', 'article_generate'],
@@ -20,7 +23,7 @@ const CALC_AI_ROWS: Array<Array<string | null>> = [
 const IMPRESS_AI_ROWS: Array<Array<string | null>> = [
 	['impress_generate', 'continue', 'article_generate'],
 	['expand', 'polish', 'condense'],
-	['rewrite', 'text_extract', null],
+	['rewrite', 'text_extract', 'typeset'],
 	['image_generate', 'format_batch', null],
 ];
 
@@ -30,6 +33,7 @@ class MobileAiOperationSheet {
 	private readonly sections: HTMLDivElement;
 	private readonly hint: HTMLDivElement;
 	private selectionOverride: string | null = null;
+	private openSession = 0;
 
 	static resolveDocumentType(
 		nativeDocumentType?: string,
@@ -65,6 +69,7 @@ class MobileAiOperationSheet {
 	}
 
 	open(): void {
+		this.openSession++;
 		this.selectionOverride = null;
 		this.render();
 		this.sheet.open();
@@ -77,6 +82,7 @@ class MobileAiOperationSheet {
 
 	private render(): void {
 		const documentType = this.getDocumentType();
+		this.sheet.setImpressOperationsMode(documentType === 'presentation');
 		const map = (window as any).app?.map;
 		const isReadOnly =
 			typeof map?.isReadOnlyMode === 'function' && !!map.isReadOnlyMode();
@@ -195,12 +201,17 @@ class MobileAiOperationSheet {
 		button.setAttribute('aria-label', label);
 		const icon = document.createElement('span');
 		icon.className = 'mobile-ai-operation-card__icon';
-		icon.innerHTML = MobileAiOperationIcons.svgFor(entry.taskType);
+		icon.innerHTML = this.getDocumentType() === 'presentation'
+			? MobileAiOperationIcons.impressSvgFor(entry.taskType)
+			: MobileAiOperationIcons.svgFor(entry.taskType);
 		button.appendChild(icon);
 		const text = document.createElement('span');
 		text.className = 'mobile-ai-operation-card__label';
 		text.textContent = label;
 		button.appendChild(text);
+		if (entry.taskType === 'format_batch') {
+			button.classList.add('mobile-ai-operation-card--format-batch');
+		}
 		if (!entry.iosSupport) {
 			button.disabled = true;
 			button.title = 'iOS 尚未支持';
@@ -227,7 +238,13 @@ class MobileAiOperationSheet {
 				this.hint.style.color = '#d93025';
 				return;
 			}
-			this.onSelect(entry);
+			// An asynchronously completed task can only close the sheet that launched it.
+			const session = this.openSession;
+			this.onSelect(entry, () => {
+				if (this.openSession === session && this.sheet.root.isConnected) {
+					this.close();
+				}
+			});
 		};
 		return button;
 	}

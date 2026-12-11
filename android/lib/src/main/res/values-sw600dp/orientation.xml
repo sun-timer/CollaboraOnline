@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ActivityInfo: portrait on phones; unspecified on tablets. -->
+    <integer name="phone_screen_orientation">-1</integer>
+</resources>

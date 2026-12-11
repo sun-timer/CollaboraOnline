@@ -1233,6 +1233,8 @@ function getInitializerClass() {
 	global.proxySocketCounter = 0;
 	global.ProxySocket = function (uri) {
 		var that = this;
+		var isIOS = !!window.ThisIsTheiOSApp;
+		var iosWrite = null;
 		this.uri = uri;
 		this.binaryType = 'arraybuffer';
 		this.bufferedAmount = 0;
@@ -1380,6 +1382,7 @@ function getInitializerClass() {
 			this._deferredCriticalSends.clear();
 		};
 		this._signalErrorClose = function() {
+			iosWrite = null;
 			clearInterval(this.pollInterval);
 			clearTimeout(this.delaySession);
 			this.pollInterval = undefined;
@@ -1430,16 +1433,37 @@ function getInitializerClass() {
 			if (isMobileApp && that.msgInflight >= 1)
 			{
 				var mobileNow = performance.now();
-				if (mobileNow - that.lastDataTimestamp > 20 * 1000)
+				// The local iOS transport only reads when native code has data.
+				// Time spent idle before starting this read is normal.
+				const waitingSince = iosWrite ? iosWrite.startedAt : that.lastDataTimestamp;
+				// On iOS the transport is the native app, not a browser socket:
+				// it reports its own EOF, and a cold LO core (first slide render,
+				// font cache, heavy deck) can legitimately take longer than 20s
+				// to answer a poll. Forcing a reconnect there closes a healthy
+				// session and the user sees the 正在重新连接 overlay mid-edit.
+				// Only give up once nothing at all has arrived for a long time.
+				const mobileIdleLimit = isIOS ? 60 * 1000 : 20 * 1000;
+				if (mobileNow - that.lastDataTimestamp > mobileIdleLimit)
 				{
-					global.app.console.debug('Close mobile connection after no response for 20secs');
+					global.app.console.debug('Close mobile connection after no data for ' +
+						(mobileIdleLimit / 1000) + 'secs, in-flight ' + that.msgInflight);
 					that._signalErrorClose();
+				}
+				else if (mobileNow - waitingSince > 20 * 1000 &&
+					mobileNow - that._lastMobileInflightWaitLogTs > 5000)
+				{
+					global.app.console.debug('Mobile in-flight wait ' +
+						Math.round((mobileNow - waitingSince) / 1000) + 's since write, ' +
+						Math.round((mobileNow - that.lastDataTimestamp) / 1000) + 's since last data');
+					that._lastMobileInflightWaitLogTs = mobileNow;
 				}
 				else if (mobileNow - that._lastMobileInflightWaitLogTs > 1500)
 				{
 					global.app.console.debug('High latency connection - mobile waiting for in-flight drain.');
 					that._lastMobileInflightWaitLogTs = mobileNow;
 				}
+				if (iosWrite)
+					iosWrite.readAgain = true;
 				return;
 			}
 
@@ -1496,7 +1520,11 @@ function getInitializerClass() {
 			const url = that.getEndPoint('write');
 			req.open('POST', url);
 			req.responseType = 'arraybuffer';
+			const write = isIOS ? { startedAt: performance.now(), readAgain: false } : null;
+			iosWrite = write;
 			req.addEventListener('load', function() {
+				if (write && iosWrite !== write)
+					return;
 				if (this.status == 200)
 				{
 					var data = new Uint8Array(this.response);
@@ -1534,7 +1562,13 @@ function getInitializerClass() {
 				that._setPollInterval(that.curPollMs);
 			});
 			req.addEventListener('loadend', function() {
+				if (write && iosWrite !== write)
+					return;
+				iosWrite = null;
 				that.msgInflight--;
+				// Native may have notified us after the response took its snapshot.
+				if (write && write.readAgain)
+					that.doSend();
 			});
 			const toSend = that.sendQueue;
 			that.sendQueue = '';

@@ -27,7 +27,7 @@ class CalcAiMutateApply {
 				return await CalcAiMutateApply.applyDataProcess(plan);
 			}
 			if (taskType === 'calc_cond_format') {
-				return await CalcAiMutateApply.applyCondFormat(plan);
+				return await CalcAiMutateApply.applyCondFormat(plan, sourceRange);
 			}
 			return { ok: false, error: '不支持的改表任务' };
 		} catch (error: any) {
@@ -38,7 +38,7 @@ class CalcAiMutateApply {
 		}
 	}
 
-	private static sendUno(command: string): Promise<boolean> {
+	private static sendUno(command: string, acceptVoidResult = false): Promise<boolean> {
 		if (CalcAiMutateApply.scope && CalcAiMutateApply.scope !== CalcAiContext.scope()) return Promise.resolve(false);
 		const map = (window as any).app?.map;
 		const socket = (window as any).app?.socket;
@@ -52,7 +52,8 @@ class CalcAiMutateApply {
 			};
 			const listener = (event: any) => {
 				if (event.commandName?.split('?')[0] === name) finish(
-					(name === '.uno:EnterString' && event.result?.type === 'void') ||
+					((name === '.uno:EnterString' || acceptVoidResult) &&
+						event.result?.type === 'void') ||
 					(event.success === true && event.result?.value !== false && event.result?.value !== 'false'));
 			};
 			const timer = window.setTimeout(() => finish(false), 8000);
@@ -89,6 +90,7 @@ class CalcAiMutateApply {
 		}
 		const ok = await CalcAiMutateApply.sendUno(
 			'.uno:InsertObjectChart ' + JSON.stringify(args),
+			true,
 		);
 		if (!ok) {
 			return { ok: false, error: '无法发送插入图表命令' };
@@ -171,6 +173,73 @@ class CalcAiMutateApply {
 		return true;
 	}
 
+	private static rangeBounds(range: string): { c1: number; c2: number; r1: number; r2: number } | null {
+		const match = /^\$?([A-Z]+)\$?([1-9]\d*)(?::\$?([A-Z]+)\$?([1-9]\d*))?$/i.exec(range);
+		if (!match) return null;
+		const column = (text: string) => text.toUpperCase().split('').reduce(
+			(value, char) => value * 26 + char.charCodeAt(0) - 64, 0,
+		) - 1;
+		return {
+			c1: column(match[1]), c2: column(match[3] || match[1]),
+			r1: Number(match[2]), r2: Number(match[4] || match[2]),
+		};
+	}
+
+	private static numericValue(raw: unknown): number | null {
+		const text = String(raw ?? '').trim().replace(/,/g, '');
+		if (!text) return null;
+		const percent = text.endsWith('%');
+		const number = Number(percent ? text.slice(0, -1) : text);
+		return Number.isFinite(number) ? number / (percent ? 100 : 1) : null;
+	}
+
+	private static compare(left: number, operator: string, right: number): boolean {
+		switch (operator) {
+			case 'greater': return left > right;
+			case 'greater_equal': return left >= right;
+			case 'less': return left < right;
+			case 'less_equal': return left <= right;
+			case 'equal': return left === right;
+			case 'not_equal': return left !== right;
+			default: return false;
+		}
+	}
+
+	private static async setValueIf(action: any): Promise<boolean> {
+		const range = String(action.range || '').trim();
+		const bounds = CalcAiMutateApply.rangeBounds(range);
+		const compareValue = CalcAiMutateApply.numericValue(action.compareValue ?? action.params?.compareValue);
+		const replacement = String(action.value ?? action.params?.value ?? '').trim();
+		const operator = String(action.operator ?? action.params?.operator ?? '').trim();
+		if (!bounds || bounds.c2 < bounds.c1 || bounds.r2 < bounds.r1 || compareValue === null || !replacement)
+			throw new Error('条件赋值参数无效，请重新生成');
+		if ((bounds.c2 - bounds.c1 + 1) * (bounds.r2 - bounds.r1 + 1) > 1000)
+			throw new Error('条件赋值范围超过 1000 个单元格，请选择实际数据行');
+		for (let row = bounds.r1; row <= bounds.r2; row++) {
+			for (let column = bounds.c1; column <= bounds.c2; column++) {
+				const cell = CalcAiContext.columnToLetters(column) + row;
+				if (!await CalcAiMutateApply.goToCell(cell)) return false;
+				const current = CalcAiMutateApply.numericValue(
+					(window as any).app?.map?._docLayer?._lastFormula,
+				);
+				// Headers, blanks and non-numeric cells are deliberately preserved.
+				if (current === null || !CalcAiMutateApply.compare(current, operator, compareValue)) continue;
+				if (!await CalcAiMutateApply.writeRange(cell, replacement)) return false;
+			}
+		}
+		return true;
+	}
+
+	private static formulaReferencesTarget(range: string, formula: string): boolean {
+		const bounds = CalcAiMutateApply.rangeBounds(range);
+		if (!bounds) return false;
+		const column = CalcAiContext.columnToLetters(bounds.c1);
+		return new RegExp(
+			'(?:^|[^A-Z0-9_])\\$?' + column + '\\$?' + bounds.r1 + '(?:[^A-Z0-9_]|$)',
+			'i',
+		).test(formula);
+	}
+
 	private static async applyDataProcess(plan: any): Promise<{ ok: boolean; error?: string }> {
 		const actions = Array.isArray(plan.actions) ? plan.actions : [];
 		if (actions.length === 0) {
@@ -198,9 +267,14 @@ class CalcAiMutateApply {
 				if (type === 'set_formula' && value && value.charAt(0) !== '=') {
 					value = '=' + value;
 				}
+				if (type === 'set_formula' && CalcAiMutateApply.formulaReferencesTarget(range, value)) {
+					return { ok: false, error: '已阻止会产生 Err:522 的自引用公式，请重新生成条件赋值计划' };
+				}
 				if (range && value && await CalcAiMutateApply.writeRange(range, value)) {
 					applied++;
 				}
+			} else if (type === 'set_value_if') {
+				if (await CalcAiMutateApply.setValueIf(action)) applied++;
 			} else if (type === 'sort') {
 				const ascending = action.ascending !== false &&
 					action.params?.ascending !== false;
@@ -271,11 +345,14 @@ class CalcAiMutateApply {
 			: -1;
 	}
 
-	private static async applyCondFormat(plan: any): Promise<{ ok: boolean; error?: string }> {
+	private static async applyCondFormat(plan: any, sourceRange?: string): Promise<{ ok: boolean; error?: string }> {
 		const conditionType = String(plan.conditionType || '').trim();
 		let range = String(plan.range || '').trim();
-		if (!range && typeof CalcAiContext !== 'undefined') {
-			range = CalcAiContext.getSelectedRange();
+		if (!range) {
+			// Always fall back to the range captured when generation started. The
+			// confirmation sheet is allowed to outlive later selection changes.
+			range = sourceRange || (typeof CalcAiContext !== 'undefined'
+				? CalcAiContext.getEffectiveAnalysisRange() : '');
 		}
 		if (!range) {
 			return { ok: false, error: '条件格式缺少应用范围' };

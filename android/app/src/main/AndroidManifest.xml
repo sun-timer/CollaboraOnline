@@ -37,6 +37,7 @@
 
         <!-- The starting theme supplies a neutral surface. The activity renders the welcome artwork once. -->
         <activity
+            android:screenOrientation="@integer/phone_screen_orientation"
             android:name=".ui.LibreOfficeUIActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:exported="true"
@@ -57,6 +58,7 @@
 
         <!-- The main document editing Activity -->
         <activity
+            android:screenOrientation="@integer/phone_screen_orientation"
             android:name="org.libreoffice.androidlib.LOActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:launchMode="singleTask"
@@ -181,15 +183,18 @@
 
         <!-- The Activity to show license or notice -->
         <activity
+            android:screenOrientation="@integer/phone_screen_orientation"
             android:name=".ui.AboutActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:exported="false" />
         <activity
+            android:screenOrientation="@integer/phone_screen_orientation"
             android:name=".ui.FeedbackActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:exported="false" />
 
         <activity
+            android:screenOrientation="@integer/phone_screen_orientation"
             android:name=".ShowHTMLActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false"
@@ -197,28 +202,33 @@
 
         <!-- The Settings Activity -->
         <activity
+            android:screenOrientation="@integer/phone_screen_orientation"
             android:name=".SettingsActivity"
             android:label="@string/app_name_settings"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@style/Theme.AppCompat.Light" />
 
         <activity
+            android:screenOrientation="@integer/phone_screen_orientation"
             android:name=".ui.AiProfileSettingsActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:exported="false" />
 
         <activity
+            android:screenOrientation="@integer/phone_screen_orientation"
             android:name=".ui.AiModelConfigActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:exported="false" />
 
         <activity
+            android:screenOrientation="@integer/phone_screen_orientation"
             android:name=".ui.LocalModelActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:exported="false"
             android:theme="@style/LocalModelBottomSheet" />
 
         <activity
+            android:screenOrientation="@integer/phone_screen_orientation"
             android:name=".ui.ClearCacheActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:exported="false" />

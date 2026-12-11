@@ -16,7 +16,7 @@ class WriterEditorPanel {
 	private readonly actions: HTMLDivElement;
 	private readonly tabScroll: HTMLDivElement;
 	private readonly content: HTMLDivElement;
-	/** Fallback display strings for picker rows; live CO state wins when present. */
+	/** Fallback display strings for picker rows. */
 	private readonly pickerLabels: { [key: string]: string } = {
 		style: '正文',
 		'font-name': '字体',
@@ -27,6 +27,7 @@ class WriterEditorPanel {
 	};
 	/** Value text nodes of the formatter rows, keyed by feature id. */
 	private readonly pickerValueNodes: { [key: string]: HTMLElement } = {};
+	private readonly fontPicker = new IosFontPickerState(() => this.refreshPickerValues());
 	private readonly controller: WriterEditorController;
 	private activeTab: WriterEditorTab = 'default';
 	/** Toggle inputs in the review tab, keyed by .uno command. */
@@ -60,8 +61,6 @@ class WriterEditorPanel {
 	/** Commands whose current state feeds the formatter rows (Map.StateChanges). */
 	private static readonly VALUE_COMMANDS: { [featureId: string]: string } = {
 		style: '.uno:StyleApply',
-		'font-name': '.uno:CharFontName',
-		'font-size': '.uno:FontHeight',
 	};
 
 	private constructor() {
@@ -149,11 +148,22 @@ class WriterEditorPanel {
 	}
 
 	open(): void {
+		this.closeCompetingPanels();
 		MobileDocTheme.applyFromMap();
 		this.renderTabs();
 		this.renderContent();
 		this.subscribeReviewState();
 		this.sheet.open();
+	}
+
+	private closeCompetingPanels(): void {
+		for (const name of [
+			'__coolWriterAiPanel', '__coolWriterCharPanel', '__coolWriterParaPanel',
+			'__coolImpressEditorPanel', '__coolCalcEditorPanel',
+		]) {
+			const panel = (window as any)[name];
+			if (panel && typeof panel.close === 'function') panel.close();
+		}
 	}
 
 	/** Closes the panel and any picker/dialog sheets opened from it. */
@@ -166,8 +176,24 @@ class WriterEditorPanel {
 	}
 
 	private presentSub(dialog: { open(): void; close(): void }): void {
+		// The bottom bar can be tapped again while a picker is open: replace the
+		// previous sheet instead of stacking a second window on top of it, and do
+		// not leave the iOS editing keyboard up behind the new sheet.
+		this.dismissIosKeyboard();
+		const previous = this.subDialogs.splice(0);
+		previous.forEach((child) => child.close());
 		this.subDialogs.push(dialog);
 		dialog.open();
+	}
+
+	private dismissIosKeyboard(): void {
+		if (!(window as any).ThisIsTheiOSApp) return;
+		const active = document.activeElement as HTMLElement | null;
+		if (active && active !== document.body && typeof active.blur === 'function') {
+			active.blur();
+		}
+		const textArea = (window as any).app?.map?._textInput?._textArea;
+		if (textArea && typeof textArea.blur === 'function') textArea.blur();
 	}
 	private renderTabs(): void {
 		this.tabScroll.replaceChildren();
@@ -499,17 +525,15 @@ class WriterEditorPanel {
 		return row;
 	}
 
-	/** Current value for a formatter row: CO state first, then the last pick. */
+	/** Current value for a formatter row. */
 	private displayValue(featureId: string): string {
+		if (featureId === 'font-name' || featureId === 'font-size') {
+			const command = featureId === 'font-name' ? '.uno:CharFontName' : '.uno:FontHeight';
+			return this.fontPicker.label(command) || this.pickerLabels[featureId];
+		}
 		const command = WriterEditorPanel.VALUE_COMMANDS[featureId];
 		const state = command ? this.controller.getCommandState(command) : '';
-		if (state) {
-			if (featureId === 'font-size') {
-				return WriterEditorCatalog.charHeightLabelFor(state) || state;
-			}
-			return state;
-		}
-		return this.pickerLabels[featureId] || '';
+		return state || this.pickerLabels[featureId] || '';
 	}
 
 	/** Re-reads the formatter rows in place (called on command state changes). */
@@ -749,6 +773,7 @@ class WriterEditorPanel {
 	}
 
 	private unsubscribeReviewState(): void {
+		this.fontPicker.close();
 		if (!this.onReviewStateBound) {
 			return;
 		}
@@ -824,13 +849,11 @@ class WriterEditorPanel {
 				'字体',
 				options,
 				(option) => {
-					this.pickerLabels['font-name'] = option.label;
-					this.refreshPickerValues();
-					this.controller.applyFontName(
-						WriterEditorCatalog.aliasFont(option.value),
-					);
+					const font = WriterEditorCatalog.aliasFont(option.value);
+					this.fontPicker.pick('.uno:CharFontName', option.label, font);
+					this.controller.applyFontName(font);
 				},
-				this.pickerLabels['font-name'],
+				IosFontPickerState.selectedFont(options, this.displayValue('font-name')),
 				this.subHost(),
 			),
 		);
@@ -847,11 +870,10 @@ class WriterEditorPanel {
 				'字号',
 				options,
 				(option) => {
-					this.pickerLabels['font-size'] = option.label;
-					this.refreshPickerValues();
+					this.fontPicker.pick('.uno:FontHeight', option.label, option.value);
 					this.controller.applyFontSize(option.value);
 				},
-				this.pickerLabels['font-size'],
+				this.displayValue('font-size'),
 				this.subHost(),
 			),
 		);

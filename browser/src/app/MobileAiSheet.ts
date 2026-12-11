@@ -44,6 +44,22 @@ class MobileAiSheet {
 	private visualViewport?: VisualViewport;
 	private nativeKeyboardFrame?: { visibleHeight: number; webViewHeight: number };
 	private readonly onViewportChange = (): void => this.updateKeyboardViewport();
+
+	/** Hides the mobile copy/paste or selection menu without dropping the range. */
+	private static hideSelectionMenus(): void {
+		try {
+			if (typeof AndroidSelectionMenu !== 'undefined' &&
+				typeof AndroidSelectionMenu.hide === 'function') {
+				AndroidSelectionMenu.hide();
+			}
+			if (typeof MobileSelectionEvents !== 'undefined' &&
+				typeof (MobileSelectionEvents as any).broadcastHide === 'function') {
+				(MobileSelectionEvents as any).broadcastHide();
+			}
+		} catch (_error) {
+			// Best effort: a missing menu implementation must not block the sheet.
+		}
+	}
 	private readonly onOrientationChange = (): void => {
 		this.nativeKeyboardFrame = undefined;
 		this.updateKeyboardViewport();
@@ -180,11 +196,28 @@ class MobileAiSheet {
 		this.title.textContent = title;
 	}
 
+	setImpressOperationsMode(enabled: boolean): void {
+		this.root.classList.toggle('mobile-ai-sheet--impress-operations', enabled);
+		const logo = this.panel.querySelector('.mobile-ai-sheet-logo');
+		if (logo) {
+			logo.innerHTML = enabled
+				? MobileAiOperationIcons.impressLogoSvg()
+				: MOBILE_AI_LOGO_SVG;
+		}
+		this.closeButton.innerHTML = enabled
+			? MobileAiOperationIcons.impressCloseSvg()
+			: MOBILE_AI_CLOSE_SVG;
+	}
+
 	setBody(content: HTMLElement): void {
 		this.body.replaceChildren(content);
 	}
 
 	open(focusElement?: HTMLElement | null): void {
+		// A paste/selection menu left over from the text the user selected would
+		// sit on top of this sheet. The sheet owns the screen from here on; the
+		// document selection itself is untouched.
+		MobileAiSheet.hideSelectionMenus();
 		this.unbindKeyboardViewport();
 		this.keyboardAvoidance = this.shouldAvoidKeyboard();
 		this.root.classList.toggle('mobile-ai-sheet-root--ios-keyboard', this.keyboardAvoidance);
