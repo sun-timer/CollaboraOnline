@@ -1910,7 +1910,7 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
                     mode.setText(PPT_CREATE_MODES[index]);
                     input.setText("");
                     input.setHint(index == 0 ? "请输入PPT主题和要求" : index == 1 ? "粘贴已有大纲文本…" : "选择来源文档后可编辑正文");
-                    pptCreateSourceLabel.setText("点击选择文件\n支持Doc文档、PDF文档、思维导图\n文件≤120M，思维导入≤5M，字数≤15万字");
+                    setPptCreateSourceDefaultText();
                     pptCreateSourceLabel.setVisibility(index == 2 ? View.VISIBLE : View.GONE);
                     dialog.findViewById(R.id.pptCreatePromptCard).setVisibility(index == 0 ? View.VISIBLE : View.GONE);
                     if (index == 1) showCreationOutlineInput(input);
@@ -1935,6 +1935,24 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
                     choices[slot] = index;
                     button.setText(items[index]);
                 }));
+    }
+
+    private void setPptCreateSourceDefaultText() {
+        if (pptCreateSourceLabel == null) return;
+        String copy = "点击选择文件\n支持Doc文档、PDF文档、思维导图，在线只能文档导入\n文档≤120M，思维导入≤5M，字数<15万字";
+        android.text.SpannableString styled = new android.text.SpannableString(copy);
+        int titleEnd = copy.indexOf('\n');
+        styled.setSpan(new android.text.style.AbsoluteSizeSpan(16, true), 0, titleEnd,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new android.text.style.ForegroundColorSpan(Color.parseColor("#2F2F2F")),
+                0, titleEnd, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        int detailStart = titleEnd + 1;
+        styled.setSpan(new android.text.style.AbsoluteSizeSpan(11, true), detailStart, copy.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        styled.setSpan(new android.text.style.ForegroundColorSpan(Color.parseColor("#999999")),
+                detailStart, copy.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        pptCreateSourceLabel.setText(styled);
+        pptCreateSourceLabel.setLineSpacing(0f, 1.4f);
     }
 
     private void readPresentationCreationSource(Uri uri) {
@@ -2158,10 +2176,13 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
     }
 
     private void applyCreateAiButton(TextView button) {
-        // Plumb 125:7099: preserve the exported colours and lettering.
-        button.setText("");
-        button.setContentDescription("生成和创建");
-        button.setBackgroundResource(R.drawable.create_ai_button_figma);
+        button.setText("生成和创建");
+        button.setContentDescription(null);
+        button.setTextColor(Color.WHITE);
+        button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18);
+        button.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        button.setGravity(Gravity.CENTER);
+        button.setBackgroundResource(R.drawable.bg_create_ai_button_figma);
     }
 
     private void applyCreateButtonColor(TextView createButton, String buttonColorHex) {
