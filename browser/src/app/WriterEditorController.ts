@@ -499,7 +499,7 @@ class WriterEditorController {
 	 * Matches Android buildColorUnoCommand (BottomToolbarController L845-847).
 	 */
 	applyFontColor(rgb: number): WriterEditorRunResult {
-		if ((window as any).ThisIsTheiOSApp && this.adapter.getDocType() === 'spreadsheet') {
+		if ((window as any).ThisIsTheiOSApp && ['spreadsheet', 'presentation'].includes(this.adapter.getDocType())) {
 			const command = '.uno:Color {"Color.Color":{"type":"long","value":' + rgb + '}}';
 			this.adapter.sendUnoCommand(command);
 			return { dispatched: 'unocmd', command };
@@ -794,6 +794,13 @@ class WriterEditorController {
 	static applyImpressShapeCharacter(command: string): boolean {
 		const map = (window as any).app?.map;
 		if (!(window as any).ThisIsTheiOSApp || map?.getDocType?.() !== 'presentation') return false;
+		let color: number | undefined;
+		if (command.startsWith('.uno:Color ')) {
+			try { color = JSON.parse(command.slice(command.indexOf(' ')))['Color.Color']?.value; }
+			catch (_) { return false; }
+			if (!Number.isInteger(color) || color! < 0 || color! > 0xffffff) return false;
+			command = '.uno:Color';
+		}
 		if (['.uno:Bold', '.uno:Italic', '.uno:Underline', '.uno:Strikeout'].indexOf(command) >= 0 &&
 			typeof (window as any).postMobileDebug === 'function') {
 			try {
@@ -808,7 +815,7 @@ class WriterEditorController {
 				}));
 			} catch (_) { /* Diagnostics must not change formatting behavior. */ }
 		}
-		if (['.uno:Bold', '.uno:Italic', '.uno:Underline', '.uno:Strikeout'].indexOf(command) < 0 ||
+		if (['.uno:Bold', '.uno:Italic', '.uno:Underline', '.uno:Strikeout', '.uno:Color'].indexOf(command) < 0 ||
 			typeof NativeBridge === 'undefined' || typeof (window as any).postMobileMessage !== 'function' ||
 			!Number.isInteger(map._docLayer?._viewId)) return false;
 		// A toolbar can outlive Core's marked-object list. Preserve the identity
@@ -818,7 +825,7 @@ class WriterEditorController {
 			!(window as any).app?.file?.textCursor?.visible;
 		const selectionId = wholeShape ? String(GraphicSelection.extraInfo?.id || '') : '';
 		(window as any).postMobileMessage('IMPRESS_SHAPE_FORMAT ' + JSON.stringify({
-			command, viewId: map._docLayer._viewId, part: map._docLayer._selectedPart,
+			command, color, viewId: map._docLayer._viewId, part: map._docLayer._selectedPart,
 			selectionId,
 			documentSessionId: NativeBridge.getInstance().getDocumentSessionId(),
 		}));

@@ -47,6 +47,40 @@ const NATIVE_UPDATE_DIALOG_IDS = new Set<string>([
 class AndroidNativeDialogRouter {
 	private activeWindowIds = new Set<number>();
 	private activeDialogIds = new Map<number, string>();
+	// iOS 自绘的合并单元格面板已经收集过用户选择，core 再弹 MergeCellsDialog 时直接代答。
+	private pendingMergeRadio: string | null = null;
+	private pendingMergeAt = 0;
+
+	public expectMergeDialog(radioId: string): void {
+		this.pendingMergeRadio = radioId;
+		this.pendingMergeAt = Date.now();
+	}
+
+	private isMergeCellsDialog(msgData: any): boolean {
+		if (!msgData || msgData.action || msgData.id === undefined) return false;
+		if (msgData.dialogid === 'MergeCellsDialog') return true;
+		const controls: NativeDialogControl[] = [];
+		this.flattenControls(msgData.children, controls);
+		return controls.some((c) => c.id === 'move-cells-radio')
+			&& controls.some((c) => c.id === 'ok');
+	}
+
+	private answerMergeCellsDialog(msgData: any, radioId: string): void {
+		const windowId = msgData.id;
+		let response = 1;
+		if (Array.isArray(msgData.responses)) {
+			const ok = msgData.responses.find((r: any) => r && r.id === 'ok');
+			if (ok && typeof ok.response === 'number') response = ok.response;
+		}
+		const socket = (window as any).app && (window as any).app.socket;
+		if (!socket || typeof socket.sendMessage !== 'function') return;
+		socket.sendMessage('dialogevent ' + windowId + ' ' + JSON.stringify({
+			id: radioId, cmd: 'change', data: 'true', type: 'radiobutton',
+		}));
+		socket.sendMessage('dialogevent ' + windowId + ' ' + JSON.stringify({
+			id: 'ok', cmd: 'click', data: String(response), type: 'responsebutton',
+		}));
+	}
 
 	private extractControl(child: any): NativeDialogControl | null {
 		if (!child || !child.type) {
@@ -304,6 +338,11 @@ class AndroidNativeDialogRouter {
 		if (!this.isMobileApp() || !msgData || msgData.id === undefined) {
 			return false;
 		}
+		if (window.ThisIsTheiOSApp && this.pendingMergeRadio
+			&& Date.now() - this.pendingMergeAt < 5000
+			&& this.isMergeCellsDialog(msgData)) {
+			return true;
+		}
 		if (msgData.action === 'close') {
 			return this.activeWindowIds.has(msgData.id);
 		}
@@ -340,6 +379,15 @@ class AndroidNativeDialogRouter {
 
 		if (msgData.type === 'messagebox' && window.ThisIsTheiOSApp) {
 			return WriterSpellingSheet.handleMessagebox(msgData);
+		}
+
+		if (window.ThisIsTheiOSApp && this.pendingMergeRadio
+			&& Date.now() - this.pendingMergeAt < 5000
+			&& this.isMergeCellsDialog(msgData)) {
+			const radioId = this.pendingMergeRadio;
+			this.pendingMergeRadio = null;
+			this.answerMergeCellsDialog(msgData, radioId);
+			return true;
 		}
 
 		if (msgData.action === 'close') {

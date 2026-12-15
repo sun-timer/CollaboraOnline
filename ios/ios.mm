@@ -64,6 +64,7 @@
 #include <svl/itemiter.hxx>
 #include <svl/undo.hxx>
 #include <editeng/eeitem.hxx>
+#include <editeng/colritem.hxx>
 #include <editeng/wghtitem.hxx>
 #include <editeng/postitem.hxx>
 #include <editeng/udlnitem.hxx>
@@ -152,14 +153,15 @@ bool setIOSViewAuthor(lok::Document *document, int viewId, const char *name)
 }
 
 IOSImpressShapeFormatResult toggleIOSImpressShapeFormat(lok::Document *document,
-    int viewId, int part, const char *command, const char *selectionId)
+    int viewId, int part, const char *command, const char *selectionId, int color)
 {
     IOSImpressShapeFormatResult result;
     const bool bold = command && std::strcmp(command, ".uno:Bold") == 0;
     const bool italic = command && std::strcmp(command, ".uno:Italic") == 0;
     const bool underline = command && std::strcmp(command, ".uno:Underline") == 0;
     const bool strikeout = command && std::strcmp(command, ".uno:Strikeout") == 0;
-    if (!bold && !italic && !underline && !strikeout) return result;
+    const bool fontColor = command && std::strcmp(command, ".uno:Color") == 0 && color >= 0 && color <= 0xffffff;
+    if (!bold && !italic && !underline && !strikeout && !fontColor) return result;
     auto *mutex = comphelper::SolarMutex::get();
     if (!document || !mutex || viewId < 0 || part < 0) return result;
     osl::Guard<comphelper::SolarMutex> guard(mutex);
@@ -251,7 +253,9 @@ IOSImpressShapeFormatResult toggleIOSImpressShapeFormat(lok::Document *document,
             && (!(scripts & SvtScriptType::COMPLEX) || (bold ? weightEnabled(EE_CHAR_WEIGHT_CTL) : postureEnabled(EE_CHAR_ITALIC_CTL)));
     result.enabled = !allEnabled;
     SfxItemSet attributes(draw->GetModel().GetItemPool());
-    if (bold) {
+    if (fontColor) {
+        attributes.Put(SvxColorItem(Color(ColorTransparency, sal_uInt32(color)), EE_CHAR_COLOR));
+    } else if (bold) {
         const FontWeight value = result.enabled ? WEIGHT_BOLD : WEIGHT_NORMAL;
         attributes.Put(SvxWeightItem(value, EE_CHAR_WEIGHT));
         attributes.Put(SvxWeightItem(value, EE_CHAR_WEIGHT_CJK));
@@ -806,6 +810,26 @@ IOSCalcFormatStates getIOSCalcFormatStates(lok::Document *document, int viewId,
                 case util::NumberFormat::TEXT: category = 9; break;
             }
         }
+        // Status dispatch may not initialize NumberFormat in the mobile shell.
+        // Read the selected model's uniform format rather than disabling steppers.
+        if (!result.hasNumberFormat && category >= 0) {
+            uno::Reference<util::XNumberFormatsSupplier> formats(view->GetObjectShell()->GetModel(), uno::UNO_QUERY_THROW);
+            auto format = formats->getNumberFormats()->getByKey(formatKey);
+            sal_Bool thousands = false, red = false;
+            sal_Int16 decimals = 0, leading = 0;
+            if ((format->getPropertyValue(u"ThousandsSeparator"_ustr) >>= thousands)
+                && (format->getPropertyValue(u"NegativeRed"_ustr) >>= red)
+                && (format->getPropertyValue(u"Decimals"_ustr) >>= decimals)
+                && (format->getPropertyValue(u"LeadingZeros"_ustr) >>= leading)) {
+                result.numberFormat = std::to_string(int(thousands)) + "," + std::to_string(int(red))
+                    + "," + std::to_string(decimals) + "," + std::to_string(leading) + ",0,";
+                result.hasNumberFormat = true;
+            }
+        }
+        uno::Reference<sheet::XCellRangesQuery> contentQuery(selected, uno::UNO_QUERY_THROW);
+        auto content = contentQuery->queryContentCells(sheet::CellFlags::VALUE | sheet::CellFlags::DATETIME
+            | sheet::CellFlags::STRING | sheet::CellFlags::FORMULA)->getCells()->createEnumeration();
+        values[@"selection.hasContent"] = @(bool(content->hasMoreElements()));
         table::CellHoriJustify horizontal;
         const bool hasHorizontal = property(u"HoriJustify"_ustr) >>= horizontal;
         for (const auto& align : std::initializer_list<std::pair<const char *, table::CellHoriJustify>>{

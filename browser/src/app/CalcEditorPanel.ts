@@ -101,6 +101,7 @@ class CalcEditorPanel {
 	private closeCallbacks: Array<() => void> = [];
 	private pendingHyperlinkDismissal: CalcEditorHyperlinkDialog | null = null;
 	private mergeChooser: { close(): void } | null = null;
+	private mergeReadPending = false;
 
 	private constructor() {
 		this.sheet = new WriterEditorSheet('', undefined, { editMode: true });
@@ -1117,7 +1118,7 @@ class CalcEditorPanel {
 				this.sendUno('.uno:SplitCell');
 				return;
 			}
-			this.openMergeCellsDialog();
+			void this.mergeSelectedCells();
 			return;
 		}
 		if (feature.kind === 'submenu' && feature.submenu) {
@@ -1403,48 +1404,78 @@ class CalcEditorPanel {
 		);
 	}
 
-	private openMergeCellsDialog(): void {
-		// Android dismisses the function panel, then shows merge options on
-		// their own sheet. Keeping the chooser inside this panel leaves the
-		// 50dvh sheet blank after the command and crashes 收起 on detach.
-		const options: WriterChooseOption[] = [
-			{
-				label: '合并内容',
-				value: '.uno:MergeCells?MoveContents:bool=true',
-			},
-			{
-				label: '合并单元格',
-				value: '.uno:MergeCells?MoveContents:bool=false',
-			},
-			{
-				label: '合并相同单元格',
-				value: 'merge-identical',
-			},
-		];
+	private async mergeSelectedCells(): Promise<void> {
+		if (this.mergeReadPending) return;
+		this.mergeReadPending = true;
+		const key = CalcFormatStateBridge.selectionKey();
+		const ok = await new Promise<boolean>((resolve) => CalcFormatStateBridge.request(undefined, resolve));
+		this.mergeReadPending = false;
+		if (this.sheet && !this.sheet.root.isConnected) return;
+		if (!ok || !key || key !== CalcFormatStateBridge.selectionKey()) {
+			CalcEditorFormat.notify('无法读取选区，请重新选择单元格');
+			return;
+		}
+		if (CalcEditorFormat.checked('.uno:ToggleMergeCells') === true) {
+			this.sendUno('.uno:SplitCell'); return;
+		}
+		const hasContent = CalcFormatStateBridge.state('selection.hasContent');
+		if (hasContent === false) {
+			this.sendUno('.uno:MergeCells?MoveContents:bool=false');
+		} else if (hasContent === true) this.openMergeCellsDialog(key);
+		else CalcEditorFormat.notify('无法读取选区内容，请重试');
+	}
+
+	private openMergeCellsDialog(selectionKey: string): void {
 		this.close();
 		window.setTimeout(() => {
-			if (this.mergeChooser) {
-				this.mergeChooser.close();
-				this.mergeChooser = null;
-			}
-			const dialog = new WriterEditorChooseDialog(
-				'合并单元格',
-				options,
-				(option) => {
-					window.setTimeout(() => {
-						if (option.value === 'merge-identical') {
-							CalcFormatStateBridge.mergeIdenticalCells().then((ok) => {
-								if (!ok) CalcEditorFormat.notify('无法合并，请检查选区是否可编辑');
-								else if (CalcFormatStateBridge.state('merge.same.count') === 0)
-									CalcEditorFormat.notify('未找到连续相同的非空单元格');
-							});
-						} else this.sendUno(option.value);
-						this.recoverDocumentCanvas();
-					}, 200);
-				},
-			);
-			this.mergeChooser = dialog;
-			dialog.open();
+			const body = document.createElement('div');
+			body.className = 'calc-merge-confirm';
+			const hint = document.createElement('p');
+			hint.textContent = '部分单元格不为空。';
+			body.appendChild(hint);
+			let selected = 0;
+			const options = ['合并内容', '合并单元格', '合并相同单元格'];
+			options.forEach((label, index) => {
+				const row = document.createElement('label');
+				row.className = 'calc-merge-confirm__option';
+				const radio = document.createElement('input');
+				radio.type = 'radio'; radio.name = 'calc-merge-mode'; radio.checked = index === 0;
+				radio.onchange = () => { selected = index; };
+				const title = document.createElement('span'); title.textContent = label;
+				const preview = document.createElement('span');
+				preview.className = 'calc-merge-confirm__preview';
+				// Figma 6993-57976: every row previews the same 1|2 source cells.
+				preview.innerHTML = '<span class="calc-merge-confirm__cells"><span>1</span><span>2</span></span>' +
+					'<span class="calc-merge-confirm__arrow" aria-hidden="true">›</span>' +
+					'<span class="calc-merge-confirm__result">' + (index === 0 ? '1　2' : '1') + '</span>';
+				row.append(title, radio, preview); body.appendChild(row);
+			});
+			const confirm = document.createElement('button');
+			confirm.type = 'button'; confirm.className = 'calc-merge-confirm__apply'; confirm.textContent = '确定';
+			const dialog = writerEditorMountSubpageDialog('合并单元格', body);
+			confirm.onclick = () => {
+				confirm.disabled = true;
+				window.setTimeout(() => {
+					dialog.close(); this.mergeChooser = null;
+					if (selectionKey !== CalcFormatStateBridge.selectionKey()) {
+						CalcEditorFormat.notify('选区已变化，请重新合并'); return;
+					}
+					if (selected === 2) {
+						CalcFormatStateBridge.mergeIdenticalCells().then((ok) => {
+							if (!ok) CalcEditorFormat.notify('无法合并，请检查选区是否可编辑');
+							else if (CalcFormatStateBridge.state('merge.same.count') === 0)
+								CalcEditorFormat.notify('未找到连续相同的非空单元格');
+						});
+					} else {
+						// 面板已收集选择，core 的 MergeCellsDialog 交给原生路由器代答，避免二次弹窗。
+						(window as any).AndroidNativeDialogRouter?.expectMergeDialog(
+							selected === 0 ? 'move-cells-radio' : 'keep-content-radio');
+						this.sendUno('.uno:MergeCells?MoveContents:bool=' + (selected === 0));
+					}
+					this.recoverDocumentCanvas();
+				}, 0);
+			};
+			body.appendChild(confirm); this.mergeChooser = dialog; dialog.open();
 		}, 0);
 	}
 

@@ -11,6 +11,8 @@ class MobileAiFormatBatchDialog {
 	private readonly rules: boolean[];
 	private readonly applyButton: HTMLButtonElement;
 	private readonly status: HTMLDivElement;
+	private applying = false;
+	private closed = false;
 
 	constructor() {
 		this.rules = new Array(FormatBatchProcessor.RULE_COUNT).fill(false);
@@ -18,6 +20,7 @@ class MobileAiFormatBatchDialog {
 			title: '格式批量处理',
 			presentation: 'writer',
 			taskType: 'format_batch',
+			onClose: () => { this.closed = true; },
 		});
 		const content = document.createElement('div');
 		content.className = 'mobile-ai-task-dialog';
@@ -59,40 +62,43 @@ class MobileAiFormatBatchDialog {
 	}
 
 	open(): void {
+		this.closed = false;
 		this.sheet.open();
 	}
 
+	close(): void {
+		this.closed = true;
+		this.sheet.close();
+	}
+
 	private updateApplyEnabled(): void {
-		this.applyButton.disabled = !this.rules.some((enabled) => enabled);
+		this.applyButton.disabled = this.applying || !this.rules.some((enabled) => enabled);
 	}
 
 	private async apply(): Promise<void> {
+		if (this.applying || !this.rules.some(Boolean)) return;
+		this.applying = true;
+		this.applyButton.disabled = true;
+		this.status.textContent = '';
 		const bridge = MobileAiBridge.getInstance();
-		let selection = bridge.getSelectedText();
-		const isMobileApp =
-			!!(window as any).ThisIsTheiOSApp ||
-			!!(window as any).ThisIsTheAndroidApp;
-		if (isMobileApp) {
-			selection = await bridge.getSelectedTextAsync();
-		}
-		if (!selection) {
-			this.status.textContent = '请先选择要处理的文字';
-			return;
-		}
-		const processed = FormatBatchProcessor.process(selection, this.rules);
+		const session = NativeBridge.getInstance().getDocumentSessionId();
 		try {
+			const selection = await bridge.getSelectedTextAsync(true);
+			if (this.closed || session !== NativeBridge.getInstance().getDocumentSessionId()) return;
+			if (!selection) { this.status.textContent = '请先选择要处理的文字'; return; }
+			const processed = FormatBatchProcessor.process(selection, this.rules);
+			if (processed === selection) { this.status.textContent = '所选内容无需修改'; return; }
 			const clip = (window as any).app?.map?._clip;
-			if (!clip || typeof clip.pastePlainText !== 'function') {
-				this.status.textContent = '无法写入文档';
-				return;
+			if (!processed || !clip || typeof clip.pastePlainText !== 'function' ||
+				clip.pastePlainText(processed) !== true) {
+				this.status.textContent = '无法写入文档'; return;
 			}
-			clip.pastePlainText(processed);
-			this.applyButton.textContent = '已应用';
-			window.setTimeout(() => {
-				this.applyButton.textContent = '应用';
-			}, 1200);
+			this.status.textContent = '已提交处理结果';
 		} catch (_error) {
 			this.status.textContent = '应用失败';
+		} finally {
+			this.applying = false;
+			this.updateApplyEnabled();
 		}
 	}
 

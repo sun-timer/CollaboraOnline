@@ -130,7 +130,7 @@ test('PPT extraction, image and format actions open the existing corresponding d
 		const harness = createHarness();
 		try {
 			harness.window.document.querySelector(`[aria-label="${label}"]`).click();
-			assert.deepEqual(harness.calls, [expected]);
+			assert.deepEqual(harness.calls, label === '格式批量处理' ? ['close-sheet', expected] : [expected]);
 		} finally { harness.close(); }
 	}
 });

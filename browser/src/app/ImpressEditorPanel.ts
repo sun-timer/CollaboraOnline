@@ -785,7 +785,10 @@ class ImpressEditorPanel {
 				);
 			} else if (feature.dialog === 'shape') {
 				this.presentSub(
-					new WriterEditorShapeDialog(this.controller, this.subHost()),
+					new WriterEditorShapeDialog(this.controller, this.subHost(), () => {
+						this.close();
+						(window as any).app?.map?.invalidateSize?.(false);
+					}),
 				);
 			} else if (feature.dialog === 'comment') {
 				this.presentSub(

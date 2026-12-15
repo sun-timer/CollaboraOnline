@@ -1071,14 +1071,14 @@ class ShapeHandlesSection extends CanvasSectionObject {
 	}
 
 	public beginIOSCalcGesture(): void {
-		if (!(window as any).ThisIsTheiOSApp || app.map.getDocType() !== 'spreadsheet') return;
+		if (!(window as any).ThisIsTheiOSApp || !['spreadsheet', 'presentation'].includes(app.map.getDocType())) return;
 		this.iosCalcGesturePositions = [this, ...this.sectionProperties.subSections].map(
 			(section: CanvasSectionObject) => ({ section, position: section.position.slice() }),
 		);
 	}
 
 	public finishIOSCalcGesture(cancelled: boolean): void {
-		if (!(window as any).ThisIsTheiOSApp || app.map.getDocType() !== 'spreadsheet') return;
+		if (!(window as any).ThisIsTheiOSApp || !['spreadsheet', 'presentation'].includes(app.map.getDocType())) return;
 		if (cancelled && this.iosCalcGesturePositions) {
 			for (const saved of this.iosCalcGesturePositions)
 				saved.section.setPosition(saved.position[0], saved.position[1]);
@@ -1093,7 +1093,7 @@ class ShapeHandlesSection extends CanvasSectionObject {
 
 	/** Scaling still commits MoveShapeHandle on touch-up when iOS has no SVG. */
 	public moveIOSCalcHandleWithoutSVG(section: CanvasSectionObject, point: cool.SimplePoint, e: MouseEvent): boolean {
-		if (!(window as any).ThisIsTheiOSApp || app.map.getDocType() !== 'spreadsheet' ||
+		if (!(window as any).ThisIsTheiOSApp || !['spreadsheet', 'presentation'].includes(app.map.getDocType()) ||
 			this.sectionProperties.svg || !this.containerObject.isDraggingSomething() ||
 			typeof (section as any).moveHandlesOnDrag !== 'function') return false;
 		section.stopPropagating();

@@ -260,3 +260,15 @@ test('stale selection and a slide-count change cannot trigger an invalid delete'
   assert.equal(h.actions.length, 0);
  } finally { h.close(); }
 });
+
+test('iOS presentation font colors use the selection-bound native format path, including black', () => {
+ const h = formattingHarness();
+ try {
+  for (const color of [0, 0xff5500]) {
+   assert.equal(h.window.Controller.applyImpressShapeCharacter('.uno:Color ' + JSON.stringify({'Color.Color':{type:'long',value:color}})),true);
+   const payload=JSON.parse(h.messages.pop().slice('IMPRESS_SHAPE_FORMAT '.length));
+   assert.equal(payload.command,'.uno:Color');assert.equal(payload.color,color);
+   assert.equal(payload.viewId,0);assert.equal(payload.part,0);
+  }
+ } finally {h.close();}
+});

@@ -4540,3 +4540,35 @@
 	grid-row: 1 / span 2;
 	flex-wrap: wrap;
 }
+
+/* iOS Calc merge confirmation, Figma 6993-57976: one explicit choice plus one apply action. */
+body[data-native-shell='ios'] .calc-merge-confirm,
+.calc-merge-confirm { padding: 0 0 24px; color: #101010; }
+.calc-merge-confirm > p { margin: 0 0 20px; font-size: 17px; }
+.calc-merge-confirm__option { display: grid; grid-template-columns: 1fr 19px; gap: 8px 16px; align-items: center; margin: 0 1px 18px 17px; font-size: 16px; }
+/* Design marks the choice with a filled 19pt disc and a white check, not a native radio dot. */
+.calc-merge-confirm__option input {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 19px;
+	height: 19px;
+	margin: 0;
+	padding: 0;
+	border: 1.5px solid #dcdcdc;
+	border-radius: 50%;
+	background: #fff;
+}
+.calc-merge-confirm__option input:checked {
+	border: 0;
+	background: #3b8040 url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M9.6 16.2 5.4 12l-1.4 1.4 5.6 5.6L20 8.6 18.6 7.2z'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+}
+.calc-merge-confirm__preview { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 57px 1fr; align-items: center; margin-right: 42px; text-align: center; font-size: 16px; }
+.calc-merge-confirm__arrow { color: #333; font-size: 22px; line-height: 1; }
+.calc-merge-confirm__cells { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #333; }
+.calc-merge-confirm__cells > span { padding: 3px; }
+.calc-merge-confirm__cells > span + span { border-left: 1px solid #333; }
+.calc-merge-confirm__result { border: 1px solid #333; padding: 3px; color: #3b8040; }
+.calc-merge-confirm__apply { width: 100%; height: 35px; padding: 0; border: 0; border-radius: 17.5px; background: #3b8040; color: #fff; font-size: 17px; }
+/* The merge page is a secondary page: same left-aligned title bar as Calc validation/hyperlink. */
+.writer-function-sheet__panel:has(.calc-merge-confirm) .writer-function-sheet__header--subpage { border-bottom: 1px solid #a2a9b2; }
+.writer-function-sheet__panel:has(.calc-merge-confirm) .writer-function-sheet__title { text-align: left; font-size: 16px; font-weight: 400; color: #333333; }

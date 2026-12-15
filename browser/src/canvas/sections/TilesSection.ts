@@ -174,6 +174,14 @@ export class TilesSection extends CanvasSectionObject {
 			// Whole canvas is not cleared after zoom has changed, so clear it per tile as they arrive even if not async.
 			this.context.fillStyle = this.containerObject.getClearColor();
 			this.context.fillRect(tilePos.vX, tilePos.vY, TileManager.tileSize, TileManager.tileSize);
+			if (window.ThisIsTheiOSApp && this.map.getDocType() === 'presentation') {
+				this.context.save();
+				this.context.beginPath();
+				this.context.rect(tilePos.vX, tilePos.vY, TileManager.tileSize, TileManager.tileSize);
+				this.context.clip();
+				this.drawPageBackgrounds(this.sectionProperties.tsManager._paintContext());
+				this.context.restore();
+			}
 		}
 
 		if (app.file.fileBasedView) {
@@ -316,6 +324,18 @@ export class TilesSection extends CanvasSectionObject {
 	}
 
 	private drawPageBackgrounds (ctx: any) {
+		// iOS skips SVG selection exports. An empty slide can also have
+		// transparent tiles; keep the page visible independently of its objects.
+		if (window.ThisIsTheiOSApp && !app.file.fileBasedView && this.map.getDocType() === 'presentation') {
+			const size = app.activeDocument.fileSize;
+			if (this.containerObject.getDocumentAnchorSection() && size.pX > 0 && size.pY > 0) {
+				this.context.save();
+				this.context.fillStyle = this.containerObject.getDocumentBackgroundColor();
+				this.context.fillRect(-ctx.viewBounds.min.x, -ctx.viewBounds.min.y, size.pX, size.pY);
+				this.context.restore();
+			}
+			return;
+		}
 		if (!app.file.fileBasedView && this.map._docLayer._docType !== 'text')
 			return;
 

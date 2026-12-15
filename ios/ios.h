@@ -37,7 +37,7 @@ struct IOSImpressShapeFormatResult {
     const char *message = "";
 };
 IOSImpressShapeFormatResult toggleIOSImpressShapeFormat(lok::Document *document,
-    int viewId, int part, const char *command, const char *selectionId);
+    int viewId, int part, const char *command, const char *selectionId, int color = -1);
 struct IOSImpressShapeFormatStates {
     bool success = false;
     int bold = -1, italic = -1, underline = -1, strikeout = -1;

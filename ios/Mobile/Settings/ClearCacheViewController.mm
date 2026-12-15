@@ -86,6 +86,7 @@ typedef NS_ENUM(NSInteger, ClearCacheUiState) {
     [super viewDidLoad];
     [AppChromeHelper applySecondaryPageBackground:self.view];
     self.selectedMode = ClearCacheCleanModeQuick;
+    self.hasSelectedMode = YES;
 
     UIButton *back = [AppChromeHelper secondaryBackButtonWithTarget:self action:@selector(close)];
     [self.view addSubview:back];
@@ -165,7 +166,7 @@ typedef NS_ENUM(NSInteger, ClearCacheUiState) {
     [self.contentStack setCustomSpacing:16 afterView:usedTitle];
     [self.contentStack setCustomSpacing:27 afterView:self.usedSpaceValueLabel];
     [self.contentStack setCustomSpacing:4 afterView:primaryCard];
-    [self.contentStack setCustomSpacing:42 afterView:secondaryCard];
+    [self.contentStack setCustomSpacing:20 afterView:secondaryCard];
 
     self.actionButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.actionButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -550,7 +551,7 @@ typedef NS_ENUM(NSInteger, ClearCacheUiState) {
     if (!self.hasSelectedMode || self.uiState != ClearCacheUiStateIdle) {
         return;
     }
-    if (self.modelSizePending) {
+    if (self.selectedMode == ClearCacheCleanModeDeep && self.modelSizePending) {
         // 深度清理会把离线模型算进去，确认前必须有准确数值
         self.storageInfo.categories.offlineModelBytes = [ClearCacheHelper offlineModelBytes];
         self.modelSizePending = NO;

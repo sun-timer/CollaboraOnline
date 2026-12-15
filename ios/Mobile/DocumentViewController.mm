@@ -4547,7 +4547,12 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
     NSString *command = [payload[@"command"] isKindOfClass:NSString.class] ? payload[@"command"] : nil;
     NSString *session = [payload[@"documentSessionId"] isKindOfClass:NSString.class] ? payload[@"documentSessionId"] : nil;
     if (session.length == 0 ||
-        ![@[@".uno:Bold", @".uno:Italic", @".uno:Underline", @".uno:Strikeout"] containsObject:command ?: @""]) return;
+        ![@[@".uno:Bold", @".uno:Italic", @".uno:Underline", @".uno:Strikeout", @".uno:Color"] containsObject:command ?: @""]) return;
+    if ([command isEqualToString:@".uno:Color"]) {
+        id color = payload[@"color"];
+        if (![color isKindOfClass:NSNumber.class] || [color doubleValue] != [color intValue]
+            || [color intValue] < 0 || [color intValue] > 0xffffff) return;
+    }
     NSString *selectionId = [payload[@"selectionId"] isKindOfClass:NSString.class] ? payload[@"selectionId"] : @"";
     if (selectionId.length > 20 || [selectionId rangeOfCharacterFromSet:
         [[NSCharacterSet characterSetWithCharactersInString:@"0123456789"] invertedSet]].location != NSNotFound) return;
@@ -4566,7 +4571,8 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
         if (!owner || owner->isClosing || !owner->nativeEditMode || owner->documentOpenGeneration != generation
             || expectedDocument != [owner loKitDocumentOrNull] || error || ![session isEqual:currentSession]) return;
         IOSImpressShapeFormatResult result = toggleIOSImpressShapeFormat(expectedDocument,
-            [payload[@"viewId"] intValue], [payload[@"part"] intValue], command.UTF8String, selectionId.UTF8String);
+            [payload[@"viewId"] intValue], [payload[@"part"] intValue], command.UTF8String, selectionId.UTF8String,
+            [command isEqualToString:@".uno:Color"] ? [payload[@"color"] intValue] : -1);
         NSLog(@"[ImpressShapeFormat] command=%@ success=%d enabled=%d changed=%d message=%s",
             command, result.success, result.enabled, result.changed, result.message);
         if (result.changed > 0) [owner->topToolbarController recordUndoableNativeEdit:@"impress_shape_format"];

@@ -671,6 +671,11 @@ class CanvasSectionContainer {
 		return tap.mouseSection.getNativeCalcCellTapPosition(tap.point);
 	}
 
+	private isIOSGraphicDocument(): boolean {
+		return !!(window as any).ThisIsTheiOSApp &&
+			['spreadsheet', 'presentation'].includes(app.map?._docLayer?._docType);
+	}
+
 	private isIOSCalc(): boolean {
 		return !!(window as any).ThisIsTheiOSApp &&
 			app.map?._docLayer?._docType === 'spreadsheet';
@@ -1155,7 +1160,7 @@ class CanvasSectionContainer {
 					const parent = boundSection.sectionProperties.parentHandlerSection as IOSCalcShapeGestureHandler;
 					// iOS intentionally has no rendered selection SVG. Keep handle
 					// geometry/UNO updates without the SVG-only preview dereference.
-					if (!(this.isIOSCalc() && parent && parent.moveIOSCalcHandleWithoutSVG(boundSection, point, e)))
+					if (!(this.isIOSGraphicDocument() && parent && parent.moveIOSCalcHandleWithoutSVG(boundSection, point, e)))
 						boundSection.onMouseMove(point, dragDistance, e);
 				}
 
@@ -1690,10 +1695,10 @@ class CanvasSectionContainer {
 	}
 
 	public onTouchStart (e: TouchEvent) { // Should be ignored unless this.draggingSomething = true.
-		if (this.isIOSCalc()) {
+		if (this.isIOSGraphicDocument()) {
 			this.iosCalcGraphicHandler?.finishIOSCalcGesture(true);
 			this.iosCalcGraphicHandler = null;
-			(window as any).AndroidCalcTap?.beginIOSTouch(e);
+			if (this.isIOSCalc()) (window as any).AndroidCalcTap?.beginIOSTouch(e);
 		}
 		if (this.multiTouch) {
 			if (e.touches.length === 2 && this.multiTouchEndSent) {
@@ -1736,7 +1741,7 @@ class CanvasSectionContainer {
 					layer: app.map._docLayer, part: app.map._docLayer._selectedPart, started: Date.now() };
 			}
 			if (section) {
-				if (this.isIOSCalc()) {
+				if (this.isIOSGraphicDocument()) {
 					const graphic = this.getSectionWithName(app.CSections.ShapeHandlesSection.name) as IOSCalcShapeGestureHandler;
 					if (graphic && (section === graphic || section.sectionProperties.parentHandlerSection === graphic)) {
 						this.iosCalcGraphicHandler = graphic;
@@ -1881,10 +1886,10 @@ class CanvasSectionContainer {
 		// MouseControl's touch-up only ends scroll/drag; its compatibility
 		// click is suppressed after this single grid dispatch. Object sections
 		// retain their original touch-up and click handlers.
-		if (this.isIOSCalc()) {
+		if (this.isIOSGraphicDocument()) {
 			this.iosCalcGraphicHandler?.finishIOSCalcGesture(false);
 			this.iosCalcGraphicHandler = null;
-			(window as any).AndroidCalcTap?.endIOSTouch(e);
+			if (this.isIOSCalc()) (window as any).AndroidCalcTap?.endIOSTouch(e);
 		}
 		this.touchEventInProgress = true;
 	}
@@ -1892,10 +1897,10 @@ class CanvasSectionContainer {
 	public onTouchCancel (e: TouchEvent) {
 		this.calcGridPress = null;
 		this.calcRejectedClickUntil = 0;
-		if (this.isIOSCalc()) {
+		if (this.isIOSGraphicDocument()) {
 			this.iosCalcGraphicHandler?.finishIOSCalcGesture(true);
 			this.iosCalcGraphicHandler = null;
-			(window as any).AndroidCalcTap?.resetIOSState();
+			if (this.isIOSCalc()) (window as any).AndroidCalcTap?.resetIOSState();
 		}
 		if (this.multiTouch) {
 			if (!this.multiTouchEndSent) {
