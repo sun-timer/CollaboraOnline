@@ -13,12 +13,18 @@ import android.graphics.drawable.Drawable;
 /** A centered shadow with an explicit gutter, including on pre-28 hardware canvases. */
 public final class RoundedPopupShadow extends Drawable {
     private final int gutter;
+    private final boolean shadowOnly;
     private final float radius;
     private final float blur;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private Bitmap image;
 
     public RoundedPopupShadow(Resources resources, float radiusDp) {
+        this(resources, radiusDp, false);
+    }
+
+    public RoundedPopupShadow(Resources resources, float radiusDp, boolean shadowOnly) {
+        this.shadowOnly = shadowOnly;
         float density = resources.getDisplayMetrics().density;
         gutter = Math.round(24 * density);
         radius = radiusDp * density;
@@ -37,6 +43,12 @@ public final class RoundedPopupShadow extends Drawable {
         shadow.setShadowLayer(blur, 0, 0, 0x4D000000);
         new Canvas(image).drawRoundRect(new RectF(gutter, gutter,
                 bounds.width() - gutter, bounds.height() - gutter), radius, radius, shadow);
+        if (shadowOnly) {
+            Paint clear = new Paint(Paint.ANTI_ALIAS_FLAG);
+            clear.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
+            new Canvas(image).drawRoundRect(new RectF(gutter, gutter,
+                    bounds.width() - gutter, bounds.height() - gutter), radius, radius, clear);
+        }
     }
 
     @Override public boolean getPadding(Rect padding) { padding.set(gutter, gutter, gutter, gutter); return true; }

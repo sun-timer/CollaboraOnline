@@ -354,6 +354,7 @@ public final class BottomSheetAnchorHelper {
     }
 
     private static void applyBottomSheetLayout(FrameLayout bottomSheet, int targetHeight) {
+        SheetShadowHelper.install(bottomSheet);
         ViewGroup.LayoutParams layoutParams = bottomSheet.getLayoutParams();
         if (layoutParams == null) {
             return;

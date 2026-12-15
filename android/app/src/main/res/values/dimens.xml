@@ -121,7 +121,7 @@
     <dimen name="ai_model_config_footer_padding_h">20dp</dimen>
     <dimen name="ai_model_config_footer_padding_v">24dp</dimen>
     <dimen name="ai_model_config_footer_button_gap">20dp</dimen>
-    <dimen name="clear_cache_bottom_bar_padding_v">24dp</dimen>
+    <dimen name="clear_cache_bottom_bar_padding_v">15dp</dimen>
     <dimen name="feedback_bottom_bar_padding_v">12dp</dimen>
     <dimen name="feedback_list_bottom_padding_v">16dp</dimen>
     <dimen name="about_footer_padding_bottom">32dp</dimen>

@@ -239,19 +239,20 @@ public final class LocalModelManager {
     }
 
     /** 将已下载模型设为当前选用（不自动开启推理开关）。 */
-    public void selectActiveModel(CatalogEntry entry) {
+    public synchronized void selectActiveModel(CatalogEntry entry) {
         if (!isEntryDownloaded(entry)) {
             return;
         }
         LocalInferenceEngine.getInstance().unloadModel();
         engineLoaded = false;
         File dest = getEntryModelFile(entry);
-        prefs.edit()
+        android.content.SharedPreferences.Editor selected = prefs.edit()
                 .putString(KEY_MODEL_ID, entry.id)
                 .putString(KEY_MODEL_PATH, dest.getAbsolutePath())
                 .putString(KEY_SHA256, entry.sha256 != null ? entry.sha256 : "")
-                .putString(KEY_DOWNLOAD_STATE, STATE_READY)
-                .apply();
+                ;
+        if (!downloadRunning) selected.putString(KEY_DOWNLOAD_STATE, STATE_READY);
+        selected.apply();
     }
 
     public boolean isEntryDownloading(CatalogEntry entry) {
@@ -439,6 +440,15 @@ public final class LocalModelManager {
                 .putString(KEY_DOWNLOADING_MODEL_ID, entry.id)
                 .apply();
         downloadExecutor.execute(() -> {
+            String[] completion = new String[1];
+            String[] failure = new String[2];
+            DownloadProgressCallback deferred = new DownloadProgressCallback() {
+                public void onProgress(int percent, long bytes, long total) {
+                    if (callback != null) callback.onProgress(percent, bytes, total);
+                }
+                public void onComplete(boolean success, String path) { completion[0] = path; }
+                public void onError(String code, String message) { failure[0] = code; failure[1] = message; }
+            };
             try {
                 String[] urls = resolveDownloadUrls(entry);
                 Exception lastError = null;
@@ -446,19 +456,19 @@ public final class LocalModelManager {
                     String url = urls[i];
                     Log.i(TAG, "local_download_try url_index=" + i + " url=" + url);
                     try {
-                        downloadModelFromUrl(entry, url, callback);
+                        downloadModelFromUrl(entry, url, deferred);
                         return;
                     } catch (DownloadCancelledException e) {
                         cleanupIfInterrupted();
                         if (callback != null) {
-                            callback.onError("cancelled", "下载已取消");
+                            deferred.onError("cancelled", "下载已取消");
                         }
                         return;
                     } catch (Exception e) {
                         if (cancelRequested) {
                             cleanupIfInterrupted();
                             if (callback != null) {
-                                callback.onError("cancelled", "下载已取消");
+                                deferred.onError("cancelled", "下载已取消");
                             }
                             return;
                         }
@@ -480,10 +490,14 @@ public final class LocalModelManager {
                     String message = lastError != null && lastError.getMessage() != null
                             ? lastError.getMessage()
                             : "all_urls_failed";
-                    callback.onError("download_failed", message);
+                    deferred.onError("download_failed", message);
                 }
             } finally {
                 downloadRunning = false;
+                if (callback != null) {
+                    if (completion[0] != null) callback.onComplete(true, completion[0]);
+                    else if (failure[0] != null) callback.onError(failure[0], failure[1]);
+                }
             }
         });
     }

@@ -27,7 +27,7 @@ final class WelcomeDrawable extends Drawable {
     WelcomeDrawable(Context context) {
         this.context = context;
         density = context.getResources().getDisplayMetrics().density;
-        artwork = BitmapFactory.decodeResource(context.getResources(), R.drawable.lolib_img_welcome_art);
+        artwork = BitmapFactory.decodeResource(context.getResources(), R.drawable.welcome_full_figma);
         logo = BitmapFactory.decodeResource(context.getResources(), R.drawable.lolib_img_welcome_brand);
         label.setColor(0xFF101010);
         label.setTextAlign(Paint.Align.CENTER);
@@ -46,26 +46,36 @@ final class WelcomeDrawable extends Drawable {
                 bottomInset = insets.getStableInsetBottom();
             }
         }
-        // The empty bottom strip supplies the original full-width background colors.
-        canvas.drawBitmap(artwork, new Rect(0, artwork.getHeight() - 4,
-                artwork.getWidth(), artwork.getHeight()), new RectF(bounds), paint);
-        float unit = Math.min(density, Math.min(bounds.width() / 375f, bounds.height() / 360f));
-        float safeTop = bounds.top + topInset;
+        // Figma 546:28044 original image: preserve all pixels and its aspect ratio.
+        canvas.drawColor(artwork.getPixel(0, artwork.getHeight() - 1));
+        float scale = Math.min(bounds.width() / (float) artwork.getWidth(),
+                bounds.height() / (float) artwork.getHeight());
+        float width = artwork.getWidth() * scale;
+        float height = artwork.getHeight() * scale;
+        float left = bounds.exactCenterX() - width / 2;
+        float top = bounds.exactCenterY() - height / 2;
+        // Extend only the untouched background edge pixels into different screen ratios.
+        // The complete artwork remains visible at one uniform scale, with no colour seams.
+        if (left > bounds.left) {
+            canvas.drawBitmap(artwork, new Rect(0, 0, 1, artwork.getHeight()),
+                    new RectF(bounds.left, top, left, top + height), paint);
+            canvas.drawBitmap(artwork, new Rect(artwork.getWidth() - 1, 0, artwork.getWidth(), artwork.getHeight()),
+                    new RectF(left + width, top, bounds.right, top + height), paint);
+        }
+        if (top > bounds.top) {
+            canvas.drawBitmap(artwork, new Rect(0, 0, artwork.getWidth(), 1),
+                    new RectF(left, bounds.top, left + width, top), paint);
+            canvas.drawBitmap(artwork, new Rect(0, artwork.getHeight() - 1, artwork.getWidth(), artwork.getHeight()),
+                    new RectF(left, top + height, left + width, bounds.bottom), paint);
+        }
+        canvas.drawBitmap(artwork, null, new RectF(left, top, left + width, top + height), paint);
+        float unit = Math.min(bounds.width() / 375f, bounds.height() / 812f);
         float safeBottom = bounds.bottom - bottomInset;
         float logoSize = 60 * unit;
-        label.setTextSize(14 * unit);
+        label.setTextSize(12 * unit);
         float labelBaseline = safeBottom - 16 * unit - label.descent();
-        float logoBottom = labelBaseline + label.ascent() - 20 * unit;
+        float logoBottom = labelBaseline + label.ascent() - 12 * unit;
         float logoTop = logoBottom - logoSize;
-        float subjectBottom = logoTop - 24 * unit;
-        int sourceHeight = Math.round(artwork.getHeight() * 0.72f);
-        float scale = Math.min(bounds.width() / (float) artwork.getWidth(),
-                Math.max(1, subjectBottom - safeTop) / sourceHeight);
-        float subjectWidth = artwork.getWidth() * scale;
-        float subjectHeight = sourceHeight * scale;
-        float subjectLeft = bounds.exactCenterX() - subjectWidth / 2;
-        canvas.drawBitmap(artwork, new Rect(0, 0, artwork.getWidth(), sourceHeight),
-                new RectF(subjectLeft, safeTop, subjectLeft + subjectWidth, safeTop + subjectHeight), paint);
         float logoLeft = bounds.exactCenterX() - logoSize / 2;
         canvas.drawBitmap(logo, null, new RectF(logoLeft, logoTop, logoLeft + logoSize, logoBottom), paint);
         canvas.drawText("AI Office｜智启办公，高效随行", bounds.exactCenterX(), labelBaseline, label);
