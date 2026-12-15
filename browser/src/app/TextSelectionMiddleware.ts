@@ -10,7 +10,11 @@
 
 class TextSelections {
 	public static formatStateKey(): string {
-		return JSON.stringify([this.active, this.startRectangle, this.endRectangle, (window as any).app?.file?.textCursor?.rectangle]);
+		// A selected range is identified by its handles. The insertion caret
+		// can arrive later in a separate Core callback without changing it.
+		return JSON.stringify(this.active
+			? [true, this.startRectangle, this.endRectangle]
+			: [false, (window as any).app?.file?.textCursor?.rectangle]);
 	}
 
 	// Below 4 are used for text selection handles, which are visible where mouse pointer doesn't exist (search "pointer: fine" in css).

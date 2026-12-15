@@ -196,6 +196,7 @@ class WriterEditorPanel {
 		if (textArea && typeof textArea.blur === 'function') textArea.blur();
 	}
 	private renderTabs(): void {
+		const previousLeft = this.tabScroll.scrollLeft;
 		this.tabScroll.replaceChildren();
 		WriterEditorCatalog.TABS.forEach((tab) => {
 			const button = document.createElement('button');
@@ -212,6 +213,7 @@ class WriterEditorPanel {
 			};
 			this.tabScroll.appendChild(button);
 		});
+		WriterEditorSheet.revealActiveTab(this.tabScroll, previousLeft);
 	}
 
 	private openAiFeatures(): void {
@@ -223,6 +225,7 @@ class WriterEditorPanel {
 	}
 
 	private showKeyboard(): void {
+		(window as any).__coolIOSKeyboardDismissed = false;
 		this.close();
 		const map = (window as any).app && (window as any).app.map;
 		if (map && typeof map.focus === 'function') {

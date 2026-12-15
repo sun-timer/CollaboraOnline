@@ -78,6 +78,7 @@ function createHarness({ editable = true } = {}) {
 		},
 	};
 	const AndroidSelectionMenu = {
+		cancelTextInputRequest() {},
 		beginTextInputRequest: (point) => calls.keyboard.push(['begin', point]),
 		resolveTextInputTap: () => calls.keyboard.push(['resolve']),
 	};
@@ -868,4 +869,32 @@ test('iOS Calc swiping the menu never executes an action and preview exposes onl
     const buttons = win.document.querySelectorAll('.fabric-selection-menu button');
     assert.equal(buttons.length, 1);
     assert.equal(buttons[0].getAttribute('aria-label'), '复制');
+});
+
+// Long-press is selection, even when it follows a recent tap of the same cell.
+test('iOS long press never enters cell input or duplicates the compatibility click', () => {
+ const h=createHarness(); h.Tap.dispatchTapAt(25,35);h.at(1100);
+ assert.equal(h.Tap.selectIOSLongPress(25,35),true);
+ assert.equal(h.calls.clicks.length,2);
+ assert.ok(h.calls.clicks.every(click=>click.count===1));
+ assert.equal(h.calls.keyboard.length,0);
+ assert.equal(h.Tap.shouldIgnoreWebClick({pointerType:'touch'}),true);
+ assert.ok(h.calls.menu.some(item=>Array.isArray(item)&&item[0]==='show'&&item[3]==='2:3'));
+});
+
+test('a new Calc tap after fifteen minutes cannot reuse the old double-tap identity', () => {
+ const h=createHarness(); h.Tap.dispatchTapAt(25,35);h.at(901000);
+ h.Tap.dispatchTapAt(45,85);
+ assert.equal(h.calls.clicks.length,2);
+ assert.deepEqual(h.calls.clicks[1],{x:45,y:85,count:1});
+ assert.equal(h.calls.keyboard.length,0);
+});
+
+test('the same Calc cell is selected again after an expired tap identity, not mistaken for a menu tap', () => {
+ const h=createHarness();h.Tap.dispatchTapAt(25,35);h.at(901000);
+ h.app.calc.cellCursorVisible=false;
+ h.Tap.dispatchTapAt(25,35);
+ assert.equal(h.calls.clicks.length,2);
+ assert.ok(h.calls.clicks.every(click=>click.count===1));
+ assert.equal(h.calls.keyboard.length,0);
 });

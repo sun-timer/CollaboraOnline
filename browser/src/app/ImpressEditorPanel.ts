@@ -6,6 +6,7 @@
 class ImpressEditorPanel {
 	private static readonly characterCommands = [
 		'.uno:Bold', '.uno:Italic', '.uno:Underline', '.uno:Strikeout',
+		'.uno:Shadowed', '.uno:CharBackColor', '.uno:SuperScript', '.uno:SubScript',
 	];
 	private readonly sheet: WriterEditorSheet;
 	private readonly tabBar: HTMLDivElement;
@@ -30,7 +31,8 @@ class ImpressEditorPanel {
 	private readonly fontPicker = new IosFontPickerState(() => this.refreshFontPickerValues());
 	private selectedTransitionId = 'tr-box';
 	private selectedLayoutId = 'layout-title';
-	private fontColorRgb = 0x000000;
+	private fontColorRgb: number | null = null;
+	private fontColorAutomatic = false;
 	private slideBackgroundColorRgb = 0xffffff;
 	private slideMasterSolidColorRgb = 0xffffff;
 	private stateHandler: ((event: any) => void) | null = null;
@@ -115,6 +117,8 @@ class ImpressEditorPanel {
 	}
 
 	open(): void {
+		for (const name of ['__coolWriterCharPanel', '__coolWriterParaPanel', '__coolWriterAiPanel'])
+			(window as any)[name]?.close?.();
 		this.panelIsOpen = true;
 		MobileDocTheme.applyFromMap();
 		this.refreshCommandState();
@@ -168,6 +172,7 @@ class ImpressEditorPanel {
 	}
 
 	private showKeyboard(): void {
+		(window as any).__coolIOSKeyboardDismissed = false;
 		this.close();
 		const map = (window as any).app && (window as any).app.map;
 		if (map && typeof map.focus === 'function') {
@@ -219,6 +224,7 @@ class ImpressEditorPanel {
 	}
 
 	private renderTabs(): void {
+		const previousLeft = this.tabScroll.scrollLeft;
 		this.tabScroll.replaceChildren();
 		ImpressEditorCatalog.TABS.forEach((tab) => {
 			const button = document.createElement('button');
@@ -235,6 +241,7 @@ class ImpressEditorPanel {
 			};
 			this.tabScroll.appendChild(button);
 		});
+		WriterEditorSheet.revealActiveTab(this.tabScroll, previousLeft);
 	}
 
 	private renderGrid(): void {
@@ -576,7 +583,9 @@ class ImpressEditorPanel {
 		colorButton.setAttribute('aria-label', colorFeature.label);
 		const swatch = document.createElement('span');
 		swatch.className = 'writer-function-split-picker-row__swatch';
-		swatch.style.backgroundColor = ImpressEditorPanel.rgbCss(this.fontColorRgb);
+		swatch.dataset.impressFontColor = 'true';
+		swatch.style.backgroundColor = this.fontColorAutomatic ? '#101010' : this.fontColorRgb === null ? 'transparent' : ImpressEditorPanel.rgbCss(this.fontColorRgb);
+		swatch.setAttribute('aria-label', this.fontColorAutomatic ? '自动颜色' : this.fontColorRgb === null ? '颜色不确定' : ImpressEditorPanel.rgbCss(this.fontColorRgb));
 		colorButton.appendChild(swatch);
 		const colorLabel = document.createElement('span');
 		colorLabel.className = 'writer-function-split-picker-row__label';
@@ -627,6 +636,7 @@ class ImpressEditorPanel {
 	}
 
 	private refreshCharacterToolStates(): void {
+		this.refreshFontColorState();
 		this.grid.querySelectorAll<HTMLButtonElement>('[data-impress-character-command]').forEach((button) => {
 			const command = button.dataset.impressCharacterCommand;
 			if (command) this.refreshCharacterToolState(button, command);
@@ -637,6 +647,7 @@ class ImpressEditorPanel {
 		const state = WriterEditorController.impressShapeState(command) ??
 			(window as any).app?.map?.stateChangeHandler?.getItemValue(command);
 		const active = state === true || state === 'true';
+		button.disabled = state === 'disabled';
 		button.classList.toggle('writer-function-char-tools__btn--active', active);
 		button.setAttribute('aria-pressed', state === 'mixed' ? 'mixed' : String(active));
 	}
@@ -941,6 +952,7 @@ class ImpressEditorPanel {
 				'字体颜色',
 				this.fontColorRgb,
 				(rgb) => {
+					this.fontColorAutomatic = false;
 					this.fontColorRgb = rgb;
 					this.applyImpressFontColor(rgb);
 					this.renderGrid();
@@ -1033,12 +1045,22 @@ class ImpressEditorPanel {
 					(label) => parseFloat(table[label]) === fontSize,
 				) || fontSize + ' 磅';
 		}
-		const rawColor =
-			handler.getItemValue('.uno:Color') ??
-			handler.getItemValue('.uno:FontColor');
+		this.refreshFontColorState();
+	}
+
+	private refreshFontColorState(): void {
+		const handler = (window as any).app?.map?.stateChangeHandler;
+		const rawColor = WriterEditorController.impressShapeState('.uno:Color') ??
+			handler?.getItemValue('.uno:Color') ??
+			handler?.getItemValue('.uno:FontColor');
 		const color =
 			typeof rawColor === 'number' ? rawColor : parseInt(rawColor, 10);
-		if (isFinite(color) && color >= 0) this.fontColorRgb = color & 0xffffff;
+		this.fontColorAutomatic = color === -1;
+		this.fontColorRgb = Number.isInteger(color) && color >= 0 && color <= 0xffffff ? color : null;
+		this.grid.querySelectorAll<HTMLElement>('[data-impress-font-color]').forEach((swatch) => {
+			swatch.style.backgroundColor = this.fontColorAutomatic ? '#101010' : this.fontColorRgb === null ? 'transparent' : ImpressEditorPanel.rgbCss(this.fontColorRgb);
+			swatch.setAttribute('aria-label', this.fontColorAutomatic ? '自动颜色' : this.fontColorRgb === null ? '颜色不确定' : ImpressEditorPanel.rgbCss(this.fontColorRgb));
+		});
 	}
 
 	private openMoreFieldsDialog(): void {

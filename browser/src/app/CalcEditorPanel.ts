@@ -284,6 +284,7 @@ class CalcEditorPanel {
 	}
 
 	private showKeyboard(): void {
+		(window as any).__coolIOSKeyboardDismissed = false;
 		this.close();
 		const map = (window as any).app && (window as any).app.map;
 		if (map && typeof map.focus === 'function') {
@@ -292,6 +293,7 @@ class CalcEditorPanel {
 	}
 
 	private renderTabs(): void {
+		const previousLeft = this.tabScroll.scrollLeft;
 		this.tabScroll.replaceChildren();
 		CalcEditorCatalog.TABS.forEach((tab) => {
 			const button = document.createElement('button');
@@ -308,6 +310,7 @@ class CalcEditorPanel {
 			};
 			this.tabScroll.appendChild(button);
 		});
+		WriterEditorSheet.revealActiveTab(this.tabScroll, previousLeft);
 	}
 
 	private renderContent(): void {

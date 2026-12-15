@@ -60,6 +60,7 @@
 #include <svx/svdpage.hxx>
 #include <svx/svditer.hxx>
 #include <svx/svdotext.hxx>
+#include <svx/svdoutl.hxx>
 #include <svx/unoapi.hxx>
 #include <svl/itemiter.hxx>
 #include <svl/undo.hxx>
@@ -69,8 +70,12 @@
 #include <editeng/postitem.hxx>
 #include <editeng/udlnitem.hxx>
 #include <editeng/crossedoutitem.hxx>
+#include <editeng/shdditem.hxx>
+#include <editeng/escapementitem.hxx>
 #include <editeng/outlobj.hxx>
 #include <editeng/editobj.hxx>
+#include <editeng/editeng.hxx>
+#include <editeng/editdata.hxx>
 #include <editeng/outliner.hxx>
 #include <cstring>
 #include <cppuhelper/implbase.hxx>
@@ -330,6 +335,55 @@ IOSImpressShapeFormatStates getIOSImpressShapeFormatStates(lok::Document *docume
             if (scripts & SvtScriptType::COMPLEX) add(weight ? flag(EE_CHAR_WEIGHT_CTL, bold) : flag(EE_CHAR_ITALIC_CTL, italic));
             return state == -2 ? -1 : state;
         };
+        if (attrs.GetItemState(EE_CHAR_COLOR) != SfxItemState::INVALID) {
+            const auto color = attrs.Get(EE_CHAR_COLOR).GetValue();
+            result.color = color == COL_AUTO ? -1 : int(color.GetRGBColor());
+        } else if (auto *outliner = draw->GetTextEditOutliner()) {
+            // A merged SvxColorItem also compares theme metadata. Different
+            // runs can therefore be INVALID despite having the same RGB.
+            // Read only selected, nonempty color runs (exclude the end caret),
+            // resolving inherited attributes before comparing visible colors.
+            const auto& engine = outliner->GetEditEngine();
+            auto selection = textView->GetSelection();
+            selection.Adjust();
+            bool haveColor = false, mixed = false;
+            for (sal_Int32 para = selection.start.nPara;
+                 para <= selection.end.nPara && !mixed; ++para) {
+                const sal_Int32 start = para == selection.start.nPara ? selection.start.nIndex : 0;
+                const sal_Int32 end = para == selection.end.nPara ? selection.end.nIndex : engine.GetTextLen(para);
+                if (start >= end) continue;
+                std::vector<EECharAttrib> runs;
+                engine.GetCharAttribs(para, runs);
+                std::vector<sal_Int32> edges{start, end};
+                for (const auto& run : runs) {
+                    if (!run.pAttr || run.pAttr->Which() != EE_CHAR_COLOR) continue;
+                    if (run.nStart > start && run.nStart < end) edges.push_back(run.nStart);
+                    if (run.nEnd > start && run.nEnd < end) edges.push_back(run.nEnd);
+                }
+                std::sort(edges.begin(), edges.end());
+                edges.erase(std::unique(edges.begin(), edges.end()), edges.end());
+                for (size_t i = 1; i < edges.size(); ++i) {
+                    const auto runAttrs = engine.GetAttribs(para, edges[i - 1], edges[i]);
+                    if (runAttrs.GetItemState(EE_CHAR_COLOR) == SfxItemState::INVALID) {
+                        mixed = true;
+                        break;
+                    }
+                    const auto color = runAttrs.Get(EE_CHAR_COLOR).GetValue();
+                    const int rgb = color == COL_AUTO ? -1 : int(color.GetRGBColor());
+                    if (haveColor && rgb != result.color) {
+                        mixed = true;
+                        break;
+                    }
+                    result.color = rgb;
+                    haveColor = true;
+                }
+            }
+            if (mixed) result.color = -2;
+        }
+        result.shadow = flag(EE_CHAR_SHADOW, [](const auto& item) { return item.GetValue(); });
+        result.highlight = flag(EE_CHAR_BKGCOLOR, [](const auto& item) { return item.GetValue() != COL_TRANSPARENT; });
+        result.superscript = flag(EE_CHAR_ESCAPEMENT, [](const auto& item) { return item.GetEsc() > 0; });
+        result.subscript = flag(EE_CHAR_ESCAPEMENT, [](const auto& item) { return item.GetEsc() < 0; });
         result.bold = merged(true); result.italic = merged(false);
         result.underline = flag(EE_CHAR_UNDERLINE, [](const auto& item) { return item.GetLineStyle() != LINESTYLE_NONE; });
         result.strikeout = flag(EE_CHAR_STRIKEOUT, [](const auto& item) { return item.GetStrikeout() != STRIKEOUT_NONE; });
@@ -390,6 +444,26 @@ IOSImpressShapeFormatStates getIOSImpressShapeFormatStates(lok::Document *docume
             include(SvtScriptType::COMPLEX, bold ? u"CharWeightComplex"_ustr : u"CharPostureComplex"_ustr);
             return merged == -2 ? -1 : merged;
         };
+        result.color = states->getPropertyState(u"CharColor"_ustr) == beans::PropertyState_AMBIGUOUS_VALUE ? -2 : read(u"CharColor"_ustr, [](const uno::Any &value) -> int {
+            sal_Int32 rgb = -1;
+            return (value >>= rgb) && rgb >= -1 && rgb <= 0xffffff ? int(rgb) : -2;
+        });
+        result.shadow = read(u"CharShadowed"_ustr, [](const uno::Any &value) -> int {
+            bool enabled = false;
+            return (value >>= enabled) ? int(enabled) : -1;
+        });
+        result.highlight = read(u"CharBackColor"_ustr, [](const uno::Any &value) -> int {
+            sal_Int32 color = -1;
+            return (value >>= color) ? int(color >= 0) : -1;
+        });
+        const auto escapement = [&](bool positive) {
+            return read(u"CharEscapement"_ustr, [=](const uno::Any &value) -> int {
+                sal_Int16 offset = 0;
+                return (value >>= offset) ? int(positive ? offset > 0 : offset < 0) : -1;
+            });
+        };
+        result.superscript = escapement(true);
+        result.subscript = escapement(false);
         result.bold = scriptState(true);
         result.italic = scriptState(false);
         result.underline = read(u"CharUnderline"_ustr, line);

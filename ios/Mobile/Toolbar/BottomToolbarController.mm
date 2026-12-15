@@ -31,6 +31,7 @@ static UIColor *bottomToolbarIconTintColor(void)
 @property (nonatomic, strong) UIStackView *itemsStack;
 @property (nonatomic, strong, nullable) NSLayoutConstraint *previewEqualWidthConstraint;
 @property (nonatomic, copy) NSString *documentType;
+@property (nonatomic, copy) NSString *activeAction;
 @property (nonatomic, assign, readwrite) CGFloat preferredHeight;
 @end
 
@@ -208,6 +209,19 @@ static UIControl *toolbarItem(NSString *iconName, NSString *title, NSInteger tag
     return items;
 }
 
+- (void)setActiveAction:(NSString *)title
+{
+    _activeAction = [title copy];
+    for (UIControl *item in self.itemsStack.arrangedSubviews) {
+        BOOL active = [item.accessibilityLabel isEqualToString:title];
+        item.selected = active;
+        item.accessibilityTraits = active ? UIAccessibilityTraitSelected : UIAccessibilityTraitNone;
+        item.layer.cornerRadius = 8;
+        item.layer.borderWidth = active ? 1 : 0;
+        item.layer.borderColor = [UIColor colorWithRed:0.10 green:0.45 blue:0.91 alpha:1].CGColor;
+    }
+}
+
 - (void)rebuildItems
 {
     for (UIView *view in self.itemsStack.arrangedSubviews.copy) {
@@ -227,6 +241,7 @@ static UIControl *toolbarItem(NSString *iconName, NSString *title, NSInteger tag
         [self.itemsStack addArrangedSubview:item];
     }
     [self applyCompactState];
+    [self setActiveAction:self.activeAction];
 }
 
 - (void)applyCompactState

@@ -338,6 +338,11 @@ window.L.TextInput = window.L.Layer.extend({
 			return;
 		}
 
+		// Formatting/caret replies are not a new request to show a dismissed iOS keyboard.
+		if (window.ThisIsTheiOSApp && acceptInput === true &&
+			(window.__coolIOSKeyboardDismissed || document.querySelector('.writer-function-sheet')))
+			return;
+
 		// Clicking or otherwise focusing the map should focus on the clipboard
 		// container in order for the user to input text (and on-screen keyboards
 		// to pop-up), unless the document is read only.
@@ -369,7 +374,7 @@ window.L.TextInput = window.L.Layer.extend({
 		}
 
 		if (!window.ThisIsTheiOSApp && navigator.platform !== 'iPhone' && !window.keyboard.guessOnscreenKeyboard()) {
-			this._textArea.focus();
+			this._textArea.focus({preventScroll: true});
 		} else if (acceptInput === true) {
 			// On the iPhone, only call the textarea's focus() when we get an explicit
 			// true parameter. On the other hand, never call the textarea's blur().
@@ -390,7 +395,7 @@ window.L.TextInput = window.L.Layer.extend({
 			// Reading mode: native chrome is not editing, so do not focus the
 			// hidden clipboard field (that is what raises the system keyboard).
 			if (!this._iosReadingClipboardLocked())
-				this._textArea.focus();
+				this._textArea.focus({preventScroll: true});
 		}
 
 		if (!window.ThisIsTheiOSApp && navigator.platform !== 'iPhone' && !window.mode.isChromebook()) {
@@ -1696,7 +1701,7 @@ window.L.TextInput = window.L.Layer.extend({
 		if (document.activeElement !== this._textArea)
 			this._emptyArea();
 		try {
-			this._textArea.focus();
+			this._textArea.focus({preventScroll: true});
 		} catch (e) {
 			return false;
 		}

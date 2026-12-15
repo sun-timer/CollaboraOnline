@@ -105,6 +105,19 @@ class WriterEditorSheet {
 		this.panel.appendChild(this.body);
 	}
 
+	/** Keep the selected tab inside its own horizontal scroller, without moving the canvas. */
+	static revealActiveTab(scroll: HTMLElement, previousLeft: number): void {
+		scroll.scrollLeft = previousLeft;
+		window.requestAnimationFrame(() => {
+			if (!scroll.isConnected) return;
+			const active = scroll.querySelector<HTMLElement>('.writer-function-tab--active');
+			if (!active) return;
+			const tab = active.getBoundingClientRect(), bounds = scroll.getBoundingClientRect();
+			if (tab.right > bounds.right) scroll.scrollLeft += tab.right - bounds.right;
+			else if (tab.left < bounds.left) scroll.scrollLeft -= bounds.left - tab.left;
+		});
+	}
+
 	setTitle(next: string): void {
 		this.title.textContent = next;
 	}
@@ -118,7 +131,19 @@ class WriterEditorSheet {
 			document.body.appendChild(this.root);
 		}
 		this.viewport.open();
-		this.closeButton.focus();
+		if ((window as any).ThisIsTheiOSApp) {
+			(window as any).__coolIOSKeyboardDismissed = true;
+			const input = (window as any).app?.map?._textInput;
+			input?.blur?.();
+			// TextInput.blur intentionally skips DOM blur on iOS. A tool sheet
+			// must also resign the WK input, otherwise tapping a tab revives IME.
+			input?._textArea?.blur?.();
+			(document.activeElement as HTMLElement | null)?.blur?.();
+		}
+		if ((window as any).ThisIsTheiOSApp) {
+			this.panel.tabIndex = -1;
+			this.panel.focus({ preventScroll: true });
+		} else this.closeButton.focus({ preventScroll: true });
 	}
 
 	close(): void {

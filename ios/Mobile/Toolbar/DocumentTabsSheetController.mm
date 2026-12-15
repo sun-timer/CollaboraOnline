@@ -223,13 +223,23 @@
 
     RecentDocumentItem *item = self.visibleItems[(NSUInteger)indexPath.row];
     cell.imageView.image = [self iconForItem:item];
+    BOOL current = [self isCurrentItem:item];
     cell.backgroundColor = UIColor.whiteColor;
+    cell.accessibilityValue = current ? @"当前文件" : nil;
+    cell.accessibilityIdentifier = current ? @"documentTabs.current" : @"documentTabs.item";
     cell.textLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
     cell.textLabel.textColor = [UIColor colorWithRed:0x1F / 255.0 green:0x23 / 255.0 blue:0x29 / 255.0 alpha:1];
-    cell.textLabel.text = item.displayTitle;
+    NSMutableAttributedString *title = [[NSMutableAttributedString alloc] initWithString:item.displayTitle];
+    if (current) [title appendAttributedString:[[NSAttributedString alloc] initWithString:@"  当前 " attributes:@{
+        NSFontAttributeName: [UIFont systemFontOfSize:12],
+        NSForegroundColorAttributeName: [UIColor colorWithWhite:0.2 alpha:1],
+        NSBackgroundColorAttributeName: [UIColor colorWithWhite:0.95 alpha:1]
+    }]];
+    cell.textLabel.attributedText = title;
+    cell.textLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
     cell.detailTextLabel.text = item.displaySubtitle;
     cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.45 alpha:1];
-    cell.accessoryType = [self isCurrentItem:item] ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+    cell.accessoryType = UITableViewCellAccessoryNone;
 
     if (self.showingOpened && ![self isCurrentItem:item]) {
         UIButton *remove = [UIButton buttonWithType:UIButtonTypeSystem];

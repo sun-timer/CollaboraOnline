@@ -185,13 +185,24 @@ class CanvasSectionContainer {
 	private touchCenter: Array<number> = null;
 	private longPressTimer: any = null;
 	// Snapshot the selection before MouseControl receives touchstart.
-	private calcGridPress: { selected: boolean; rejected: boolean; layer: any; part: number; started: number } | null = null;
+	private calcGridPress: { selected: boolean; rejected: boolean; layer: any; part: number; started: number; clientX: number; clientY: number } | null = null;
 	private calcRejectedClickUntil = 0;
 
 	public handleCalcGridLongPress(nativeDownAt?: number): string {
 		const press = this.calcGridPress;
 		if (!press || app.map?._docLayer !== press.layer || press.layer._selectedPart !== press.part ||
 			(nativeDownAt != null && Math.abs(press.started - nativeDownAt) > 200)) return 'other';
+		if ((window as any).ThisIsTheiOSApp) {
+			if (!press.rejected) {
+				press.rejected = true;
+				this.stopLongPress();
+				this.calcRejectedClickUntil = Date.now() + 700;
+				(this.getSectionWithName(app.CSections.MouseControl.name) as MouseControl)?.cancelSingleTouchForMultiTouch();
+				if (press.selected) (window as any).AndroidCalcCellMenu?.showAfterSelection();
+				else (window as any).AndroidCalcTap?.selectIOSLongPress(press.clientX, press.clientY);
+			}
+			return 'selected';
+		}
 		if (!press.selected) return this.rejectUnselectedCalcLongPress() ? 'rejected' : 'other';
 		if (!press.rejected) {
 			press.rejected = true;
@@ -1673,6 +1684,13 @@ class CanvasSectionContainer {
 	// This leaves draggingSomething=true and sections (e.g. MouseControl) never send 'buttonup' to the core.
 	// This may cause a stuck selection in some cases.
 	private onWindowBlur () {
+		// iOS can suspend without touchend. A retained pinch would make every
+		// later single-finger tap return early in onTouchStart after resuming.
+		if ((window as any).ThisIsTheiOSApp && (this.multiTouch || this.calcGridPress)) {
+			(this.getSectionWithName(app.CSections.MouseControl.name) as MouseControl)?.cancelSingleTouchForMultiTouch();
+			this.onTouchCancel({ touches: [], changedTouches: [] } as unknown as TouchEvent);
+			return;
+		}
 		if (!this.draggingSomething)
 			return;
 
@@ -1738,7 +1756,8 @@ class CanvasSectionContainer {
 				const area = app.map._docLayer._cellSelectionArea;
 				const inside = (rect: any) => !!(pos && rect && typeof rect.containsPoint === 'function' && rect.containsPoint([pos.x, pos.y]));
 				this.calcGridPress = { selected: inside(cursor) || inside(area), rejected: false,
-					layer: app.map._docLayer, part: app.map._docLayer._selectedPart, started: Date.now() };
+					layer: app.map._docLayer, part: app.map._docLayer._selectedPart, started: Date.now(),
+					clientX: touch.clientX * app.dpiScale, clientY: touch.clientY * app.dpiScale };
 			}
 			if (section) {
 				if (this.isIOSGraphicDocument()) {
@@ -1895,6 +1914,7 @@ class CanvasSectionContainer {
 	}
 
 	public onTouchCancel (e: TouchEvent) {
+		this.touchEventInProgress = false;
 		this.calcGridPress = null;
 		this.calcRejectedClickUntil = 0;
 		if (this.isIOSGraphicDocument()) {

@@ -123,6 +123,7 @@ public:
     CGFloat keyboardHeight;
     BOOL keyboardVisibleForCanvas;
     BOOL assistantVisible;
+    BOOL editorPanelVisible;
     BOOL assistantChromeHidden;
     BOOL keyboardTransitionActive;
     NSInteger keyboardTransitionDepth;
@@ -981,17 +982,23 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
 
 - (void)updateAssistantChrome {
     BOOL hidden = assistantVisible && self.view.bounds.size.width > self.view.bounds.size.height;
-    if (hidden == assistantChromeHidden) return;
+    BOOL hideToolbar = hidden || editorPanelVisible;
+    bottomToolbarContainer.hidden = hideToolbar;
+    // Hidden views retain their Auto Layout space. Let the WebView extend to
+    // the keyboard guide while a function sheet replaces the native toolbar.
+    id bottomItem = hideToolbar ? (id)self.view.keyboardLayoutGuide : bottomToolbarContainer;
+    BOOL anchorChanged = self.webView && webViewBottomConstraint && webViewBottomConstraint.secondItem != bottomItem;
+    BOOL assistantChanged = hidden != assistantChromeHidden;
+    if (!anchorChanged && !assistantChanged) return;
     assistantChromeHidden = hidden;
-    bottomToolbarContainer.hidden = hidden;
-    if (self.webView && webViewBottomConstraint) {
+    if (anchorChanged) {
         webViewBottomConstraint.active = NO;
         webViewBottomConstraint = [self.webView.bottomAnchor constraintEqualToAnchor:
-            (hidden ? self.view.keyboardLayoutGuide.topAnchor : bottomToolbarContainer.topAnchor)];
+            (hideToolbar ? self.view.keyboardLayoutGuide.topAnchor : bottomToolbarContainer.topAnchor)];
         webViewBottomConstraint.active = YES;
     }
     UIView *contentView = self.webView ? FindSubviewWithClassName(self.webView, @"WKContentView") : nil;
-    if (contentView.isFirstResponder) [contentView reloadInputViews];
+    if (assistantChanged && contentView.isFirstResponder) [contentView reloadInputViews];
     [self.view setNeedsLayout];
     [self.view layoutIfNeeded];
 }
@@ -1007,6 +1014,19 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     [userContentController addScriptMessageHandler:self name:@"debug"];
     [userContentController addScriptMessageHandler:self name:@"lok"];
     [userContentController addScriptMessageHandler:self name:@"error"];
+    [userContentController addScriptMessageHandler:self name:@"editorChrome"];
+    NSString *editorChromeScript =
+        @"(function(){let previous;function sync(){"
+         "const visible=!!document.querySelector('.writer-function-sheet');"
+         "const quick=document.querySelector('.writer-quick-action-bar');"
+         "const active=visible?'功能':(quick&&quick.dataset.toolbarEntry)||'';"
+         "const state=JSON.stringify({panel:visible,active:active});"
+         "if(state!==previous){previous=state;"
+         "window.webkit.messageHandlers.editorChrome.postMessage({panel:visible,active:active});}}"
+         "new MutationObserver(sync).observe(document.documentElement,{childList:true,subtree:true});"
+         "sync();})();";
+    [userContentController addUserScript:[[WKUserScript alloc] initWithSource:editorChromeScript
+        injectionTime:WKUserScriptInjectionTimeAtDocumentEnd forMainFrameOnly:YES]];
     [userContentController addScriptMessageHandler:self name:@"assistantChrome"];
     NSString *assistantChromeScript =
         @"(function(){let previous;function sync(){"
@@ -1515,7 +1535,6 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
         [self installDocumentWebView];
         [self pinDocumentWebViewToChrome];
     }
-    [self attachDocumentOpeningOverlay];
     [self ensureKeyboardFrameObserver];
     if (aiDrawer != nil && self.webView != nil) {
         [aiDrawer requireFailureOfScrollViewGestures:self.webView.scrollView];
@@ -1570,6 +1589,7 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
 
 - (void)tearDownWebView {
     assistantVisible = NO;
+    editorPanelVisible = NO;
     [self updateAssistantChrome];
     [(AppDelegate *)UIApplication.sharedApplication.delegate setOrientationPolicy:MobileOrientationPolicyHome forWindow:(self.viewIfLoaded.window ?: orientationWindow)];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:UISceneDidActivateNotification object:nil];
@@ -2580,6 +2600,18 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     int rc;
     struct pollfd p;
 
+    if ([message.name isEqualToString:@"editorChrome"]) {
+        if (message.webView == self.webView && message.frameInfo.isMainFrame && !isClosing &&
+            [message.body isKindOfClass:NSDictionary.class]) {
+            NSDictionary *state = message.body;
+            if ([state[@"panel"] isKindOfClass:NSNumber.class] && [state[@"active"] isKindOfClass:NSString.class]) {
+                editorPanelVisible = [state[@"panel"] boolValue];
+                [bottomToolbarController setActiveAction:state[@"active"]];
+                [self updateAssistantChrome];
+            }
+        }
+        return;
+    }
     if ([message.name isEqualToString:@"assistantChrome"]) {
         if (message.webView == self.webView && message.frameInfo.isMainFrame && !isClosing && message.body &&
             CFGetTypeID((__bridge CFTypeRef)message.body) == CFBooleanGetTypeID()) {
@@ -3382,7 +3414,7 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
       "var visible=!!(e&&e.detail&&e.detail.visible);"
       "var caretAppeared=visible&&!caretVisible;"
       "caretVisible=visible;"
-      "if(!caretAppeared){return;}"
+      "if(!caretAppeared||window.__coolIOSKeyboardDismissed||document.querySelector('.writer-function-sheet')){return;}"
       "var map=app.map;"
       "if(!map||typeof map.isEditMode!=='function'||!map.isEditMode()){return;}"
       "if(typeof window.__coolShouldSuppressDocumentKeyboard==='function'&&window.__coolShouldSuppressDocumentKeyboard()){return;}"
@@ -3485,6 +3517,7 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
 - (void)keyboardWillHide:(NSNotification *)notification
 {
     BOOL keyboardWasVisible = keyboardVisibleForCanvas;
+    if (keyboardWasVisible) [self sendToolbarJavaScript:@"window.__coolIOSKeyboardDismissed=true;"];
     [self applyKeyboardVisibleState:NO];
     [self publishCalcKeyboardFrame:notification hiding:YES];
     [self animateKeyboardLayoutForNotification:notification completion:^{
@@ -3650,8 +3683,7 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
 
 - (BOOL)isDocumentOpeningStateVisible
 {
-    return documentOpeningStateWanted && documentOpeningOverlay != nil
-        && !documentOpeningOverlay.hidden;
+    return documentOpeningStateWanted;
 }
 
 - (void)attachDocumentOpeningOverlay
@@ -3717,7 +3749,11 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
     documentCanvasRecoverAttempts = 0;
     documentCanvasRecoverSucceeded = NO;
     documentCanvasRecoverInFlight = NO;
-    [self attachDocumentOpeningOverlay];
+    const int epoch = documentOpeningEpoch;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (!self->isClosing && self->documentOpeningStateWanted && self->documentOpeningEpoch == epoch)
+            [self attachDocumentOpeningOverlay];
+    });
 }
 
 - (void)hideDocumentOpeningState
@@ -4396,7 +4432,6 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
             LOG_ERR("Toolbar JavaScript failed: " << [[error localizedDescription] UTF8String]);
             return;
         }
-        [self.webView becomeFirstResponder];
     }];
 }
 
@@ -4521,14 +4556,17 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
         const auto state = getIOSImpressShapeFormatStates(expectedDocument, [payload[@"viewId"] intValue],
             [payload[@"part"] intValue], selectionId.UTF8String);
 #if ENABLE_DEBUG == 1
-        NSLog(@"[ImpressShapeFormatState] success=%d bold=%d italic=%d underline=%d strikeout=%d",
-            state.success, state.bold, state.italic, state.underline, state.strikeout);
+        NSLog(@"[ImpressShapeFormatState] request=%@ selection=%@ success=%d color=%d bold=%d italic=%d underline=%d strikeout=%d",
+            requestId, selectionId, state.success, state.color, state.bold, state.italic, state.underline, state.strikeout);
 #endif
         const auto value = [](int flag) -> NSString * { return flag < 0 ? @"mixed" : flag ? @"true" : @"false"; };
         NSDictionary *reply = @{@"requestId":requestId, @"documentSessionId":session, @"selectionId":selectionId,
             @"viewId":payload[@"viewId"], @"part":payload[@"part"], @"success":@(state.success),
             @"states":@{@".uno:Bold":value(state.bold), @".uno:Italic":value(state.italic),
-                @".uno:Underline":value(state.underline), @".uno:Strikeout":value(state.strikeout)}};
+                @".uno:Underline":value(state.underline), @".uno:Strikeout":value(state.strikeout),
+                @".uno:Shadowed":value(state.shadow), @".uno:CharBackColor":value(state.highlight),
+                @".uno:SuperScript":value(state.superscript), @".uno:SubScript":value(state.subscript),
+                @".uno:Color":state.color < -1 ? @"mixed" : [NSString stringWithFormat:@"%d", state.color]}};
         NSData *replyData = [NSJSONSerialization dataWithJSONObject:reply options:0 error:nil];
         NSString *json = replyData ? [[NSString alloc] initWithData:replyData encoding:NSUTF8StringEncoding] : nil;
         if (json) [owner sendToolbarJavaScript:[NSString stringWithFormat:

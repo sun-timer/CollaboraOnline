@@ -1443,9 +1443,10 @@ function getInitializerClass() {
 				// session and the user sees the 正在重新连接 overlay mid-edit.
 				// Only give up once nothing at all has arrived for a long time.
 				const mobileIdleLimit = isIOS ? 60 * 1000 : 20 * 1000;
-				if (mobileNow - that.lastDataTimestamp > mobileIdleLimit)
+				if (mobileNow - waitingSince > mobileIdleLimit &&
+					mobileNow - that.lastDataTimestamp > mobileIdleLimit)
 				{
-					global.app.console.debug('Close mobile connection after no data for ' +
+					global.app.console.debug('Close stalled mobile request after no data for ' +
 						(mobileIdleLimit / 1000) + 'secs, in-flight ' + that.msgInflight);
 					that._signalErrorClose();
 				}

@@ -36,6 +36,7 @@ typedef NS_ENUM(NSInteger, IOSBottomToolbarMode) {
 - (void)setEditMode:(BOOL)editMode;
 - (void)setDocumentType:(NSString *)documentType;
 - (void)relayout;
+- (void)setActiveAction:(NSString *)title;
 
 @end
 

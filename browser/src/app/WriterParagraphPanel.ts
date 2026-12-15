@@ -17,7 +17,7 @@ class WriterParagraphPanel {
 
 	private constructor() {
 		this.controller = WriterEditorController.getInstance();
-		this.bar = new WriterQuickActionBar();
+		this.bar = new WriterQuickActionBar('段落');
 		this.bar.setActions(this.buildItems());
 	}
 
@@ -57,6 +57,7 @@ class WriterParagraphPanel {
 	private closeSiblingPanels(): void {
 		for (const name of [
 			'__coolWriterCharPanel', '__coolWriterEditorPanel', '__coolWriterAiPanel',
+			'__coolImpressEditorPanel', '__coolCalcEditorPanel',
 		]) {
 			const panel = (window as any)[name];
 			if (panel && typeof panel.close === 'function') panel.close();

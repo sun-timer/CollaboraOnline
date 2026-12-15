@@ -167,15 +167,17 @@ class IdleHandler {
 		this._active = false;
 		var map = this.map;
 
-		var restartConnectionFn = () => {
-			if (app.idleHandler._documentIdle)
-			{
-				window.app.console.debug('idleness: reactivating');
+		let resumed = false;
+		const restartConnectionFn = () => {
+			if (resumed) return;
+			resumed = true;
+			this._lastActivity = Date.now();
+			if (this._documentIdle) {
 				map.fire('postMessage', {msgId: 'User_Active'});
-				app.idleHandler._documentIdle = false;
+				this._documentIdle = false;
 				app.setCursorVisibility(true);
 			}
-			return app.idleHandler._activate();
+			this._activate();
 		};
 
 		this.map._textInput.hideCursor();
@@ -192,6 +194,17 @@ class IdleHandler {
 			dimNode.textContent = message;
 
 			const restartConnection = () => { restartConnectionFn(); };
+			// Touch devices have no mouseover. Bind to the modal as well as its
+			// backdrop, including the invisible modal used with inactive messages off.
+			const resumeFromTouch = () => {
+				if (resumed) return;
+				restartConnection();
+				uiManager.closeModal(dialogId);
+			};
+			for (const node of [document.getElementById(dialogId), document.getElementById(dialogId + '-overlay')]) {
+				node?.addEventListener('touchstart', resumeFromTouch, { once: true, passive: true });
+				node?.addEventListener('pointerdown', resumeFromTouch, { once: true });
+			}
 
 			if (message === '') {
 				const dialogNode = document.getElementById(dialogId);

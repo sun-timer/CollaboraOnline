@@ -41,6 +41,8 @@ IOSImpressShapeFormatResult toggleIOSImpressShapeFormat(lok::Document *document,
 struct IOSImpressShapeFormatStates {
     bool success = false;
     int bold = -1, italic = -1, underline = -1, strikeout = -1;
+    int shadow = -1, highlight = -1, superscript = -1, subscript = -1;
+    int color = -2; // RGB, -1 automatic, -2 unknown/mixed.
 };
 // Read-only: never selects objects, ends text editing or creates an undo entry.
 IOSImpressShapeFormatStates getIOSImpressShapeFormatStates(lok::Document *document,

@@ -756,13 +756,25 @@ class WriterEditorController {
 		const target = this.impressShapeStateTarget();
 		if (!result.success || !target || target.key !== pending.key || target.layer !== pending.layer ||
 			result.documentSessionId !== target.documentSessionId || result.selectionId !== target.selectionId ||
-			result.viewId !== target.viewId || result.part !== target.part) return;
+			result.viewId !== target.viewId || result.part !== target.part) {
+			// Handle/caret callbacks may settle after this read was sent. Reject
+			// the stale range, then hydrate the current one without another tap.
+			if (target && target.layer === pending.layer && target.documentSessionId === result.documentSessionId &&
+				target.key !== pending.key) this.requestImpressShapeStates();
+			return;
+		}
 		const values: Record<string, string> = {};
 		for (const command of ['.uno:Bold', '.uno:Italic', '.uno:Underline', '.uno:Strikeout']) {
 			const state = result.states?.[command];
 			if (state !== 'true' && state !== 'false' && state !== 'mixed') return;
 			values[command] = state;
 		}
+		for (const command of ['.uno:Shadowed', '.uno:CharBackColor', '.uno:SuperScript', '.uno:SubScript']) {
+			const state = result.states?.[command];
+			values[command] = state === 'true' || state === 'false' ? state : 'mixed';
+		}
+		const color = result.states?.['.uno:Color'];
+		values['.uno:Color'] = typeof color === 'string' && /^-?\d+$/.test(color) && Number(color) >= -1 && Number(color) <= 0xffffff ? color : 'mixed';
 		this.impressStates = { key: target.key, layer: target.layer, values };
 		target.map.fire?.('impresscharacterstatechanged');
 	}
