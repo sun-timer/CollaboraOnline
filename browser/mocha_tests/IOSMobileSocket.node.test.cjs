@@ -78,14 +78,14 @@ test('iOS keeps a slow in-flight poll open instead of forcing a reconnect', () =
 	assert.equal(closes, 0);
 });
 
-test('iOS closes only after a minute with no data at all', () => {
+test('iOS closes a read stalled for a full minute without new data', () => {
 	const { socket, requests, advanceTo } = openSocket();
 	let closes = 0;
 	socket.onclose = () => closes++;
 	socket.parseIncomingArray = () => assert.fail('a stale response must not reach the editor');
 	advanceTo(31000);
 	socket.doSend();
-	advanceTo(61001);
+	advanceTo(91001);
 	socket.doSend();
 	assert.equal(socket.readyState, 3);
 	assert.equal(closes, 1);
@@ -108,4 +108,13 @@ test('iOS data arriving inside the window keeps the session alive', () => {
 	socket.doSend();
 	assert.equal(socket.readyState, 1);
 	assert.equal(socket.msgInflight, 1);
+});
+
+for (const idleMs of [60000, 300000, 900000]) test('iOS fresh read after '+idleMs+'ms idle keeps its healthy session',()=>{
+ const {socket,requests,advanceTo}=openSocket();let closes=0,delivered=0;
+ socket.onclose=()=>closes++;socket.parseIncomingArray=()=>delivered++;
+ advanceTo(idleMs);socket.doSend();advanceTo(idleMs+10);socket.doSend();
+ assert.equal(socket.readyState,1);assert.equal(closes,0);assert.equal(requests.length,2);
+ requests[1].finish(200);requests[2].finish(200);
+ assert.equal(delivered,2);assert.equal(socket.msgInflight,0);assert.equal(socket.readyState,1);
 });

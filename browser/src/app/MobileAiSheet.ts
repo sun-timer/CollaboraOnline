@@ -221,6 +221,9 @@ class MobileAiSheet {
 		this.documentViewport = new MobileDocumentPanelViewport(this.root);
 		this.root.setAttribute('role', 'presentation');
 		this.root.setAttribute('data-cool-mobile-ai-ui', '1');
+		if ((window as any).ThisIsTheiOSApp && options.taskType) {
+			this.root.dataset.iosAiTask = options.taskType;
+		}
 		this.root.dataset.landscapePresentation = options.landscapePresentation || (writer ? 'center' : 'side');
 		this.root.className =
 			'mobile-ai-sheet-root' +

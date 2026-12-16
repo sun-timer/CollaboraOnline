@@ -75,6 +75,7 @@ class MobileAiAssistantPanel {
 		this.inputRow.style.cssText =
 			'display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 6px 6px 16px;' +
 			'border-radius:24px;background:#f0f4f9;';
+		if ((window as any).ThisIsTheiOSApp) this.inputRow.style.boxSizing = 'border-box';
 		this.input = document.createElement('textarea');
 		this.input.rows = 1;
 		this.input.maxLength = 4000;
@@ -97,7 +98,8 @@ class MobileAiAssistantPanel {
 			'display:flex;align-items:center;justify-content:center;flex-shrink:0;' +
 			'width:36px;height:36px;padding:0;border:none;border-radius:50%;cursor:pointer;' +
 			'background:linear-gradient(135deg,#1DA8FF 0%,#DD00CE 100%);';
-		this.sendButton.innerHTML = MOBILE_AI_SEND_PLANE_SVG;
+		if ((window as any).ThisIsTheiOSApp) this.sendButton.style.margin = '0';
+		this.updateSendIcon(false);
 		this.sendButton.onclick = () => this.onSendOrStop();
 		this.inputRow.appendChild(this.sendButton);
 		this.content.appendChild(this.inputRow);
@@ -204,6 +206,23 @@ class MobileAiAssistantPanel {
 		return button;
 	}
 
+	private updateSendIcon(busy: boolean): void {
+		if (!busy && (window as any).ThisIsTheiOSApp) {
+			// Figma 250:12875 includes the gradient disc and the plane, at 2x.
+			this.sendButton.style.background = 'transparent';
+			if (!this.sendButton.querySelector('img')) {
+				const icon = document.createElement('img');
+				icon.src = 'images/ios-ai-send.svg';
+				icon.alt = '';
+				icon.width = icon.height = 36;
+				this.sendButton.replaceChildren(icon);
+			}
+			return;
+		}
+		this.sendButton.style.background = 'linear-gradient(135deg,#1DA8FF 0%,#DD00CE 100%)';
+		this.sendButton.innerHTML = busy ? MOBILE_AI_STOP_SVG : MOBILE_AI_SEND_PLANE_SVG;
+	}
+
 	private onSendOrStop(): void {
 		const state = this.controller.getState();
 		if (state.status === 'loading' || state.status === 'streaming') {
@@ -254,7 +273,7 @@ class MobileAiAssistantPanel {
 
 		const busy = state.status === 'loading' || state.status === 'streaming';
 		this.sendButton.disabled = !busy && !modeEntry?.iosSupport;
-		this.sendButton.innerHTML = busy ? MOBILE_AI_STOP_SVG : MOBILE_AI_SEND_PLANE_SVG;
+		this.updateSendIcon(busy);
 		this.sendButton.setAttribute('aria-label', busy ? '停止' : '发送');
 		this.input.disabled = busy;
 		this.status.textContent =

@@ -239,4 +239,168 @@ final class LaunchTests: XCTestCase {
             app.terminate()
         }
     }
+
+    @MainActor
+    private func openEditing(_ filename: String) -> XCUIApplication {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        Launch.precopyTestFile(app: app, filename: filename)
+        Launch.testFile(app: app, filename: filename)
+        let edit = app.buttons["编辑文档"]
+        XCTAssert(edit.waitForExistence(timeout: 20))
+        edit.tap()
+        return app
+    }
+    @MainActor
+    private func attachState(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    @MainActor
+    func testImpressFunctionPanelsRestoreToolbarWithoutKeyboard() throws {
+        let app = openEditing("hello.odp")
+        let function = app.otherElements["bottomToolbarItem_功能"]
+        XCTAssert(function.waitForExistence(timeout: 10))
+        function.tap()
+        let collapse = app.webViews.buttons["收起"]
+        XCTAssert(collapse.waitForExistence(timeout: 10))
+        XCTAssertFalse(function.isHittable)
+        let common = app.webViews.buttons["常用"]
+        let y = common.frame.midY / app.frame.height
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.58, dy: y)).press(forDuration: 0.05,
+            thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: y)))
+        app.webViews.buttons["布局"].tap()
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        attachState("Impress layout panel without duplicate toolbar")
+        collapse.tap()
+        XCTAssert(function.waitForExistence(timeout: 5))
+        XCTAssertTrue(function.isHittable)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        attachState("Impress toolbar restored")
+        app.terminate()
+    }
+    @MainActor
+    func testWriterLayoutAndCurrentDocumentMarker() throws {
+        let app = openEditing("hello.odt")
+        let function = app.otherElements["bottomToolbarItem_功能"]
+        XCTAssert(function.waitForExistence(timeout: 10))
+        function.tap()
+        let layout = app.webViews.buttons["布局"]
+        XCTAssert(layout.waitForExistence(timeout: 10))
+        layout.tap()
+        XCTAssertFalse(function.isHittable)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        attachState("Writer layout without quick toolbar")
+        app.webViews.buttons["收起"].tap()
+        app.buttons["已打开文档"].tap()
+        let current = app.cells["documentTabs.current"]
+        XCTAssert(current.waitForExistence(timeout: 5))
+        XCTAssertEqual(current.value as? String, "当前文件")
+        attachState("Current document badge")
+        app.terminate()
+    }
+    @MainActor
+    func testCalcLongPressSelectionSmoke() throws {
+        let app = openEditing("hello.ods")
+        let web = app.webViews.firstMatch
+        XCTAssert(web.waitForExistence(timeout: 10))
+        web.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.3)).press(forDuration: 0.8)
+        attachState("Calc long press target")
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        let repeatTarget = web.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.65))
+        repeatTarget.tap()
+        Thread.sleep(forTimeInterval: 6)
+        repeatTarget.tap()
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Expired click identity must not open input")
+        repeatTarget.press(forDuration: 0.8)
+        XCTAssert(web.buttons["复制"].waitForExistence(timeout: 5))
+        attachState("Calc selection after expired click identity")
+        app.terminate()
+    }
+
+    @MainActor
+    func testZZCalcIdleSelectionRecovery() throws {
+        guard ProcessInfo.processInfo.environment["RUN_IOS_LONG_IDLE_TEST"] == "1" else {
+            throw XCTSkip("Set RUN_IOS_LONG_IDLE_TEST=1 for the 15-minute idle regression")
+        }
+        let app = openEditing("hello.ods")
+        let web = app.webViews.firstMatch
+        XCTAssert(web.waitForExistence(timeout: 10))
+        let target = web.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.3))
+        target.press(forDuration: 0.8)
+        XCTAssert(web.buttons["复制"].waitForExistence(timeout: 5))
+        // Leave the foreground editor entirely untouched for fifteen minutes.
+        for minute in 1...15 {
+            Thread.sleep(forTimeInterval: 60)
+            print("CALC_IDLE_MINUTE", minute)
+            if minute == 1 || minute == 5 { attachState("Calc foreground idle \(minute) minutes") }
+        }
+        web.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.65)).tap()
+        web.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.65)).press(forDuration: 0.8)
+        XCTAssert(web.buttons["复制"].waitForExistence(timeout: 10), "Selection menu must bind to a real cursor after idle")
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        attachState("Calc new selection after 15 minutes")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.activate()
+        web.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.55)).press(forDuration: 0.8)
+        XCTAssert(web.buttons["复制"].waitForExistence(timeout: 10))
+        attachState("Calc selection after background resume")
+        app.terminate()
+    }
+
+    @MainActor
+    func testPptExplicitKeyboardDismissalSurvivesFormattingPanels() throws {
+        let app = openEditing("hello.odp")
+        let function = app.otherElements["bottomToolbarItem_功能"]
+        XCTAssert(function.waitForExistence(timeout: 10))
+        function.tap()
+        let keyboard = app.webViews.buttons["键盘"]
+        XCTAssert(keyboard.waitForExistence(timeout: 5))
+        keyboard.tap()
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Explicit keyboard entry must still work")
+        let dismiss = app.buttons["document.keyboard.dismiss"]
+        XCTAssert(dismiss.waitForExistence(timeout: 5))
+        dismiss.tap()
+        XCTAssert(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        function.tap()
+        XCTAssert(app.webViews.buttons["收起"].waitForExistence(timeout: 5))
+        app.webViews.buttons["插入"].tap()
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        app.webViews.buttons["收起"].tap()
+        let char = app.otherElements["bottomToolbarItem_字符"]
+        let bar = app.scrollViews.containing(.other, identifier: "bottomToolbarItem_功能").firstMatch
+        for _ in 0..<3 where !char.isHittable { bar.swipeLeft() }
+        XCTAssertTrue(char.isHittable)
+        char.tap()
+        XCTAssert(app.webViews.descendants(matching: .any).matching(identifier: "粗体").firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        attachState("PPT keyboard remains dismissed across function and character panels")
+        app.terminate()
+    }
+
+    @MainActor
+    func testCalcIdleOneMinuteTransportBoundary() throws {
+        let app = openEditing("hello.ods")
+        let web = app.webViews.firstMatch
+        web.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.3)).press(forDuration: 0.8)
+        XCTAssert(web.buttons["复制"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 65)
+        let target = web.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.65))
+        target.tap()
+        Thread.sleep(forTimeInterval: 1)
+        target.press(forDuration: 0.8)
+        XCTAssert(web.buttons["复制"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        attachState("Calc cursor restored after 65 seconds idle")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.activate()
+        web.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.55)).press(forDuration: 0.8)
+        XCTAssert(web.buttons["复制"].waitForExistence(timeout: 10))
+        attachState("Calc selection after background resume")
+        app.terminate()
+    }
 }

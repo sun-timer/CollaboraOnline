@@ -88,6 +88,12 @@ class MobileAiArticleGenerateDialog {
 			'.mobile-ai-task-dialog__select-card-label',
 		) as HTMLSpanElement;
 		this.setupGroup.appendChild(this.subTypeCard);
+		if ((window as any).ThisIsTheiOSApp) {
+			for (const card of [this.categoryCard, this.subTypeCard]) {
+				card.dataset.iosAiPicker = '';
+				card.setAttribute('aria-expanded', 'false');
+			}
+		}
 
 		this.hintBar = document.createElement('p');
 		this.hintBar.className = 'mobile-ai-article-dialog__hint';
@@ -134,6 +140,13 @@ class MobileAiArticleGenerateDialog {
 		this.formGenerateBtn.className =
 			'mobile-ai-task-dialog__btn mobile-ai-task-dialog__btn--primary';
 		this.formGenerateBtn.textContent = '开始生成';
+		if ((window as any).ThisIsTheiOSApp) {
+			const icon = document.createElement('img');
+			icon.src = 'images/ios-ai-generate.svg';
+			icon.alt = '';
+			icon.width = icon.height = 20;
+			this.formGenerateBtn.prepend(icon);
+		}
 		this.formGenerateBtn.onclick = () => this.startGeneration();
 		this.ctaBar.appendChild(this.formGenerateBtn);
 		this.root.appendChild(this.ctaBar);

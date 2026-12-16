@@ -119,7 +119,10 @@ class MobileAiOperationSheet {
 		if (typeof bridge.getSelectedTextAsync !== 'function') {
 			return;
 		}
-		this.selectionOverride = await bridge.getSelectedTextAsync();
+		const session = this.openSession;
+		const selection = await bridge.getSelectedTextAsync();
+		if (session !== this.openSession || !this.sheet.root.isConnected) return;
+		this.selectionOverride = selection;
 		this.render();
 	}
 
@@ -216,14 +219,14 @@ class MobileAiOperationSheet {
 			button.disabled = true;
 			button.title = 'iOS 尚未支持';
 		}
-		if (entry.selectionRequired && !selection.trim()) {
+		if (entry.selectionRequired && entry.taskType !== 'format_batch' && !selection.trim()) {
 			button.disabled = true;
 		}
 		button.onclick = () => {
 			if (!entry.iosSupport) {
 				return;
 			}
-			if (entry.selectionRequired && !selection.trim()) {
+			if (entry.selectionRequired && entry.taskType !== 'format_batch' && !selection.trim()) {
 				this.hint.textContent = '请先在文档中选择文本';
 				this.hint.style.color = '#5f6368';
 				return;

@@ -285,7 +285,7 @@ class MobileAiBridge {
 		}
 	}
 
-	getSelectedTextAsync(): Promise<string> {
+	getSelectedTextAsync(preserveWhitespace = false): Promise<string> {
 		const current = this.getSelectedText();
 		if (this.isSpreadsheetDocument()) {
 			return this.requestSelectionViaSocket(current);
@@ -295,7 +295,7 @@ class MobileAiBridge {
 			(window as any).ThisIsTheiOSApp &&
 			this.nativeBridge.isAvailable()
 		) {
-			return this.requestSelectionViaNative().then((text) => {
+			return this.requestSelectionViaNative(preserveWhitespace).then((text) => {
 				// An empty native result is authoritative: after undo, the editor may
 				// still paint the old handles while its selection cache is cleared.
 				// Only fall back to the socket when the native request itself failed.
@@ -319,7 +319,7 @@ class MobileAiBridge {
 		return MobileAiDocumentExtractor.extractFullText();
 	}
 
-	private requestSelectionViaNative(): Promise<string | null> {
+	private requestSelectionViaNative(preserveWhitespace = false): Promise<string | null> {
 		return new Promise((resolve) => {
 			const requestId = NativeBridge.createId('selection');
 			const documentSessionId = this.nativeBridge.getDocumentSessionId();
@@ -332,7 +332,7 @@ class MobileAiBridge {
 				settled = true;
 				window.clearTimeout(timer);
 				unsubscribe();
-				resolve(text === null ? null : text.trim());
+				resolve(text === null ? null : preserveWhitespace ? text : text.trim());
 			};
 			const unsubscribe = this.nativeBridge.subscribe((message) => {
 				if (message.requestId !== requestId) {

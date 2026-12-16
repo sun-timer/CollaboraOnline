@@ -23,9 +23,10 @@ class WriterQuickActionBar {
 	private onImpressSelectionBound: (() => void) | null = null;
 	private onImpressStateBound: (() => void) | null = null;
 
-	constructor() {
+	constructor(entry = '字符') {
 		this.root = document.createElement('div');
 		this.root.className = 'writer-quick-action-bar';
+		this.root.dataset.toolbarEntry = entry;
 		this.root.setAttribute('role', 'toolbar');
 
 		this.scroll = document.createElement('div');
@@ -78,6 +79,9 @@ class WriterQuickActionBar {
 
 	open(): void {
 		WriterQuickActionBar.closeSiblingChrome();
+		if ((window as any).ThisIsTheiOSApp && (window as any).__coolIOSKeyboardDismissed) {
+			(window as any).app?.map?._textInput?._textArea?.blur?.();
+		}
 		if (!this.root.parentElement) {
 			document.body.appendChild(this.root);
 		}
@@ -120,7 +124,9 @@ class WriterQuickActionBar {
 			const calc = CalcEditorFormat.isActive();
 			const stateHandler = (window as any).app?.map?.stateChangeHandler;
 			const colorCommand = command === '.uno:Color' && (window as any).app?.map?.getDocType?.() === 'text' ? '.uno:FontColor' : command;
-			const value = stateHandler?.getItemValue(colorCommand);
+			const value = (window as any).app?.map?.getDocType?.() === 'presentation' && command === '.uno:Color'
+				? WriterEditorController.impressShapeState(command) ?? stateHandler?.getItemValue(colorCommand)
+				: stateHandler?.getItemValue(colorCommand);
 			let color = calc ? CalcEditorFormat.color(command) : (typeof value === 'number' ? value : /^-?\d+$/.test(String(value)) ? Number(value) : null);
 			if (CalcEditorFormat.isActive() && command === '.uno:CharBackColor') {
 				color = CalcEditorFormat.highlightColor();
@@ -159,6 +165,7 @@ class WriterQuickActionBar {
 		if (editorPanel && typeof editorPanel.close === 'function') {
 			editorPanel.close();
 		}
+		(window as any).__coolImpressEditorPanel?.close();
 		if (CalcEditorFormat.isActive()) {
 			(window as any).__coolCalcEditorPanel?.close();
 		}

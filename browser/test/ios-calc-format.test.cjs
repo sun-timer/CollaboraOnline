@@ -92,6 +92,7 @@ function fakeClock(win) {
 	const panelFormat = {
 		isActive: () => true, color: () => null, numberFormat: () => persisted,
 		number: (command) => formatStates[command],
+		numeric: (command) => formatStates[command],
 		checked: (command) => formatStates[command], state: (command) => formatStates[command],
 		send: (command, args) => { sentCommands.push({ command, args }); return true; },
 		mergeNumberFormat: (state, changes) => ({ ...state, ...changes }),
@@ -109,6 +110,7 @@ function fakeClock(win) {
 		},
 		CalcTextFormatBridge: { observeSelection() {} }, MobileDocTheme: { applyFromMap() {} },
 		WriterEditorSheet: class {
+			static revealActiveTab() {}
 			constructor() { this.root = dom.window.document.createElement('div'); this.body = dom.window.document.createElement('div'); }
 			setBody(node) { this.body.appendChild(node); }
 			open() {} close() {}
@@ -418,6 +420,7 @@ console.log('iOS Calc panel and bridge lifecycle tests passed');
 	const sandbox = {
 		window: dom.window, document: dom.window.document, NativeBridge: nativeBridge,
 		WriterEditorSheet: class {
+			static revealActiveTab() {}
 			constructor() { this.root = dom.window.document.createElement('div'); this.body = dom.window.document.createElement('div'); }
 			setBody(node) { this.body.appendChild(node); }
 			open() {} close() {}

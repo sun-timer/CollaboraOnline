@@ -421,6 +421,7 @@ class AndroidCalcTap {
 		const cell = AndroidCalcTap.iosCellAt(position);
 		const previous = AndroidCalcTap.iosLastCellTap;
 		const sameCell = previous && previous.docLayer === docLayer && previous.part === part &&
+			now - previous.at <= AndroidCalcTap.iosTapIdentityLifetimeMs &&
 			cell !== null && previous.cell === cell;
 		AndroidCalcTap.iosDispatchedAt = now;
 		AndroidCalcTap.iosIgnoreClickUntil = now + 700;
@@ -450,6 +451,22 @@ class AndroidCalcTap {
 		if (app.map.isEditMode()) app.map._textInput?.blur();
 		app.sectionContainer.dispatchCalcTapAtClient(viewX, viewY, 1);
 		AndroidCalcTap.iosLastCellTap = { at: now, x: position.x, y: position.y, docLayer, part, cell };
+		return true;
+	}
+
+	/** A grid long-press selects once; it must never be interpreted as a double tap. */
+	static selectIOSLongPress(viewX: number, viewY: number): boolean {
+		if (!AndroidCalcTap.isIOSCalc() || !app.sectionContainer) return false;
+		const position = app.sectionContainer.getCalcTapPositionAtClient(viewX, viewY);
+		if (!position) return false;
+		const cell = AndroidCalcTap.iosCellAt(position);
+		if (cell === null) return false;
+		AndroidCalcTap.resetIOSState();
+		AndroidSelectionMenu.cancelTextInputRequest('calc_long_press');
+		AndroidCalcTap.iosIgnoreClickUntil = Date.now() + 700;
+		const layer = app.map._docLayer;
+		app.sectionContainer.dispatchCalcTapAtClient(viewX, viewY, 1);
+		(window as any).AndroidCalcCellMenu?.showForIOSTap(layer, layer._selectedPart, cell);
 		return true;
 	}
 

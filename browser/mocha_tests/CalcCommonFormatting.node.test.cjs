@@ -59,7 +59,7 @@ test('font picker includes current custom size and sends its pt value',()=>{
 
 test('direction controls dispatch direction, independently of indentation',()=>{
  const {context,panel,sent}=setup();panel.sendUno=command=>sent.push(command);
- for(const [label,command] of [['从左到右','.uno:ParaLeftToRight'],['从右到左','.uno:ParaRightToLeft']]){
+ for(const [label,command] of [['内容从左到右显示','.uno:ParaLeftToRight'],['内容从右向左显示','.uno:ParaRightToLeft']]){
   const cell=context.CalcEditorCatalog.ALIGN_GRID.find(x=>x.label===label);
   const button=panel.createCalcGridChip(cell,'iconCompact','align-grid');button.click();
   assert.equal(sent.at(-1),command);assert.equal(button.dataset.calcState,command);
@@ -163,22 +163,44 @@ test('merge-identical sends a selection-bound native operation instead of ordina
  assert.equal(x.bridge.state('merge.same.count'),2);
 });
 
-test('merged selection uses unmerge; an unmerged selection opens the merge options',()=>{
+test('merged selection uses unmerge; empty selections merge without a dialog',async()=>{
  const x=setup();x.panel.sendUno=command=>x.sent.push(command);
  x.states({'.uno:ToggleMergeCells':true});x.panel.onFeature({id:'merge-cells'});
  assert.equal(x.sent.at(-1),'.uno:SplitCell');
- let opened=false;x.panel.openMergeCellsDialog=()=>opened=true;
- x.states({'.uno:ToggleMergeCells':false});x.panel.onFeature({id:'merge-cells'});assert.equal(opened,true);
+ x.panel.openMergeCellsDialog=()=>assert.fail('empty cells must not open confirmation');
+ const merge=x.panel.mergeSelectedCells();
+ x.reply(JSON.parse(x.sent.at(-1).slice('CALC_FORMAT_STATE '.length)),{'selection.hasContent':false});
+ await merge;assert.equal(x.sent.at(-1),'.uno:MergeCells?MoveContents:bool=false');
 });
 
-test('merge-identical chooser item calls the dedicated operation',async()=>{
- const x=setup();let options,pick,calls=0;
+test('nonempty selection opens confirmation; changed selection cannot merge',async()=>{
+ const x=setup();let opened=0;x.panel.openMergeCellsDialog=()=>opened++;
+ const merge=x.panel.mergeSelectedCells();
+ x.reply(JSON.parse(x.sent.at(-1).slice('CALC_FORMAT_STATE '.length)),{'selection.hasContent':true});
+ await merge;assert.equal(opened,1);
+ const next=x.panel.mergeSelectedCells();x.select('B1');await next;assert.equal(opened,1);
+});
+
+test('merge chooser waits for confirm and identical mode uses its dedicated operation',async()=>{
+ const x=setup();let body,calls=0;
  x.panel.close=()=>{};x.panel.recoverDocumentCanvas=()=>{};
  x.panel.sendUno=()=>assert.fail('ordinary merge must not handle identical cells');
  x.bridge.mergeIdenticalCells=()=>{calls++;return Promise.resolve(true);};
- x.context.WriterEditorChooseDialog=class{constructor(title,items,callback){options=items;pick=callback;}open(){}};
- x.panel.openMergeCellsDialog();
+ x.context.writerEditorMountSubpageDialog=(title,content)=>{body=content;return {open(){},close(){}};};
+ const key=x.bridge.selectionKey();x.panel.openMergeCellsDialog(key);
  const runNext=()=>{const [id,fn]=x.timers.entries().next().value;x.timers.delete(id);fn();};
- runNext();assert.equal(options[2].value,'merge-identical');pick(options[2]);runNext();
+ runNext();assert.equal(calls,0);
+ const radios=body.querySelectorAll('input');radios[2].checked=true;radios[2].onchange();
+ assert.equal(calls,0);body.querySelector('button').click();runNext();
  await Promise.resolve();assert.equal(calls,1);
+});
+
+test('number format controls preserve other fields and dispatch current numeric precision',()=>{
+ const x=setup();x.states({'.uno:NumberFormat':'1,1,2,3,0,'});
+ const initial=x.context.CalcEditorFormat.numberFormat();
+ assert.equal(initial.precision,2);assert.equal(initial.leadingZeroes,3);
+ x.context.CalcEditorFormat.setNumberFormat({...initial,precision:4});
+ assert.equal(x.sent.at(-1)[1].NumberFormat.value,'1,1,4,3,0,');
+ x.context.CalcEditorFormat.setNumberFormat({...initial,leadingZeroes:5});
+ assert.equal(x.sent.at(-1)[1].NumberFormat.value,'1,1,2,5,0,');
 });

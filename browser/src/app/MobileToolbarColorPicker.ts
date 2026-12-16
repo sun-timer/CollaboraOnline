@@ -44,6 +44,8 @@ class MobileToolbarColorPicker {
 			initialColor,
 			(rgb) => MobileToolbarColorPicker.apply(kind, rgb),
 			null,
+			kind === 'background' && CalcEditorFormat.isActive()
+				? WriterColorPickerDialog.cellFillBlocks() : undefined,
 		);
 		this.active = dialog;
 		dialog.open();

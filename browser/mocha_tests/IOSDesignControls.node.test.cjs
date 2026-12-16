@@ -1,0 +1,170 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ts = require('typescript');
+const { JSDOM } = require('jsdom');
+
+function setup(t, files, ios = true) {
+	const { window } = new JSDOM('<body/>');
+	t.after(() => window.close());
+	const { document } = window;
+	const sent = [];
+	window.app = { map: {
+		getDocType: () => 'spreadsheet',
+		sendUnoCommand: command => sent.push(command),
+		stateChangeHandler: { getItemValue: () => -1 },
+	} };
+	const ctx = vm.createContext({
+		window, document, console,
+		WriterEditorCatalog: { CHAR_COLOR_BLOCKS: [[0xffffff, 0xff0000]] },
+		WriterEditorIcons: { get: () => '' },
+		CalcTextFormatBridge: { observeSelection() {} },
+		writerEditorMountSubpageDialog: (_, body) => ({
+			open: () => document.body.replaceChildren(body),
+			close: () => body.remove(),
+		}),
+	});
+	// Instantiate the controls directly without starting the editor's map polling.
+	for (const name of files) {
+		const src = fs.readFileSync(__dirname + '/../src/app/' + name + '.ts', 'utf8');
+		const js = ts.transpileModule(src, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+		vm.runInContext(js + ';globalThis.' + name + '=' + name, ctx);
+	}
+	window.ThisIsTheiOSApp = ios;
+	return { ctx, document, sent };
+}
+
+test('both Calc background pickers clear with -1, distinguish white and leave other palettes alone', t => {
+	const { ctx, document, sent } = setup(t, ['CalcEditorFormat', 'WriterColorPickerDialog',
+		'CalcEditorPanel', 'MobileToolbarColorPicker']);
+	const panel = Object.assign(Object.create(ctx.CalcEditorPanel.prototype), {
+		backgroundColorRgb: -1, subHost: () => null, presentSub: d => d.open(), requestReadback() {},
+	});
+	const toolbar = new ctx.MobileToolbarColorPicker();
+	const clear = () => document.querySelector('[aria-label="无颜色"]');
+	for (const open of [() => panel.openBackgroundColorDialog(), () => toolbar.open('background')]) {
+		open();
+		assert.equal(clear().getAttribute('aria-pressed'), 'true');
+		document.querySelector('[aria-label="颜色 #FFFFFF"]').click();
+		assert.equal(clear().getAttribute('aria-pressed'), 'false');
+		clear().click();
+		assert.equal(clear().getAttribute('aria-pressed'), 'true');
+		assert.deepEqual(sent.splice(0), [16777215, -1].map(value =>
+			'.uno:BackgroundColor {"BackgroundColor.Color":{"type":"long","value":' + value + '}}'));
+	}
+	for (const kind of ['font', 'border']) {
+		toolbar.open(kind);
+		assert.equal(clear(), null);
+	}
+	ctx.window.app.map.getDocType = () => 'presentation';
+	toolbar.open('background');
+	assert.equal(clear(), null);
+});
+
+test('review switches retain command state and watermark settings stay separate', t => {
+	const { ctx } = setup(t, ['WriterEditorPanel']);
+	const events = [];
+	const panel = Object.assign(Object.create(ctx.WriterEditorPanel.prototype), {
+		reviewToggleInputs: {}, watermarkEnabled: false,
+		controller: { isCommandChecked: (_, fallback) => fallback, runToggle: (f, on) => events.push([f.unocmd, on]) },
+		openWatermarkDialog: () => events.push('settings'),
+	});
+	for (const [unocmd, defaultOn] of [['.uno:TrackChanges', false], ['.uno:ShowTrackedChanges', true]]) {
+		const row = panel.createToggleRow({ unocmd, defaultOn, label: unocmd });
+		ctx.document.body.appendChild(row);
+		const input = row.querySelector('[role=switch]');
+		assert.equal(input.checked, defaultOn);
+		input.click();
+		assert.deepEqual(events.pop(), [unocmd, !defaultOn]);
+	}
+	const row = panel.createWatermarkRow({ label: '水印' });
+	row.querySelector('button').click();
+	assert.equal(events.pop(), 'settings');
+	assert.equal(row.querySelector('[role=switch]').checked, false);
+});
+
+test('grid switch and number format checks expose their actual state', t => {
+	const { ctx, sent } = setup(t, ['CalcEditorPanel']);
+	const panel = Object.assign(Object.create(ctx.CalcEditorPanel.prototype), {
+		calcToggleState: { 'grid-lines': true, 'negative-red': false, 'thousands-sep': true },
+		sendUno: cmd => sent.push(cmd),
+	});
+	const grid = panel.createGridLinesSwitchRow({ label: '显示网格线', unocmd: '.uno:ToggleSheetGrid' });
+	assert.equal(grid.getAttribute('aria-checked'), 'true');
+	grid.click();
+	assert.equal(grid.getAttribute('aria-checked'), 'false');
+	assert.deepEqual(sent, ['.uno:ToggleSheetGrid']);
+	for (const id of ['negative-red', 'thousands-sep', 'vertical-stack']) {
+		const card = panel.createCalcToggleCard({ id, label: id });
+		assert.equal(card.getAttribute('aria-pressed'), String(panel.calcToggleState[id] ?? 'mixed'));
+	}
+});
+
+test('iOS polish dropdown fits the anchor, opens upward when needed and dismisses after selection', t => {
+	const { ctx, document } = setup(t, ['MobileAiWaiDropdown']);
+	const anchor = document.createElement('button');
+	anchor.dataset.iosAiPicker = '';
+	anchor.getBoundingClientRect = () => ({ top: 600, bottom: 650, left: 30, width: 310 });
+	let picked;
+	ctx.MobileAiWaiDropdown.show({ anchor, labels: ['快速润色', '更正式'], onPick: index => picked = index });
+	const menu = document.querySelector('[role=listbox]');
+	assert.equal(menu.style.width, '310px');
+	assert.equal(menu.style.transform, 'translateY(-100%)');
+	menu.querySelectorAll('button')[1].click();
+	assert.equal(picked, 1);
+	assert.equal(menu.isConnected, false);
+});
+
+test('formula stop and result controls are mutually exclusive', t => {
+	const { ctx } = setup(t, ['MobileAiTaskDialogLayout']);
+	const ui = ctx.MobileAiTaskDialogLayout.create();
+	for (const stage of ['input', 'generating', 'result', 'input']) {
+		ui.setStage(stage);
+		assert.equal(ui.stopButton.hidden, stage !== 'generating');
+		assert.equal(ui.copyRow.hidden, stage !== 'result');
+		assert.equal(ui.applyButton.parentElement.hidden, stage !== 'result');
+	}
+});
+
+test('Android gets neither iOS editor scope nor iOS menu sizing', t => {
+	const { ctx, document } = setup(t, ['MobileDocTheme', 'MobileAiWaiDropdown'], false);
+	ctx.MobileDocTheme.apply('spreadsheet');
+	assert.equal(document.documentElement.hasAttribute('data-ios-editor'), false);
+	const anchor = document.createElement('button');
+	ctx.MobileAiWaiDropdown.show({ anchor, labels: ['a'], onPick() {} });
+	assert.equal(document.querySelector('[role=listbox]').style.width, '420px');
+	ctx.window.ThisIsTheiOSApp = true;
+	ctx.MobileDocTheme.apply('spreadsheet');
+	assert.equal(document.documentElement.hasAttribute('data-ios-editor'), true);
+});
+
+test('iOS article controls show the exported sparkle and both menus expose expansion state', t => {
+	const { ctx } = setup(t, ['MobileAiTaskDialogLayout', 'MobileAiWaiDropdown', 'MobileAiArticleGenerateDialog']);
+	ctx.MobileAiSheet = class { setBody() {} };
+	ctx.WriterAiController = { getInstance: () => ({ subscribe: () => () => {} }) };
+	ctx.WriterAiArticleRegistry = { getCategories: () => ['申请类'], getByCategory: () => [{ subTypeLabel: '请假申请' }] };
+	const dialog = new ctx.MobileAiArticleGenerateDialog();
+	assert.equal(dialog.formGenerateBtn.querySelector('img').getAttribute('src'), 'images/ios-ai-generate.svg');
+	dialog.category = '申请类';
+	for (const card of [dialog.categoryCard, dialog.subTypeCard]) {
+		card.click();
+		assert.equal(card.getAttribute('aria-expanded'), 'true');
+		ctx.MobileAiWaiDropdown.dismiss();
+		assert.equal(card.getAttribute('aria-expanded'), 'false');
+	}
+});
+
+test('iOS assistant restores the full send asset after stopping and Android retains the inline icon', t => {
+	const { ctx, document } = setup(t, ['MobileAiAssistantPanel']);
+	const panel = Object.create(ctx.MobileAiAssistantPanel.prototype);
+	panel.sendButton = document.createElement('button');
+	for (const busy of [false, true, false]) {
+		panel.updateSendIcon(busy);
+		if (busy) assert.ok(panel.sendButton.querySelector('svg rect'));
+		else assert.equal(panel.sendButton.querySelector('img').getAttribute('src'), 'images/ios-ai-send.svg');
+	}
+	ctx.window.ThisIsTheiOSApp = false;
+	panel.updateSendIcon(false);
+	assert.ok(panel.sendButton.querySelector('svg path'));
+});

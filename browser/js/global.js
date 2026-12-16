@@ -1444,11 +1444,11 @@ function getInitializerClass() {
 				// session and the user sees the 正在重新连接 overlay mid-edit.
 				// Only give up once nothing at all has arrived for a long time.
 				const mobileIdleLimit = isIOS ? 60 * 1000 : 20 * 1000;
-				// Android inactivity before this request is not a request timeout.
-                const timeoutSince = isIOS ? that.lastDataTimestamp : waitingSince;
-                if (mobileNow - timeoutSince > mobileIdleLimit)
+				// Count only the current request's wait, not preceding user inactivity.
+				if (mobileNow - waitingSince > mobileIdleLimit &&
+					mobileNow - that.lastDataTimestamp > mobileIdleLimit)
 				{
-					global.app.console.debug('Close mobile connection after no data for ' +
+					global.app.console.debug('Close stalled mobile request after no data for ' +
 						(mobileIdleLimit / 1000) + 'secs, in-flight ' + that.msgInflight);
 					that._signalErrorClose();
 				}

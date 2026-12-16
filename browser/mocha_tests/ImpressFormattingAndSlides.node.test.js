@@ -15,7 +15,7 @@ function formattingHarness() {
 	const states = {};
 	const commands = [];
 	const messages = [];
-	const selection = { graphic: true, text: false };
+	const selection = { graphic: true, text: false, range: "text-range" };
 	window.postMobileMessage = message => messages.push(message);
 	window.app = { file: { textCursor: { visible: false } }, map: {
 		getDocType: () => 'presentation',
@@ -26,7 +26,7 @@ function formattingHarness() {
 	const context = vm.createContext({ window, document: window.document,
 		WriterCharPanelIcons: { bold: '<svg/>', italic: '<svg/>' }, console,
 		GraphicSelection: { hasActiveSelection: () => selection.graphic, extraInfo: { id: '12345' } },
-		TextSelections: { isActive: () => selection.text },
+		TextSelections: { isActive: () => selection.text, formatStateKey: () => selection.range },
 		NativeBridge: { getInstance: () => ({ getDocumentSessionId: () => 'ppt-session' }) } });
 	for (const name of ['WriterEditorController', 'ImpressEditorPanel']) {
 		const source = fs.readFileSync(path.resolve(__dirname, '../src/app', name + '.ts'), 'utf8');
@@ -37,7 +37,7 @@ function formattingHarness() {
 	const panel = Object.create(window.Panel.prototype);
 	panel.grid = window.document.createElement('div');
 	window.document.body.appendChild(panel.grid);
-	const features = ['Bold', 'Italic', 'Underline', 'Strikeout'].map(name => ({
+	const features = ['Bold', 'Italic', 'Underline', 'Strikeout', 'Shadowed', 'CharBackColor', 'SuperScript', 'SubScript'].map(name => ({
 		id: 'char-' + name.toLowerCase(), label: name, kind: 'charTool',
 		tab: 'default', group: 'char-tools-1', unocmd: '.uno:' + name,
 	}));
@@ -82,9 +82,11 @@ test('a text caret still uses the native formatter, without a shape id', () => {
  } finally { h.close(); }
 });
 
-test('common-panel character buttons reflect the current formatting state', () => {
+test('common-panel character buttons reflect the current selection-scoped snapshot', () => {
  const h = formattingHarness();
  try {
+  const target = h.window.Controller.impressShapeStateTarget();
+  h.window.Controller.impressStates = {key: target.key, layer: target.layer, values: h.states};
   h.states['.uno:Bold'] = 'true';
   const button = h.panel.grid.querySelector('[aria-label="Bold"]');
   h.panel.refreshCharacterToolStates();
@@ -94,6 +96,10 @@ test('common-panel character buttons reflect the current formatting state', () =
   h.panel.refreshCharacterToolStates();
   assert.equal(button.classList.contains('writer-function-char-tools__btn--active'), false);
   assert.equal(button.getAttribute('aria-pressed'), 'false');
+  h.states['.uno:Bold'] = 'disabled';
+  h.panel.refreshCharacterToolStates();
+  assert.equal(button.disabled, true);
+  assert.equal(button.classList.contains('writer-function-char-tools__btn--active'), false);
  } finally { h.close(); }
 });
 
@@ -259,4 +265,132 @@ test('stale selection and a slide-count change cannot trigger an invalid delete'
   h.preview._runIOSSlideAction(0, true, oldLayer);
   assert.equal(h.actions.length, 0);
  } finally { h.close(); }
+});
+
+test('iOS presentation font colors use the selection-bound native format path, including black', () => {
+ const h = formattingHarness();
+ try {
+  for (const color of [0, 0xff5500]) {
+   assert.equal(h.window.Controller.applyImpressShapeCharacter('.uno:Color ' + JSON.stringify({'Color.Color':{type:'long',value:color}})),true);
+   const payload=JSON.parse(h.messages.pop().slice('IMPRESS_SHAPE_FORMAT '.length));
+   assert.equal(payload.command,'.uno:Color');assert.equal(payload.color,color);
+   assert.equal(payload.viewId,0);assert.equal(payload.part,0);
+  }
+ } finally {h.close();}
+});
+
+
+test('PPT font swatch follows range-scoped readback, including black and mixed, and rejects stale replies', () => {
+ const h = formattingHarness();
+ try {
+  const C = h.window.Controller;
+  h.selection.text = true;
+  const swatch = h.window.document.createElement('span');
+  swatch.dataset.impressFontColor = 'true';
+  h.panel.grid.appendChild(swatch);
+  const reply = color => {
+   const message = h.messages.at(-1);
+   const payload = JSON.parse(message.slice('IMPRESS_SHAPE_FORMAT_STATE '.length));
+   return {...payload, success:true, states:{'.uno:Bold':'false','.uno:Italic':'false',
+    '.uno:Underline':'false','.uno:Strikeout':'false','.uno:Color':color}};
+  };
+  C.requestImpressShapeStates();
+  C.onImpressShapeStates(reply('8388736'));
+  h.panel.refreshCharacterToolStates();
+  assert.equal(swatch.style.backgroundColor, 'rgb(128, 0, 128)');
+  // The core command cache still describes the previous purple text.
+  h.states['.uno:Color'] = 8388736;
+  C.requestImpressShapeStates();
+  const stale = reply('8388736');
+  h.selection.range = 'new-black-range';
+  h.panel.refreshCharacterToolStates();
+  assert.equal(h.panel.fontColorRgb, null, 'must clear previous range color before readback');
+  C.requestImpressShapeStates();
+  C.onImpressShapeStates(stale);
+  h.panel.refreshCharacterToolStates();
+  assert.equal(h.panel.fontColorRgb, null, 'late old-range response cannot restore purple');
+  C.onImpressShapeStates(reply('0'));
+  h.panel.refreshCharacterToolStates();
+  assert.equal(swatch.style.backgroundColor, 'rgb(0, 0, 0)');
+  assert.equal(h.panel.fontColorRgb, 0);
+  C.requestImpressShapeStates();
+  C.onImpressShapeStates(reply('mixed'));
+  h.panel.refreshCharacterToolStates();
+  assert.equal(h.panel.fontColorRgb, null);
+  assert.equal(swatch.style.backgroundColor, 'transparent');
+  C.requestImpressShapeStates();
+  C.onImpressShapeStates(reply('-1'));
+  h.panel.refreshCharacterToolStates();
+  assert.equal(swatch.getAttribute('aria-label'), '自动颜色');
+  assert.equal(swatch.style.backgroundColor, 'rgb(16, 16, 16)', 'automatic font color must not look white or colorless');
+  assert.equal(h.panel.fontColorRgb, null, 'automatic color has no explicit palette selection');
+ } finally { h.close(); }
+});
+
+
+test('shadow, highlight and mutually exclusive scripts follow current-range state rather than previous clicks', () => {
+ const h = formattingHarness();
+ try {
+  const C = h.window.Controller;
+  h.selection.text = true;
+  const apply = states => {
+   C.requestImpressShapeStates();
+   const payload = JSON.parse(h.messages.at(-1).slice('IMPRESS_SHAPE_FORMAT_STATE '.length));
+   C.onImpressShapeStates({...payload, success:true, states:{'.uno:Bold':'false','.uno:Italic':'false',
+    '.uno:Underline':'false','.uno:Strikeout':'false', ...states}});
+   h.panel.refreshCharacterToolStates();
+  };
+  const active = name => h.panel.grid.querySelector('[data-impress-character-command=".uno:' + name + '"]')
+   .classList.contains('writer-function-char-tools__btn--active');
+  apply({'.uno:Shadowed':'true','.uno:CharBackColor':'true','.uno:SuperScript':'true','.uno:SubScript':'false'});
+  for (const name of ['Shadowed','CharBackColor','SuperScript']) assert.equal(active(name),true,name);
+  assert.equal(active('SubScript'),false);
+  h.selection.range = 'another-range';
+  h.panel.refreshCharacterToolStates();
+  for (const name of ['Shadowed','CharBackColor','SuperScript','SubScript']) assert.equal(active(name),false,'pending '+name);
+  apply({'.uno:Shadowed':'false','.uno:CharBackColor':'false','.uno:SuperScript':'false','.uno:SubScript':'true'});
+  assert.equal(active('SubScript'),true);
+  for (const name of ['Shadowed','CharBackColor','SuperScript']) assert.equal(active(name),false,name);
+  apply({'.uno:Shadowed':'mixed','.uno:CharBackColor':'mixed','.uno:SuperScript':'mixed','.uno:SubScript':'mixed'});
+  for (const name of ['Shadowed','CharBackColor','SuperScript','SubScript']) assert.equal(active(name),false,'mixed '+name);
+ } finally { h.close(); }
+});
+
+test('a range that settles while its state read is in flight gets a fresh read without another tap', () => {
+ const h = formattingHarness();
+ try {
+  const C = h.window.Controller;
+  h.selection.text = true;
+  const respond = payload => C.onImpressShapeStates({...payload, success:true, states:{
+   '.uno:Bold':'false','.uno:Italic':'false','.uno:Underline':'false','.uno:Strikeout':'false','.uno:Color':'8388736'}});
+  const latest = () => JSON.parse(h.messages.at(-1).slice('IMPRESS_SHAPE_FORMAT_STATE '.length));
+  C.requestImpressShapeStates();
+  const old = latest();
+  h.selection.range = 'settled-range'; // A later caret/handle update, with no further UI gesture.
+  respond(old);
+  const fresh = latest();
+  assert.notEqual(fresh.requestId, old.requestId, 'discarding the old response must not leave the swatch empty forever');
+  respond(fresh);
+  h.panel.refreshCharacterToolStates();
+  assert.equal(h.panel.fontColorRgb,8388736);
+ } finally { h.close(); }
+});
+
+
+test('selected-range identity ignores asynchronous caret movement, but insertion identity follows it', () => {
+ const context = vm.createContext({window:{app:{file:{textCursor:{rectangle:[1,2,3,4]}}}},console});
+ vm.runInContext(stripTypeScriptTypes(fs.readFileSync(path.resolve(__dirname,'../src/app/TextSelectionMiddleware.ts'),'utf8')),context);
+ vm.runInContext(`
+  TextSelections.active=true;
+  TextSelections.startRectangle=[1,2,0,10]; TextSelections.endRectangle=[4,2,0,10];
+  window.before=TextSelections.formatStateKey();
+  window.app.file.textCursor.rectangle=[9,2,0,10];
+  window.after=TextSelections.formatStateKey();
+  TextSelections.active=false;
+  window.caretBefore=TextSelections.formatStateKey();
+  window.app.file.textCursor.rectangle=[10,2,0,10];
+  window.caretAfter=TextSelections.formatStateKey();
+ `,context);
+ assert.equal(context.window.before,context.window.after);
+ assert.notEqual(context.window.caretBefore,context.window.caretAfter);
 });

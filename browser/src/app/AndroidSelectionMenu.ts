@@ -317,6 +317,7 @@ class AndroidSelectionMenu {
 			);
 			return;
 		}
+		if (AndroidSelectionMenu.isIOS()) (window as any).__coolIOSKeyboardDismissed = false;
 		AndroidSelectionMenu.cancelTextInputRequest('replace');
 		const isIOSCalc = AndroidSelectionMenu.isIOS() &&
 			app.map.getDocType() === 'spreadsheet';
@@ -1041,6 +1042,7 @@ class AndroidSelectionMenu {
 		}
 		document.addEventListener('visibilitychange', () => {
 			if (document.hidden) {
+				if (AndroidSelectionMenu.isIOS()) app.sectionContainer?.onTouchCancel?.({ touches: [], changedTouches: [] } as unknown as TouchEvent);
 				AndroidSelectionMenu.cancelAndroidWriterHandleTouch();
 				AndroidSelectionMenu.cancelTextInputRequest('page_hidden');
 				AndroidSelectionMenu.clearKeyboardPreservation();
@@ -1542,6 +1544,7 @@ class AndroidSelectionMenu {
 	 * 先关掉内核菜单，再选中按下位置的文字；菜单等松手后再出。
 	 */
 	static onLongPressAt(viewX: number, viewY: number): void {
+		if (AndroidSelectionMenu.isIOS() && app.map?.getDocType() === 'spreadsheet') return;
 		if (AndroidSelectionMenu.isPresentation() &&
 			(!AndroidSelectionMenu.isEditMode() || !app.file?.textCursor?.visible)) return;
 		if (!AndroidSelectionMenu.isMobileApp() || !AndroidSelectionMenu.isSelectionDoc()) {

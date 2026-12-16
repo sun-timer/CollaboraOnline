@@ -14,6 +14,7 @@ class WriterEditorShapeDialog {
 	constructor(
 		controller: WriterEditorController,
 		host?: WriterEditorInlineSubpageHost | null,
+		private readonly onInserted?: () => void,
 	) {
 		this.controller = controller;
 		this.subpage = writerEditorMountSubpageDialog(
@@ -89,6 +90,7 @@ class WriterEditorShapeDialog {
 		button.onclick = () => {
 			this.controller.insertShapeUno(entry.unoCommand);
 			this.subpage.close();
+			this.onInserted?.();
 		};
 		cell.appendChild(button);
 		return cell;

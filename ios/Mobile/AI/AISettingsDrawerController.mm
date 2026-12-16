@@ -453,22 +453,28 @@ shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherG
     self.modelsBodyHeight.active = NO;
 }
 
+- (void)modelRowPressed:(UIButton *)sender {
+    self.modelRowBackgrounds[@(sender.tag)].backgroundColor = [UIColor colorWithWhite:0.94 alpha:1];
+}
+
+- (void)modelRowReleased:(UIButton *)sender {
+    self.modelRowBackgrounds[@(sender.tag)].backgroundColor = UIColor.whiteColor;
+}
+
 - (UIView *)modelRowForType:(AIModelType)type {
     UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
     row.tag = type;
     row.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
     [row addTarget:self action:@selector(openModel:) forControlEvents:UIControlEventTouchUpInside];
     row.accessibilityIdentifier = [NSString stringWithFormat:@"aiModelRow-%ld", (long)type];
+    [row addTarget:self action:@selector(modelRowPressed:) forControlEvents:UIControlEventTouchDown | UIControlEventTouchDragEnter];
+    [row addTarget:self action:@selector(modelRowReleased:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
 
     UIView *bg = [[UIView alloc] init];
     bg.translatesAutoresizingMaskIntoConstraints = NO;
     bg.userInteractionEnabled = NO;
     bg.layer.cornerRadius = 8;
     bg.backgroundColor = UIColor.whiteColor;
-    if (type == AIModelTypeBase) {
-        bg.layer.borderWidth = 2;
-        bg.layer.borderColor = AIDrawerColorOrange().CGColor;
-    }
     [row insertSubview:bg atIndex:0];
     self.modelRowBackgrounds[@(type)] = bg;
 

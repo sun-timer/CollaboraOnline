@@ -8,6 +8,7 @@
 
 #import "CreateFileBottomSheetController.h"
 #import "../KeyboardAccessory.h"
+#import "../AI/ImpressDropdownPopup.h"
 #import "../Typeset/TypesetService.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <PDFKit/PDFKit.h>
@@ -53,12 +54,17 @@ static UIColor *ImpressChipColor(void) {
     return [UIColor colorWithRed:0xF3 / 255.0 green:0xF4 / 255.0 blue:0xF6 / 255.0 alpha:1];
 }
 
-static UIColor *ImpressSwitchOnColor(void) {
+static UIColor *CreateFileAiSwitchOnColor(void) {
     return [UIColor colorWithRed:0x12 / 255.0 green:0x78 / 255.0 blue:0xD9 / 255.0 alpha:1];
 }
 
-static UIColor *ImpressSparkleColor(void) {
-    return [UIColor colorWithRed:0x7C / 255.0 green:0x5C / 255.0 blue:0xF5 / 255.0 alpha:1];
+static UIImageView *CreateFileAiIcon(void) {
+    UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"CreateFileAiSparkle"]];
+    icon.translatesAutoresizingMaskIntoConstraints = NO;
+    icon.contentMode = UIViewContentModeScaleAspectFit;
+    [icon.widthAnchor constraintEqualToConstant:20].active = YES;
+    [icon.heightAnchor constraintEqualToConstant:20].active = YES;
+    return icon;
 }
 
 static UIColor *ImpressErrorColor(void) {
@@ -74,7 +80,7 @@ static void ImpressStyleGradient(CAGradientLayer *layer) {
 }
 
 static NSString *ImpressModeTitle(NSInteger mode) {
-    NSArray<NSString *> *titles = @[@"快速生成", @"文档生成", @"粘贴大纲"];
+    NSArray<NSString *> *titles = [ImpressDropdownPopup modeLabels];
     return titles[MAX(0, MIN((NSInteger)titles.count - 1, mode))];
 }
 
@@ -82,13 +88,23 @@ static NSString *ImpressTrimmed(NSString *text) {
     return [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] ?: @"";
 }
 
+// Keep the compact track while allowing taps across the full row height.
+@interface CreateFileAiSwitch : UIButton
+@end
+
+@implementation CreateFileAiSwitch
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
+    return CGRectContainsPoint(CGRectInset(self.bounds, -2, -12), point);
+}
+@end
+
 @interface CreateFileBottomSheetController () <UIGestureRecognizerDelegate, UITextFieldDelegate, UITextViewDelegate, UIDocumentPickerDelegate>
 @property (assign, nonatomic) CreateFileDocKind docKind;
 @property (copy, nonatomic) void (^completion)(NSString *, BOOL, NSString *, NSDictionary *);
 @property (strong, nonatomic) UITextField *fileNameField;
 @property (strong, nonatomic) UITextField *aiPromptField;
 @property (assign, nonatomic) BOOL aiSwitchOn;
-@property (strong, nonatomic) UIView *aiSwitchTrack;
+@property (strong, nonatomic) UIButton *aiSwitchTrack;
 @property (strong, nonatomic) UIView *aiSwitchThumb;
 @property (strong, nonatomic) NSLayoutConstraint *aiSwitchThumbLeading;
 @property (strong, nonatomic) NSLayoutConstraint *aiSwitchThumbTrailing;
@@ -101,14 +117,12 @@ static NSString *ImpressTrimmed(NSString *text) {
 @property (strong, nonatomic) UILabel *impressPlaceholder;
 @property (strong, nonatomic) UIView *impressInputBox;
 @property (strong, nonatomic) UIButton *impressModeButton;
-@property (strong, nonatomic) UIView *impressModeDropdown;
-@property (strong, nonatomic) UIView *impressModeDropdownOverlay;
+@property (weak, nonatomic) ImpressDropdownPopup *impressDropdown;
 @property (strong, nonatomic) UIView *impressDocZone;
 @property (strong, nonatomic) UILabel *impressDocTitle;
 @property (strong, nonatomic) UILabel *impressDocHint;
 @property (strong, nonatomic) CAShapeLayer *impressDocBorder;
 @property (strong, nonatomic) UIStackView *impressOptionsView;
-@property (strong, nonatomic) UISwitch *impressAiSwitch;
 @property (strong, nonatomic) UIButton *impressCreateButton;
 @property (strong, nonatomic) CAGradientLayer *impressGradient;
 @property (strong, nonatomic) UIView *impressPasteBox;
@@ -251,35 +265,16 @@ static NSString *ImpressTrimmed(NSString *text) {
     aiRow.backgroundColor = [UIColor colorWithWhite:0.97 alpha:1];
     aiRow.layer.cornerRadius = 8;
 
-    // 设计 125:7180：这一行左边有「✨」图标，之前是光秃秃一行字
-    UIImageView *aiIcon = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"WriterIconAiSparkle"]];
-    aiIcon.translatesAutoresizingMaskIntoConstraints = NO;
-    aiIcon.contentMode = UIViewContentModeScaleAspectFit;
+    UIImageView *aiIcon = CreateFileAiIcon();
     [aiRow addSubview:aiIcon];
 
     UILabel *aiLabel = [[UILabel alloc] init];
     aiLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    aiLabel.text = @"使用 AI 生成内容";
-    aiLabel.font = [UIFont systemFontOfSize:16];
+    aiLabel.text = @"内容使用AI生成";
+    aiLabel.font = [UIFont systemFontOfSize:15];
     aiLabel.textColor = title.textColor;
 
-    self.aiSwitchTrack = [[UIView alloc] init];
-    self.aiSwitchTrack.translatesAutoresizingMaskIntoConstraints = NO;
-    self.aiSwitchTrack.backgroundColor = [UIColor colorWithRed:0xCB / 255.0 green:0xD1 / 255.0 blue:0xD7 / 255.0 alpha:1];
-    self.aiSwitchTrack.layer.cornerRadius = 10.5;
-    self.aiSwitchTrack.userInteractionEnabled = YES;
-    [self.aiSwitchTrack addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self
-                                                                                     action:@selector(toggleAiSwitch)]];
-
-    self.aiSwitchThumb = [[UIView alloc] init];
-    self.aiSwitchThumb.translatesAutoresizingMaskIntoConstraints = NO;
-    self.aiSwitchThumb.backgroundColor = UIColor.whiteColor;
-    self.aiSwitchThumb.layer.cornerRadius = 8;
-    self.aiSwitchThumb.layer.shadowColor = UIColor.blackColor.CGColor;
-    self.aiSwitchThumb.layer.shadowOpacity = 0.15;
-    self.aiSwitchThumb.layer.shadowRadius = 2;
-    self.aiSwitchThumb.layer.shadowOffset = CGSizeMake(0, 1);
-    [self.aiSwitchTrack addSubview:self.aiSwitchThumb];
+    [self buildAiSwitch];
 
     self.aiPromptField = [self borderedFieldWithPlaceholder:@"描述你想生成的文档内容..."];
     self.aiPromptField.delegate = self;
@@ -309,19 +304,11 @@ static NSString *ImpressTrimmed(NSString *text) {
     }
     [aiRow addSubview:aiLabel];
     [NSLayoutConstraint activateConstraints:@[
-        [aiIcon.leadingAnchor constraintEqualToAnchor:aiRow.leadingAnchor constant:14],
+        [aiIcon.leadingAnchor constraintEqualToAnchor:aiRow.leadingAnchor constant:12],
         [aiIcon.centerYAnchor constraintEqualToAnchor:aiLabel.centerYAnchor],
-        [aiIcon.widthAnchor constraintEqualToConstant:22],
-        [aiIcon.heightAnchor constraintEqualToConstant:22],
-        [aiLabel.leadingAnchor constraintEqualToAnchor:aiIcon.trailingAnchor constant:7],
+        [aiLabel.leadingAnchor constraintEqualToAnchor:aiIcon.trailingAnchor constant:6],
     ]];
     [aiRow addSubview:self.aiSwitchTrack];
-
-    self.aiSwitchThumbLeading = [self.aiSwitchThumb.leadingAnchor constraintEqualToAnchor:self.aiSwitchTrack.leadingAnchor
-                                                                                 constant:2.5];
-    self.aiSwitchThumbTrailing = [self.aiSwitchThumb.trailingAnchor constraintEqualToAnchor:self.aiSwitchTrack.trailingAnchor
-                                                                                 constant:-2.5];
-    self.aiSwitchThumbLeading.active = YES;
 
     self.cardBottomConstraint = [card.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor];
     [NSLayoutConstraint activateConstraints:@[
@@ -351,11 +338,7 @@ static NSString *ImpressTrimmed(NSString *text) {
         [aiLabel.centerYAnchor constraintEqualToAnchor:aiRow.centerYAnchor],
         [self.aiSwitchTrack.trailingAnchor constraintEqualToAnchor:aiRow.trailingAnchor constant:-12],
         [self.aiSwitchTrack.centerYAnchor constraintEqualToAnchor:aiRow.centerYAnchor],
-        [self.aiSwitchTrack.widthAnchor constraintEqualToConstant:41],
-        [self.aiSwitchTrack.heightAnchor constraintEqualToConstant:21],
-        [self.aiSwitchThumb.centerYAnchor constraintEqualToAnchor:self.aiSwitchTrack.centerYAnchor],
-        [self.aiSwitchThumb.widthAnchor constraintEqualToConstant:16],
-        [self.aiSwitchThumb.heightAnchor constraintEqualToConstant:16],
+
 
         [self.aiPromptField.topAnchor constraintEqualToAnchor:aiRow.bottomAnchor constant:12],
         [self.aiPromptField.leadingAnchor constraintEqualToAnchor:self.fileNameField.leadingAnchor],
@@ -396,6 +379,7 @@ static NSString *ImpressTrimmed(NSString *text) {
     UIViewAnimationOptions options =
         ([notification.userInfo[UIKeyboardAnimationCurveUserInfoKey] integerValue] << 16)
         | UIViewAnimationOptionBeginFromCurrentState;
+    if (self.cardBottomConstraint.constant != -overlap) [self.impressDropdown close];
     self.cardBottomConstraint.constant = -overlap;
     [UIView animateWithDuration:duration
                           delay:0.0
@@ -424,12 +408,44 @@ static NSString *ImpressTrimmed(NSString *text) {
     return field;
 }
 
+- (void)buildAiSwitch {
+    self.aiSwitchTrack = [CreateFileAiSwitch buttonWithType:UIButtonTypeCustom];
+    self.aiSwitchTrack.translatesAutoresizingMaskIntoConstraints = NO;
+    self.aiSwitchTrack.layer.cornerRadius = 10.5;
+    self.aiSwitchTrack.accessibilityLabel = @"内容使用AI生成";
+    [self.aiSwitchTrack addTarget:self action:@selector(toggleAiSwitch)
+                            forControlEvents:UIControlEventTouchUpInside];
+
+    self.aiSwitchThumb = [[UIView alloc] init];
+    self.aiSwitchThumb.translatesAutoresizingMaskIntoConstraints = NO;
+    self.aiSwitchThumb.backgroundColor = UIColor.whiteColor;
+    self.aiSwitchThumb.layer.cornerRadius = 8;
+    self.aiSwitchThumb.layer.shadowColor = UIColor.blackColor.CGColor;
+    self.aiSwitchThumb.layer.shadowOpacity = 0.15;
+    self.aiSwitchThumb.layer.shadowRadius = 2;
+    self.aiSwitchThumb.layer.shadowOffset = CGSizeMake(0, 1);
+    [self.aiSwitchTrack addSubview:self.aiSwitchThumb];
+    self.aiSwitchThumb.userInteractionEnabled = NO;
+    self.aiSwitchThumbLeading = [self.aiSwitchThumb.leadingAnchor constraintEqualToAnchor:self.aiSwitchTrack.leadingAnchor
+                                                                                 constant:2.5];
+    self.aiSwitchThumbTrailing = [self.aiSwitchThumb.trailingAnchor constraintEqualToAnchor:self.aiSwitchTrack.trailingAnchor
+                                                                                 constant:-2.5];
+    self.aiSwitchThumbLeading.active = YES;
+    [NSLayoutConstraint activateConstraints:@[
+        [self.aiSwitchTrack.widthAnchor constraintEqualToConstant:41],
+        [self.aiSwitchTrack.heightAnchor constraintEqualToConstant:21],
+        [self.aiSwitchThumb.centerYAnchor constraintEqualToAnchor:self.aiSwitchTrack.centerYAnchor],
+        [self.aiSwitchThumb.widthAnchor constraintEqualToConstant:16],
+        [self.aiSwitchThumb.heightAnchor constraintEqualToConstant:16],
+    ]];
+}
+
 - (void)toggleAiSwitch {
     self.aiSwitchOn = !self.aiSwitchOn;
     if (self.aiSwitchOn && self.docKind == CreateFileDocKindCalc) {
         self.aiPromptField.attributedPlaceholder =
             CreateFilePlaceholderText(@"描述你想生成的表格内容，例如：2024年各季度销售数据表");
-    } else if (self.aiSwitchOn) {
+    } else if (self.aiSwitchOn && self.docKind == CreateFileDocKindWriter) {
         self.aiPromptField.attributedPlaceholder =
             CreateFilePlaceholderText(@"描述你想生成的文档内容...");
     }
@@ -440,19 +456,21 @@ static NSString *ImpressTrimmed(NSString *text) {
 }
 
 - (void)updateAiSwitchUi {
-    self.aiSwitchThumbLeading.active = !self.aiSwitchOn;
-    self.aiSwitchThumbTrailing.active = self.aiSwitchOn;
+    self.aiSwitchThumbLeading.active = NO;
+    self.aiSwitchThumbTrailing.active = NO;
+    (self.aiSwitchOn ? self.aiSwitchThumbTrailing : self.aiSwitchThumbLeading).active = YES;
+    self.aiSwitchTrack.accessibilityValue = self.aiSwitchOn ? @"开启" : @"关闭";
+    self.aiSwitchTrack.backgroundColor = self.aiSwitchOn
+        ? (self.docKind == CreateFileDocKindCalc ? CreateFileButtonColorForKind(self.docKind) : CreateFileAiSwitchOnColor())
+        : [UIColor colorWithRed:0xCB / 255.0 green:0xD1 / 255.0 blue:0xD7 / 255.0 alpha:1];
+    if (self.docKind == CreateFileDocKindImpress) {
+        self.impressOptionsView.hidden = !self.aiSwitchOn;
+        [self updateImpressCreateButtonUi];
+        [self.view layoutIfNeeded];
+        return;
+    }
     self.aiPromptField.hidden = !self.aiSwitchOn;
     self.aiPromptHeight.constant = self.aiSwitchOn ? 44 : 0;
-    if (self.docKind == CreateFileDocKindCalc) {
-        self.aiSwitchTrack.backgroundColor = self.aiSwitchOn
-            ? CreateFileButtonColorForKind(CreateFileDocKindCalc)
-            : [UIColor colorWithRed:0xCB / 255.0 green:0xD1 / 255.0 blue:0xD7 / 255.0 alpha:1];
-    } else if (self.docKind == CreateFileDocKindWriter) {
-        self.aiSwitchTrack.backgroundColor = self.aiSwitchOn
-            ? ImpressSwitchOnColor()
-            : [UIColor colorWithRed:0xCB / 255.0 green:0xD1 / 255.0 blue:0xD7 / 255.0 alpha:1];
-    }
     if (self.docKind == CreateFileDocKindWriter || self.docKind == CreateFileDocKindCalc) {
         self.createGradient.hidden = !self.aiSwitchOn;
         self.createButton.backgroundColor = self.aiSwitchOn ? UIColor.clearColor : CreateFileButtonColorForKind(self.docKind);
@@ -499,10 +517,13 @@ static NSString *ImpressTrimmed(NSString *text) {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.tag = tag;
     button.backgroundColor = background;
-    button.layer.cornerRadius = 8;
+    BOOL mode = tag == 0;
+    button.layer.cornerRadius = mode ? 12 : 8;
     button.titleLabel.font = [UIFont systemFontOfSize:fontSize];
-    button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
-    button.contentEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 26);
+    button.titleLabel.adjustsFontSizeToFitWidth = YES;
+    button.titleLabel.minimumScaleFactor = 0.75;
+    button.contentHorizontalAlignment = mode ? UIControlContentHorizontalAlignmentLeading : UIControlContentHorizontalAlignmentCenter;
+    button.contentEdgeInsets = mode ? UIEdgeInsetsMake(0, 12, 0, 36) : UIEdgeInsetsMake(0, 4, 0, 20);
     [button setTitle:title forState:UIControlStateNormal];
     [button setTitleColor:ImpressTextColor() forState:UIControlStateNormal];
     [button.heightAnchor constraintEqualToConstant:height].active = YES;
@@ -515,10 +536,10 @@ static NSString *ImpressTrimmed(NSString *text) {
     chevron.userInteractionEnabled = NO;
     [button addSubview:chevron];
     [NSLayoutConstraint activateConstraints:@[
-        [chevron.trailingAnchor constraintEqualToAnchor:button.trailingAnchor constant:(tag == 0 ? -14 : -10)],
+        [chevron.trailingAnchor constraintEqualToAnchor:button.trailingAnchor constant:(mode ? -12 : -6)],
         [chevron.centerYAnchor constraintEqualToAnchor:button.centerYAnchor],
-        [chevron.widthAnchor constraintEqualToConstant:(tag == 0 ? 18.0 : 14.0)],
-        [chevron.heightAnchor constraintEqualToConstant:(tag == 0 ? 18.0 : 14.0)],
+        [chevron.widthAnchor constraintEqualToConstant:(mode ? 18.0 : 14.0)],
+        [chevron.heightAnchor constraintEqualToConstant:(mode ? 18.0 : 14.0)],
     ]];
     [button addTarget:self action:@selector(pickImpressOption:) forControlEvents:UIControlEventTouchUpInside];
     return button;
@@ -600,27 +621,17 @@ static NSString *ImpressTrimmed(NSString *text) {
     [self.fileNameField.heightAnchor constraintEqualToConstant:44].active = YES;
 
     // AI card: sparkle + label + switch (row), then the mode/input options when the switch is ON.
-    UIImageView *sparkle = [[UIImageView alloc] initWithImage:
-        [[UIImage systemImageNamed:@"sparkles"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
-    sparkle.tintColor = ImpressSparkleColor();
-    sparkle.contentMode = UIViewContentModeScaleAspectFit;
-    [sparkle.widthAnchor constraintEqualToConstant:18].active = YES;
-    [sparkle.heightAnchor constraintEqualToConstant:18].active = YES;
-
+    UIImageView *sparkle = CreateFileAiIcon();
     UILabel *aiLabel = [[UILabel alloc] init];
     aiLabel.text = @"内容使用AI生成";
     aiLabel.font = [UIFont systemFontOfSize:15];
     aiLabel.textColor = ImpressTextColor();
 
-    self.impressAiSwitch = [[UISwitch alloc] init];
-    self.impressAiSwitch.on = NO;
-    self.impressAiSwitch.onTintColor = ImpressSwitchOnColor();
-    self.impressAiSwitch.transform = CGAffineTransformMakeScale(0.85, 0.85);
-    [self.impressAiSwitch addTarget:self action:@selector(impressAiChanged) forControlEvents:UIControlEventValueChanged];
+    [self buildAiSwitch];
 
     UIView *aiSpacer = [[UIView alloc] init];
     [aiSpacer setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
-    UIStackView *aiRow = [[UIStackView alloc] initWithArrangedSubviews:@[sparkle, aiLabel, aiSpacer, self.impressAiSwitch]];
+    UIStackView *aiRow = [[UIStackView alloc] initWithArrangedSubviews:@[sparkle, aiLabel, aiSpacer, self.aiSwitchTrack]];
     aiRow.axis = UILayoutConstraintAxisHorizontal;
     aiRow.spacing = 6;
     aiRow.alignment = UIStackViewAlignmentCenter;
@@ -660,14 +671,14 @@ static NSString *ImpressTrimmed(NSString *text) {
     self.impressPlaceholder.userInteractionEnabled = NO;
     [self.impressInputBox addSubview:self.impressPlaceholder];
 
-    UIButton *pages = [self impressDropdownButtonWithTitle:@"11-20页" tag:1 height:30 fontSize:13 background:ImpressChipColor()];
-    UIButton *audience = [self impressDropdownButtonWithTitle:@"大众" tag:2 height:30 fontSize:13 background:ImpressChipColor()];
-    UIButton *style = [self impressDropdownButtonWithTitle:@"学术报告" tag:3 height:30 fontSize:13 background:ImpressChipColor()];
+    UIButton *pages = [self impressDropdownButtonWithTitle:[ImpressDropdownPopup pageOptions][self.impressPage] tag:1 height:32 fontSize:14 background:ImpressChipColor()];
+    UIButton *audience = [self impressDropdownButtonWithTitle:[ImpressDropdownPopup audienceOptions][self.impressAudience] tag:2 height:32 fontSize:14 background:ImpressChipColor()];
+    UIButton *style = [self impressDropdownButtonWithTitle:[ImpressDropdownPopup styleOptions][self.impressStyle] tag:3 height:32 fontSize:14 background:ImpressChipColor()];
     UIStackView *pills = [[UIStackView alloc] initWithArrangedSubviews:@[pages, audience, style]];
     pills.translatesAutoresizingMaskIntoConstraints = NO;
     pills.axis = UILayoutConstraintAxisHorizontal;
     pills.distribution = UIStackViewDistributionFillEqually;
-    pills.spacing = 10;
+    pills.spacing = 8;
     [self.impressInputBox addSubview:pills];
 
     [NSLayoutConstraint activateConstraints:@[
@@ -811,7 +822,7 @@ static NSString *ImpressTrimmed(NSString *text) {
         [stack.bottomAnchor constraintEqualToAnchor:card.safeAreaLayoutGuide.bottomAnchor constant:-24],
     ]];
 
-    [self impressAiChanged];
+    [self updateAiSwitchUi];
 }
 
 - (void)viewDidLayoutSubviews {
@@ -823,13 +834,6 @@ static NSString *ImpressTrimmed(NSString *text) {
         self.impressDocBorder.path = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(self.impressDocZone.bounds, 0.5, 0.5)
                                                                 cornerRadius:8].CGPath;
     }
-}
-
-- (void)impressAiChanged {
-    self.aiSwitchOn = self.impressAiSwitch.isOn;
-    self.impressOptionsView.hidden = !self.aiSwitchOn;
-    [self updateImpressCreateButtonUi];
-    [self.view layoutIfNeeded];
 }
 
 - (void)updateImpressCreateButtonUi {
@@ -851,110 +855,57 @@ static NSString *ImpressTrimmed(NSString *text) {
     }
 }
 
+// 设计验收锁定（AI Office 移动端 2:3，创建演示），非必要禁止修改。
+// 模式下拉用渐变描边，页数、受众、大纲类型用锚定按钮的橙勾菜单。
+// 禁止换回系统 Action Sheet 或 UIMenu，避免 iOS 版本改变浮层样式和位置。
 - (void)pickImpressOption:(UIButton *)button {
-    NSArray<NSString *> *titles = nil;
+    NSArray<NSString *> *titles;
+    NSInteger selected;
+    ImpressDropdownStyle style;
     switch (button.tag) {
         case 0:
-            [self showImpressModeDropdown];
-            return;
+            titles = [ImpressDropdownPopup modeLabels];
+            selected = self.impressMode;
+            style = ImpressDropdownStyleGradient;
+            break;
         case 1:
-            titles = @[@"1-10页", @"11-20页", @"21-30页", @"30+页"];
+            titles = @[@"1-10", @"11-20", @"21-30", @"30+页"];
+            selected = self.impressPage;
+            style = ImpressDropdownStyleCreationPage;
             break;
         case 2:
-            titles = @[@"大众", @"投资者", @"学生", @"教师", @"领导"];
+            titles = [ImpressDropdownPopup audienceOptions];
+            selected = self.impressAudience;
+            style = ImpressDropdownStyleCreationAudience;
+            break;
+        case 3:
+            titles = [ImpressDropdownPopup styleOptions];
+            selected = self.impressStyle;
+            style = ImpressDropdownStyleCreationType;
             break;
         default:
-            titles = @[@"通用", @"行业调研", @"市场推广", @"工作汇报", @"学术报告", @"教学课件"];
-            break;
+            return;
     }
-    UIAlertController *picker = [UIAlertController alertControllerWithTitle:nil message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    [titles enumerateObjectsUsingBlock:^(NSString *title, NSUInteger index, BOOL *stop) {
-        [picker addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-            if (button.tag == 0) {
-                [self selectImpressMode:(NSInteger)index];
-            } else if (button.tag == 1) {
-                self.impressPage = index + 1;
-                [button setTitle:title forState:UIControlStateNormal];
-            } else if (button.tag == 2) {
-                self.impressAudience = index;
-                [button setTitle:title forState:UIControlStateNormal];
+    __weak CreateFileBottomSheetController *weakSelf = self;
+    self.impressDropdown = [ImpressDropdownPopup showInView:self.view belowAnchor:button
+        items:titles selected:selected style:style onSelect:^(NSInteger index) {
+            CreateFileBottomSheetController *strongSelf = weakSelf;
+            if (!strongSelf || index == selected) return;
+            NSString *title = titles[index];
+            if (style == ImpressDropdownStyleGradient) {
+                [strongSelf selectImpressMode:index];
+                return;
+            } else if (style == ImpressDropdownStyleCreationPage) {
+                // pageIndex 与编辑器共用从 0 开始的索引，按钮保留“页”单位。
+                strongSelf.impressPage = index;
+                title = [ImpressDropdownPopup pageOptions][index];
+            } else if (style == ImpressDropdownStyleCreationAudience) {
+                strongSelf.impressAudience = index;
             } else {
-                self.impressStyle = index;
-                [button setTitle:title forState:UIControlStateNormal];
+                strongSelf.impressStyle = index;
             }
-        }]];
-    }];
-    [picker addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    picker.popoverPresentationController.sourceView = button;
-    picker.popoverPresentationController.sourceRect = button.bounds;
-    [self presentViewController:picker animated:YES completion:nil];
-}
-
-/// 设计 490:27559：模式选择是白色圆角下拉卡片（快速生成 / 文档生成 / 粘贴大纲），
-/// 不是系统 action sheet 气泡。
-- (void)showImpressModeDropdown {
-    [self dismissImpressModeDropdown];
-    NSArray<NSString *> *titles = @[@"快速生成", @"文档生成", @"粘贴大纲"];
-
-    UIView *overlay = [[UIView alloc] initWithFrame:self.view.bounds];
-    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    overlay.backgroundColor = UIColor.clearColor;
-    [overlay addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self
-                                                                         action:@selector(dismissImpressModeDropdown)]];
-    [self.view addSubview:overlay];
-    self.impressModeDropdownOverlay = overlay;
-
-    UIView *card = [[UIView alloc] init];
-    card.translatesAutoresizingMaskIntoConstraints = NO;
-    card.backgroundColor = UIColor.whiteColor;
-    card.layer.cornerRadius = 16;
-    card.layer.shadowColor = UIColor.blackColor.CGColor;
-    card.layer.shadowOpacity = 0.12;
-    card.layer.shadowRadius = 12;
-    card.layer.shadowOffset = CGSizeMake(0, 6);
-    [self.view addSubview:card];
-    self.impressModeDropdown = card;
-
-    UIStackView *stack = [[UIStackView alloc] init];
-    stack.translatesAutoresizingMaskIntoConstraints = NO;
-    stack.axis = UILayoutConstraintAxisVertical;
-    stack.spacing = 0;
-    [card addSubview:stack];
-    for (NSUInteger i = 0; i < titles.count; i++) {
-        UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
-        row.tag = (NSInteger)i;
-        row.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
-        row.contentEdgeInsets = UIEdgeInsetsMake(0, 20, 0, 20);
-        row.titleLabel.font = [UIFont systemFontOfSize:16];
-        [row setTitle:titles[i] forState:UIControlStateNormal];
-        [row setTitleColor:ImpressTextColor() forState:UIControlStateNormal];
-        [row.heightAnchor constraintEqualToConstant:44].active = YES;
-        [row addTarget:self action:@selector(impressModeRowTapped:) forControlEvents:UIControlEventTouchUpInside];
-        [stack addArrangedSubview:row];
-    }
-
-    CGRect anchor = [self.impressModeButton convertRect:self.impressModeButton.bounds toView:self.view];
-    [NSLayoutConstraint activateConstraints:@[
-        [card.topAnchor constraintEqualToAnchor:self.view.topAnchor constant:CGRectGetMaxY(anchor) + 6],
-        [card.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:CGRectGetMinX(anchor)],
-        [card.widthAnchor constraintEqualToConstant:CGRectGetWidth(anchor)],
-        [stack.topAnchor constraintEqualToAnchor:card.topAnchor constant:6],
-        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor],
-        [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor],
-        [stack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-6],
-    ]];
-}
-
-- (void)dismissImpressModeDropdown {
-    [self.impressModeDropdownOverlay removeFromSuperview];
-    [self.impressModeDropdown removeFromSuperview];
-    self.impressModeDropdownOverlay = nil;
-    self.impressModeDropdown = nil;
-}
-
-- (void)impressModeRowTapped:(UIButton *)sender {
-    [self dismissImpressModeDropdown];
-    [self selectImpressMode:(NSInteger)sender.tag];
+            [button setTitle:title forState:UIControlStateNormal];
+        }];
 }
 
 - (void)selectImpressMode:(NSInteger)mode {

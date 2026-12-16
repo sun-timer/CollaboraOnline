@@ -127,6 +127,7 @@ class WriterAiPanel {
 			});
 			this.activeDialog = dialog;
 		} else if (entry.dialog === 'formatBatch') {
+			this.operationSheet.close();
 			this.activeDialog = new MobileAiFormatBatchDialog();
 		} else if (entry.dialog === 'image') {
 			this.activeDialog = new MobileAiImageDialog();
