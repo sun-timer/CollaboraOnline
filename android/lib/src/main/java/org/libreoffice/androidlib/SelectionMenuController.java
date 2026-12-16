@@ -441,15 +441,17 @@ public class SelectionMenuController {
     }
 
     private void onDelete() {
-        if (!requireTextSelection()) return;
         final boolean clearCells = calcMode;
+        // A formatted empty cell is a valid Calc target even without selected text.
+        if (!clearCells && !requireTextSelection()) return;
         hide();
         if (!host.isDocEditable()) {
             toastReadOnlyDocument();
             return;
         }
         if (clearCells) {
-            host.ensureEditModeThen(() -> host.executeUnoCommand(".uno:ClearContents"));
+            // Text, numbers, dates, formulas, notes and attributes. Leave drawing objects alone.
+            host.ensureEditModeThen(() -> host.executeUnoCommand(".uno:Delete {\"Flags\":{\"type\":\"string\",\"value\":\"SVDFNT\"}}"));
             return;
         }
         host.ensureEditModeThen(() -> host.executeUnoCommand(".uno:Delete"));

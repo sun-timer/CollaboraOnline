@@ -50,6 +50,7 @@ class MobileAiWaiDropdown {
 		panel.onclick = (event) => event.stopPropagation();
 
 		const rect = options.anchor.getBoundingClientRect();
+		const iosPicker = options.anchor.hasAttribute('data-ios-ai-picker');
 		const maxWidth = Math.min(window.innerWidth - 24, 420);
 		const left = Math.max(
 			12,
@@ -59,6 +60,22 @@ class MobileAiWaiDropdown {
 		panel.style.left = Math.round(left) + 'px';
 		panel.style.width = Math.round(Math.max(rect.width, maxWidth)) + 'px';
 
+		if (iosPicker) {
+			panel.dataset.iosAiPicker = '';
+			options.anchor.setAttribute('aria-expanded', 'true');
+			const viewport = window.visualViewport;
+			const top = viewport?.offsetTop || 0;
+			const bottom = top + (viewport?.height || window.innerHeight);
+			const below = bottom - rect.bottom - 8;
+			const above = rect.top - top - 8;
+			const upwards = below < 280 && above > below;
+			panel.style.width = rect.width + 'px';
+			panel.style.left = rect.left + 'px';
+			panel.style.maxHeight = Math.max(0, Math.min(280, upwards ? above : below)) + 'px';
+			panel.style.top = (upwards ? rect.top : rect.bottom) + 'px';
+			if (upwards) panel.style.transform = 'translateY(-100%)';
+		}
+
 		labels.forEach((label, index) => {
 			const row = document.createElement('button');
 			row.type = 'button';
@@ -66,6 +83,7 @@ class MobileAiWaiDropdown {
 				'mobile-ai-wai-dropdown-row' +
 				(index === selectedIndex ? ' mobile-ai-wai-dropdown-row--selected' : '');
 			row.setAttribute('role', 'option');
+			if (iosPicker) row.setAttribute('aria-selected', String(index === selectedIndex));
 			row.textContent = label;
 			row.onclick = () => {
 				options.onPick(index, label);
@@ -87,6 +105,9 @@ class MobileAiWaiDropdown {
 		}
 		MobileAiWaiDropdown.activeRoot.remove();
 		MobileAiWaiDropdown.activeRoot = null;
+		if (MobileAiWaiDropdown.activeAnchor?.hasAttribute('data-ios-ai-picker')) {
+			MobileAiWaiDropdown.activeAnchor.setAttribute('aria-expanded', 'false');
+		}
 		MobileAiWaiDropdown.activeAnchor = null;
 		const onDismiss = MobileAiWaiDropdown.activeDismiss;
 		MobileAiWaiDropdown.activeDismiss = undefined;

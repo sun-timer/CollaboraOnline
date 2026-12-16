@@ -435,6 +435,7 @@ class WriterEditorPanel {
 
 		const toggle = document.createElement('input');
 		toggle.type = 'checkbox';
+		toggle.setAttribute('role', 'switch');
 		toggle.className = 'writer-function-toggle-row__input';
 		toggle.setAttribute('aria-label', '启用水印');
 		toggle.checked = this.watermarkEnabled;
@@ -723,6 +724,7 @@ class WriterEditorPanel {
 
 		const toggle = document.createElement('input');
 		toggle.type = 'checkbox';
+		toggle.setAttribute('role', 'switch');
 		toggle.className = 'writer-function-toggle-row__input';
 		toggle.setAttribute('aria-label', feature.label);
 		toggle.checked = this.controller.isCommandChecked(

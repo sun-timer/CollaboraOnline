@@ -59,7 +59,7 @@ test('font picker includes current custom size and sends its pt value',()=>{
 
 test('direction controls dispatch direction, independently of indentation',()=>{
  const {context,panel,sent}=setup();panel.sendUno=command=>sent.push(command);
- for(const [label,command] of [['从左到右','.uno:ParaLeftToRight'],['从右到左','.uno:ParaRightToLeft']]){
+ for(const [label,command] of [['内容从左到右显示','.uno:ParaLeftToRight'],['内容从右向左显示','.uno:ParaRightToLeft']]){
   const cell=context.CalcEditorCatalog.ALIGN_GRID.find(x=>x.label===label);
   const button=panel.createCalcGridChip(cell,'iconCompact','align-grid');button.click();
   assert.equal(sent.at(-1),command);assert.equal(button.dataset.calcState,command);

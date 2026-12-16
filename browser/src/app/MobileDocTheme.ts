@@ -33,6 +33,9 @@ class MobileDocTheme {
 		if (typeof document === 'undefined') {
 			return;
 		}
+		if ((window as any).ThisIsTheiOSApp) {
+			document.documentElement.setAttribute('data-ios-editor', '');
+		}
 		const kind = MobileDocTheme.kindForDocType(docType);
 		document.documentElement.setAttribute('data-mobile-doc-theme', kind);
 		if (options?.notifyNative !== true) {

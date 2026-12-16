@@ -194,7 +194,8 @@ class MobileSelectionMenu {
 				label: '清除',
 				iconKey: 'clear',
 				kind: 'action',
-				unoCommand: '.uno:ClearContents',
+				// Calc Flags: text, numbers, dates, formulas, notes and formatting, excluding objects.
+				unoCommand: '.uno:Delete {"Flags":{"type":"string","value":"SVDFNT"}}',
 			},
 			{ id: 'calc_formula', label: 'AI公式', iconKey: 'calc_formula', kind: 'ai', catalogTaskType: 'calc_formula' },
 			{ id: 'calc_cond_format', label: '条件格式', iconKey: 'calc_cond_format', kind: 'ai', catalogTaskType: 'calc_cond_format' },

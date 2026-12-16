@@ -4575,3 +4575,304 @@ body[data-native-shell='ios'] .calc-merge-confirm,
 /* The merge page is a secondary page: same left-aligned title bar as Calc validation/hyperlink. */
 .writer-function-sheet__panel:has(.calc-merge-confirm) .writer-function-sheet__header--subpage { border-bottom: 1px solid #a2a9b2; }
 .writer-function-sheet__panel:has(.calc-merge-confirm) .writer-function-sheet__title { text-align: left; font-size: 16px; font-weight: 400; color: #333333; }
+
+/* iOS editor controls. Keep native checkbox events and command readback. */
+[data-ios-editor] .writer-function-toggle-row__input,
+[data-ios-editor] .writer-function-calc-switch-row__switch {
+	-webkit-appearance: none;
+	appearance: none;
+	display: block;
+	flex: 0 0 41px;
+	width: 41px;
+	height: 21px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 11px;
+	background: radial-gradient(circle at 10.5px center, white 7.5px, transparent 8.5px) #cbd1d7;
+}
+
+[data-ios-editor] .writer-function-toggle-row__input:checked,
+[data-ios-editor] .writer-function-calc-switch-row[aria-checked='true'] .writer-function-calc-switch-row__switch {
+	background: radial-gradient(circle at 30.5px center, white 7.5px, transparent 8.5px) var(--writer-function-accent);
+}
+
+/* Override the desktop button selector in btns.css only for these two controls. */
+[data-ios-editor] .writer-function-watermark-row__chevron {
+	width: 24px !important;
+	height: 32px !important;
+	margin: 0 0 0 4px !important;
+	background: transparent !important;
+	border: none !important;
+	color: #80868b !important;
+	font-size: 0 !important;
+}
+
+[data-ios-editor] .writer-function-watermark-row__chevron::after,
+[data-ios-editor] .writer-function-calc-validation__options .writer-editor-option-row__check::after,
+[data-ios-editor] .writer-function-calc-toggle-card__indicator::after,
+[data-ios-editor] .writer-function-calc-validation__check::after,
+button[data-ios-ai-picker] .mobile-ai-task-dialog__picker-card-chevron::after {
+	content: '';
+	display: block;
+	width: 7px;
+	height: 7px;
+	border: solid currentColor;
+	border-width: 0 1.5px 1.5px 0;
+	transform: rotate(-45deg);
+}
+
+[data-ios-editor] .writer-function-color-picker__cell--none {
+	display: flex;
+	align-items: center;
+	flex: 1;
+	gap: 12px;
+	border-radius: 0;
+	font-size: 16px;
+	color: #101010;
+}
+
+[data-ios-editor] .writer-function-color-picker__cell--none .writer-function-color-picker__swatch {
+	background: linear-gradient(135deg, white 47%, #e74b48 48% 52%, white 53%);
+}
+
+[data-ios-editor] .writer-function-color-picker__cell--none .writer-function-color-picker__check {
+	left: auto;
+	color: #3b8040 !important;
+}
+
+[data-ios-editor] .writer-function-calc-toggle-card__indicator,
+[data-ios-editor] .writer-function-calc-validation__check {
+	display: grid;
+	place-items: center;
+	box-sizing: border-box;
+	flex: none;
+	width: 20px;
+	height: 20px;
+	border: 1px solid #bfc4c9;
+	border-radius: 50%;
+	background: white;
+	color: white;
+}
+
+[data-ios-editor] .writer-function-calc-toggle-card[aria-pressed='true'] .writer-function-calc-toggle-card__indicator,
+[data-ios-editor] .writer-function-calc-validation__check--on {
+	background: #3b8040;
+	border-color: #3b8040;
+}
+
+[data-ios-editor] .writer-function-calc-toggle-card__indicator::after,
+[data-ios-editor] .writer-function-calc-validation__check::after {
+	width: 5px;
+	height: 10px;
+	border-width: 0 2px 2px 0;
+	transform: translateY(-1px) rotate(45deg);
+}
+
+[data-ios-editor] .writer-function-calc-toggle-card[aria-pressed='mixed'] .writer-function-calc-toggle-card__indicator::after {
+	width: 10px;
+	height: 0;
+	border: 0;
+	border-bottom: 2px solid #80868b;
+	transform: none;
+}
+
+[data-ios-editor] .writer-function-calc-validation__options {
+	padding: 0 16px;
+}
+
+[data-ios-editor] .writer-function-calc-validation__options .writer-editor-option-row {
+	min-height: 48px;
+	padding: 0 12px;
+	border-bottom: 1px solid #f2f3f5;
+}
+
+[data-ios-editor] .writer-function-calc-validation__options .writer-editor-option-row__check {
+	font-size: 0;
+	color: #3b8040;
+}
+
+[data-ios-editor] .writer-function-calc-validation__options .writer-editor-option-row__check::after {
+	width: 8px;
+	height: 15px;
+	border-width: 0 2px 2px 0;
+	transform: translateY(-2px) rotate(45deg);
+}
+
+[data-ios-editor][data-mobile-doc-theme='impress'] .writer-comment-actions {
+	gap: 20px;
+	margin-top: 8px;
+}
+
+[data-ios-editor][data-mobile-doc-theme='impress'] .writer-comment-btn {
+	height: 35px;
+	padding: 0 12px;
+	border-radius: 18px;
+	font-weight: 400;
+	background: #f0f0f0;
+}
+
+[data-ios-editor][data-mobile-doc-theme='impress'] .writer-comment-btn--save {
+	background: #fa6800;
+	color: white;
+}
+
+[data-ios-editor] .writer-function-impress-apply-all-row {
+	width: 100% !important;
+	height: 48px !important;
+	margin: 0 0 16px !important;
+	padding: 0 12px;
+	border: none !important;
+	border-radius: 6px !important;
+	background: #f2f3f5 !important;
+	font-size: 16px !important;
+	color: #101010 !important;
+}
+
+/* iOS polish and article pickers use this menu, which is mounted under body. */
+button[data-ios-ai-picker] {
+	box-sizing: border-box;
+	flex-shrink: 0;
+	padding: 0 12px;
+	border-color: #e6e6e6;
+}
+
+[data-ios-ai-picker] .mobile-ai-task-dialog__picker-card-label {
+	display: none;
+}
+
+[data-ios-ai-picker] .mobile-ai-task-dialog__picker-card-value {
+	flex: 1;
+	font-weight: 400;
+}
+
+[data-ios-ai-picker] .mobile-ai-task-dialog__picker-card-chevron {
+	font-size: 0;
+	color: #333;
+	transform: rotate(90deg);
+}
+
+[data-ios-ai-picker][aria-expanded='true'] .mobile-ai-task-dialog__picker-card-chevron {
+	transform: rotate(-90deg);
+}
+
+.mobile-ai-wai-dropdown-panel[data-ios-ai-picker] {
+	box-sizing: border-box;
+	padding: 8px;
+	border: none;
+}
+
+[data-ios-ai-picker] .mobile-ai-wai-dropdown-row {
+	box-sizing: border-box;
+	min-height: 48px;
+	padding: 0 12px;
+	border: 1px solid transparent;
+	border-radius: 4px;
+}
+
+[data-ios-ai-picker] .mobile-ai-wai-dropdown-row--selected {
+	font-weight: 400;
+	color: #333;
+	background: linear-gradient(135deg, #eff9ff, #fceffc) padding-box,
+		linear-gradient(135deg, #1da8ff, #dd00ce) border-box;
+}
+
+:is([data-ios-ai-task='outline'], [data-ios-ai-task='translate'], [data-ios-ai-task='calc_formula']) .mobile-ai-task-dialog__result-bar {
+	align-items: center;
+	padding: 0 8px;
+}
+
+:is([data-ios-ai-task='outline'], [data-ios-ai-task='translate'], [data-ios-ai-task='calc_formula']) .mobile-ai-task-dialog__result-bar .mobile-ai-task-dialog__btn {
+	height: 35px;
+	max-width: 120px;
+	padding: 0 8px;
+	border-radius: 18px;
+	font-weight: 400;
+}
+
+:is([data-ios-ai-task='outline'], [data-ios-ai-task='translate'], [data-ios-ai-task='calc_formula']) .mobile-ai-task-dialog__copy-row {
+	align-self: flex-start;
+	gap: 4px;
+	padding: 0;
+	min-height: 32px;
+	font-size: 14px;
+}
+
+:is([data-ios-ai-task='outline'], [data-ios-ai-task='translate'], [data-ios-ai-task='calc_formula']) .mobile-ai-task-dialog__copy-icon {
+	width: 18px;
+	height: 18px;
+}
+
+[data-ios-ai-task='calc_formula'] .mobile-ai-task-dialog__cta-bar,
+[data-ios-ai-task='polish'] .mobile-ai-task-dialog__cta-bar {
+	padding: 0;
+}
+
+[data-ios-ai-task='calc_formula'] .mobile-ai-task-dialog__stop,
+[data-ios-ai-task='polish'] .mobile-ai-task-dialog__generate {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	height: 35px;
+	min-height: 35px;
+	border-radius: 18px;
+	font-weight: 400;
+}
+
+[data-ios-ai-task='polish'] .mobile-ai-task-dialog__generate::before {
+	content: '✦';
+	font-size: 20px;
+}
+
+[data-ios-ai-task='calc_formula'] .mobile-ai-task-dialog__stop {
+	background: #ffebeb;
+	color: #f33c40;
+}
+
+[data-ios-ai-task='calc_formula'] .mobile-ai-task-dialog__stop::before {
+	content: '';
+	box-sizing: border-box;
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	background: linear-gradient(white, white) center / 8px 8px no-repeat currentColor;
+}
+
+/* Word article form, 326:23571. */
+[data-ios-ai-task='article_generate'] .mobile-ai-article-dialog__form-scroll {
+	margin-top: 12px;
+}
+
+[data-ios-ai-task='article_generate'] .mobile-ai-article-dialog__field-label {
+	line-height: 14px;
+}
+
+[data-ios-ai-task='article_generate'] .mobile-ai-task-dialog__field-input {
+	display: block;
+	margin: 4px 0 0;
+	padding: 0 12px;
+	border-color: #e6e6e6;
+}
+
+[data-ios-ai-task='article_generate'] .mobile-ai-article-dialog__cta-bar {
+	padding: 24px 0 0;
+	min-height: 35px;
+	box-sizing: content-box;
+}
+
+[data-ios-ai-task='article_generate'] .mobile-ai-article-dialog__cta-bar .mobile-ai-task-dialog__btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	font-weight: 400;
+}
+
+[data-ios-ai-task='article_generate'] .mobile-ai-task-dialog__status:empty {
+	display: none;
+}
+
+[data-ios-ai-task='article_generate'] .mobile-ai-sheet-body--writer:has(.mobile-ai-article-dialog__cta-bar:not([hidden])) {
+	padding-bottom: 24px;
+}

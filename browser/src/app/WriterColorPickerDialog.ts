@@ -112,14 +112,18 @@ class WriterColorPickerDialog {
 		button.className = 'writer-function-color-picker__cell';
 		button.setAttribute(
 			'aria-label',
-			'颜色 #' + WriterColorPickerDialog.hex(entry.rgb),
+			entry.rgb === -1 ? '无颜色' : '颜色 #' + WriterColorPickerDialog.hex(entry.rgb),
 		);
 
 		const swatch = document.createElement('span');
 		swatch.className = 'writer-function-color-picker__swatch';
-		swatch.style.backgroundColor =
-			'#' + WriterColorPickerDialog.hex(entry.rgb);
 		button.appendChild(swatch);
+		if (entry.rgb === -1) {
+			button.classList.add('writer-function-color-picker__cell--none');
+			button.appendChild(document.createTextNode('无颜色'));
+		} else {
+			swatch.style.backgroundColor = '#' + WriterColorPickerDialog.hex(entry.rgb);
+		}
 
 		const check = document.createElement('span');
 		check.className = 'writer-function-color-picker__check';
@@ -131,6 +135,7 @@ class WriterColorPickerDialog {
 		const selected =
 			this.selectedIndex !== null && this.selectedIndex === entry.index;
 		check.hidden = !selected;
+		button.setAttribute('aria-pressed', String(selected));
 		this.checkNodes.push(check);
 		button.appendChild(check);
 
@@ -148,10 +153,16 @@ class WriterColorPickerDialog {
 						this.selectedIndex !== null &&
 						this.selectedIndex === entry.index;
 					check.hidden = !selected;
+					check.parentElement?.setAttribute('aria-pressed', String(selected));
 				}
 				nodeIndex++;
 			});
 		});
+	}
+
+	static cellFillBlocks(): WriterColorPickerEntry[][] {
+		// Calc's transparent background is distinct from an explicit white RGB fill.
+		return [[{ index: 0, rgb: -1 }], ...WriterColorPickerDialog.blocksFromCalcPalette()];
 	}
 
 	private static blocksFromCalcPalette(): WriterColorPickerEntry[][] {

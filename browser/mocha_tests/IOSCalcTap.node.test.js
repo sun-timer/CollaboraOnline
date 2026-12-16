@@ -837,7 +837,7 @@ test('iOS Calc real menu touch preserves buttons and dispatches clipboard, clear
         assert.equal(win.document.querySelector('.fabric-selection-menu'), null);
     }
     assert.deepEqual(actions.map((entry) => Array.isArray(entry) ? entry[0] : entry), [
-        'copy', 'paste', 'cut', '.uno:ClearContents',
+        'copy', 'paste', 'cut', '.uno:Delete {"Flags":{"type":"string","value":"SVDFNT"}}',
         'calc_formula', 'calc_cond_format', 'calc_data_analysis', 'calc_data_process', 'calc_chart',
     ]);
     assert.equal(h.context.MobileSelectionMenu.calcMenuItems().some((item) => item.id === 'translate'), false);

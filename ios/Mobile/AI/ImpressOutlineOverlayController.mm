@@ -10,6 +10,7 @@
  */
 
 #import "ImpressOutlineOverlayController.h"
+#import "ImpressDropdownPopup.h"
 #import "../KeyboardAccessory.h"
 
 #import "AIService.h"
@@ -376,30 +377,52 @@ static NSString *PptxOutlineText(id value) {
 
 @end
 
-typedef NS_ENUM(NSInteger, ImpressDropdownStyle) {
-    ImpressDropdownStyleCheck = 0,
-    ImpressDropdownStyleGradient = 1,
-    ImpressDropdownStyleTemplateCheck = 2,
-};
+// The selected mode uses the same blue-to-magenta palette as the action button.
+@interface ImpressModeHighlight : UIView
+@end
 
-/// 应用内下拉浮层（设计稿：白底、1pt #CBD1D7 描边、圆角 8、内边距 8、行高 48.5、16pt #101010）。
-/// 选中态：模式列表为浅渐变底 + #1DA8FF 描边（圆角 4）；其余列表为右侧蓝色对勾。
-@interface ImpressDropdownPopup : UIView <UIGestureRecognizerDelegate>
-+ (instancetype)showInView:(UIView *)host
-               belowAnchor:(UIView *)anchor
-                     items:(NSArray<NSString *> *)items
-                  selected:(NSInteger)selected
-                     style:(ImpressDropdownStyle)style
-                  onSelect:(void (^)(NSInteger index))onSelect;
-+ (void)dismissCurrent;
-- (void)close;
+@implementation ImpressModeHighlight
++ (Class)layerClass { return CAGradientLayer.class; }
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CAGradientLayer *gradient = (CAGradientLayer *)self.layer;
+    gradient.colors = @[(id)[UIColor colorWithRed:0.11 green:0.66 blue:1 alpha:1].CGColor,
+                        (id)[UIColor colorWithRed:0.87 green:0 blue:0.81 alpha:1].CGColor];
+    gradient.startPoint = CGPointZero;
+    gradient.endPoint = CGPointMake(1, 1);
+    gradient.cornerRadius = 4;
+    if (!self.subviews.count) {
+        UIView *fill = [[UIView alloc] initWithFrame:CGRectInset(self.bounds, 1, 1)];
+        fill.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        fill.backgroundColor = [UIColor colorWithWhite:1 alpha:0.93];
+        fill.layer.cornerRadius = 3;
+        [self addSubview:fill];
+    }
+}
 @end
 
 static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
 
 @implementation ImpressDropdownPopup {
     UIView *_box;
+    __weak UIImageView *_arrow;
     void (^_onSelect)(NSInteger);
+}
+
++ (NSArray<NSString *> *)pageOptions {
+    return @[@"1-10页", @"11-20页", @"21-30页", @"30+页"];
+}
+
++ (NSArray<NSString *> *)audienceOptions {
+    return @[@"大众", @"投资者", @"学生", @"教师", @"领导"];
+}
+
++ (NSArray<NSString *> *)styleOptions {
+    return @[@"通用", @"行业调研", @"市场推广", @"工作汇报", @"学术报告", @"教学课件"];
+}
+
++ (NSArray<NSString *> *)modeLabels {
+    return @[@"快速生成", @"文档生成", @"粘贴大纲"];
 }
 
 + (ImpressDropdownPopup *)currentPopup {
@@ -431,18 +454,27 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
     [popup addGestureRecognizer:tap];
 
     UIView *box = [[UIView alloc] init];
-    BOOL templateStyle = (style == ImpressDropdownStyleTemplateCheck);
+    // 首页创建演示（714:34138 / 714:34161 / 714:34434），非必要禁止修改。
+    // 三个选项共用白底橙勾，依次靠左、居中、靠右向上展开，避免遮挡当前按钮。
+    BOOL creationOption = style == ImpressDropdownStyleCreationPage ||
+                          style == ImpressDropdownStyleCreationAudience ||
+                          style == ImpressDropdownStyleCreationType;
+    BOOL orangeCheck = creationOption || style == ImpressDropdownStyleTemplateCheck;
+    CGFloat rowH = 48.5;
     box.backgroundColor = UIColor.whiteColor;
     box.layer.cornerRadius = 8;
-    box.layer.borderWidth = templateStyle ? 0 : 1;
-    box.layer.borderColor = ImpressFieldBorderColor().CGColor;
-    box.clipsToBounds = !templateStyle;
-    if (templateStyle) {
-        box.layer.shadowColor = UIColor.blackColor.CGColor;
-        box.layer.shadowOpacity = 0.12f;
-        box.layer.shadowRadius = 12;
-        box.layer.shadowOffset = CGSizeMake(0, 4);
+    BOOL modeStyle = style == ImpressDropdownStyleGradient;
+    for (UIView *child in anchor.subviews) {
+        if ([child isKindOfClass:UIImageView.class]) {
+            popup->_arrow = (UIImageView *)child;
+            child.transform = CGAffineTransformMakeRotation(M_PI);
+            break;
+        }
     }
+    box.layer.shadowColor = UIColor.blackColor.CGColor;
+    box.layer.shadowOpacity = 0.12f;
+    box.layer.shadowRadius = 12;
+    box.layer.shadowOffset = CGSizeMake(0, 4);
     [popup addSubview:box];
     popup->_box = box;
 
@@ -464,23 +496,23 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
         row.translatesAutoresizingMaskIntoConstraints = NO;
         row.tag = i;
         row.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-        row.contentEdgeInsets = UIEdgeInsetsMake(0, templateStyle ? 18 : 8, 0, 8);
+        row.contentEdgeInsets = UIEdgeInsetsMake(0, orangeCheck ? 18 : 12, 0, modeStyle ? 12 : 30);
         [row setTitle:items[(NSUInteger)i] forState:UIControlStateNormal];
-        row.titleLabel.font = [UIFont systemFontOfSize:16];
+        row.titleLabel.font = [UIFont systemFontOfSize:style == ImpressDropdownStyleCheck ? 14 : 16];
         BOOL isSelected = (i == selected);
         [row setTitleColor:isSelected && style == ImpressDropdownStyleGradient ? ImpressFieldInkColor() : ImpressInkColor()
                   forState:UIControlStateNormal];
         [row addTarget:popup action:@selector(rowTapped:) forControlEvents:UIControlEventTouchUpInside];
-        [row.heightAnchor constraintEqualToConstant:48.5].active = YES;
+        [row.heightAnchor constraintEqualToConstant:rowH].active = YES;
         if (isSelected && style == ImpressDropdownStyleGradient) {
-            row.backgroundColor = [UIColor colorWithRed:0x1D / 255.0 green:0xA8 / 255.0 blue:0xFF / 255.0 alpha:0.06];
-            row.layer.cornerRadius = 4;
-            row.layer.borderWidth = 1;
-            row.layer.borderColor = [UIColor colorWithRed:0x1D / 255.0 green:0xA8 / 255.0 blue:0xFF / 255.0 alpha:1].CGColor;
-        } else if (isSelected && (style == ImpressDropdownStyleCheck || style == ImpressDropdownStyleTemplateCheck)) {
+            ImpressModeHighlight *highlight = [[ImpressModeHighlight alloc] initWithFrame:row.bounds];
+            highlight.userInteractionEnabled = NO;
+            highlight.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+            [row insertSubview:highlight atIndex:0];
+        } else if (isSelected && !modeStyle) {
             UIImageView *check = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"checkmark"
                 withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold]]];
-            check.tintColor = templateStyle
+            check.tintColor = orangeCheck
                 ? ImpressOrange()
                 : [UIColor colorWithRed:0x12 / 255.0 green:0x78 / 255.0 blue:0xD9 / 255.0 alpha:1];
             check.contentMode = UIViewContentModeScaleAspectFit;
@@ -497,25 +529,34 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
         [rows addArrangedSubview:row];
     }
 
-    CGFloat rowH = 48.5;
-    CGFloat maxH = 280;
-    CGFloat boxH = MIN(items.count * rowH + 16, maxH);
+    CGFloat contentH = items.count * rowH + 16;
+    CGFloat boxH = creationOption ? contentH : MIN(contentH, 280);
     CGRect anchorRect = [anchor convertRect:anchor.bounds toView:host];
-    CGFloat width = templateStyle
-        ? 160
-        : MIN(anchorRect.size.width, host.bounds.size.width - 16);
-    CGFloat x = templateStyle
-        ? anchorRect.origin.x + anchorRect.size.width - width
-        : MAX(8, MIN(anchorRect.origin.x, host.bounds.size.width - 8 - width));
+    CGFloat width = MIN(orangeCheck ? 160 : MAX(120, anchorRect.size.width), host.bounds.size.width - 16);
+    CGFloat x = CGRectGetMinX(anchorRect);
+    if (style == ImpressDropdownStyleCreationAudience)
+        x = CGRectGetMidX(anchorRect) - width / 2;
+    else if (style == ImpressDropdownStyleCreationType || style == ImpressDropdownStyleTemplateCheck)
+        x = CGRectGetMaxX(anchorRect) - width;
     x = MAX(8, MIN(x, host.bounds.size.width - 8 - width));
-    CGFloat y = anchorRect.origin.y + anchorRect.size.height + 8;
-    if (y + boxH > host.bounds.size.height - 8) y = MAX(8, anchorRect.origin.y - 8 - boxH);
+    CGFloat bottom = CGRectGetHeight(host.bounds) - host.safeAreaInsets.bottom;
+    CGFloat keyboardTop = CGRectGetMinY(host.keyboardLayoutGuide.layoutFrame);
+    if (keyboardTop > 0) bottom = MIN(bottom, keyboardTop);
+    CGFloat y = CGRectGetMaxY(anchorRect) + (modeStyle ? 0 : 4);
+    CGFloat above = CGRectGetMinY(anchorRect) - host.safeAreaInsets.top - 8;
+    CGFloat below = bottom - y - 8;
+    if ((creationOption && above >= boxH) || (boxH > below && above > below)) {
+        boxH = MIN(boxH, above);
+        y = CGRectGetMinY(anchorRect) - 4 - boxH;
+    } else {
+        boxH = MIN(boxH, below);
+    }
     box.frame = CGRectMake(x, y, width, boxH);
 
     [NSLayoutConstraint activateConstraints:@[
         [scroll.topAnchor constraintEqualToAnchor:box.topAnchor constant:8],
-        [scroll.leadingAnchor constraintEqualToAnchor:box.leadingAnchor],
-        [scroll.trailingAnchor constraintEqualToAnchor:box.trailingAnchor],
+        [scroll.leadingAnchor constraintEqualToAnchor:box.leadingAnchor constant:modeStyle ? 8 : 0],
+        [scroll.trailingAnchor constraintEqualToAnchor:box.trailingAnchor constant:modeStyle ? -8 : 0],
         [scroll.bottomAnchor constraintEqualToAnchor:box.bottomAnchor constant:-8],
         [rows.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor],
         [rows.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor],
@@ -523,6 +564,11 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
         [rows.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor],
         [rows.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor],
     ]];
+
+    if (creationOption && boxH < contentH && selected >= 0 && selected < (NSInteger)items.count) {
+        [popup layoutIfNeeded];
+        [scroll scrollRectToVisible:rows.arrangedSubviews[selected].frame animated:NO];
+    }
 
     // Fade in.
     popup.alpha = 0;
@@ -546,6 +592,7 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
 }
 
 - (void)close {
+    _arrow.transform = CGAffineTransformIdentity;
     _onSelect = nil;
     if (gImpressDropdownCurrent == self) gImpressDropdownCurrent = nil;
     [self removeFromSuperview];
@@ -572,23 +619,23 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
 }
 
 - (NSArray<NSString *> *)pageOptions {
-    return @[@"1-10页", @"11-20页", @"21-30页", @"30+页"];
+    return [ImpressDropdownPopup pageOptions];
 }
 
 - (NSArray<NSString *> *)audienceOptions {
-    return @[@"大众", @"投资者", @"学生", @"教师", @"领导"];
+    return [ImpressDropdownPopup audienceOptions];
 }
 
 - (NSArray<NSString *> *)styleOptions {
-    return @[@"通用", @"行业调研", @"市场推广", @"工作汇报", @"学术报告", @"教学课件"];
+    return [ImpressDropdownPopup styleOptions];
 }
 
 - (NSArray<NSString *> *)modeLabels {
-    return @[@"快速生成", @"粘贴大纲", @"文档生成"];
+    return [ImpressDropdownPopup modeLabels];
 }
 
 - (NSArray<NSString *> *)modeTypes {
-    return @[@"quick", @"outline", @"document"];
+    return @[@"quick", @"document", @"outline"];
 }
 
 - (NSInteger)pageRangeValue {
@@ -668,15 +715,15 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
 
     self.inputGroup = [[UIView alloc] init];
     self.modeCard = [UIButton buttonWithType:UIButtonTypeSystem];
-    // 设计稿：白底、#CBD1D7 1pt 描边、圆角 12、高 56；文字 16 加粗 #333333 + 右侧下拉箭头。
+    UIColor *inputBorder = [UIColor colorWithWhite:0.90 alpha:1];
     self.modeCard.backgroundColor = UIColor.whiteColor;
     self.modeCard.layer.cornerRadius = 12;
     self.modeCard.layer.borderWidth = 1;
-    self.modeCard.layer.borderColor = ImpressFieldBorderColor().CGColor;
+    self.modeCard.layer.borderColor = inputBorder.CGColor;
     [self.modeCard addTarget:self action:@selector(pickMode) forControlEvents:UIControlEventTouchUpInside];
     self.modeLabel = [[UILabel alloc] init];
     self.modeLabel.text = @"快速生成";
-    self.modeLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+    self.modeLabel.font = [UIFont systemFontOfSize:16];
     self.modeLabel.textColor = ImpressFieldInkColor();
     self.modeLabel.translatesAutoresizingMaskIntoConstraints = NO;
     self.modeLabel.userInteractionEnabled = NO;
@@ -689,13 +736,13 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
     self.modeChevron.userInteractionEnabled = NO;
     [self.modeCard addSubview:self.modeChevron];
     [NSLayoutConstraint activateConstraints:@[
-        [self.modeLabel.leadingAnchor constraintEqualToAnchor:self.modeCard.leadingAnchor constant:20],
+        [self.modeLabel.leadingAnchor constraintEqualToAnchor:self.modeCard.leadingAnchor constant:12],
         [self.modeLabel.centerYAnchor constraintEqualToAnchor:self.modeCard.centerYAnchor],
         [self.modeChevron.trailingAnchor constraintEqualToAnchor:self.modeCard.trailingAnchor constant:-16],
         [self.modeChevron.centerYAnchor constraintEqualToAnchor:self.modeCard.centerYAnchor],
         [self.modeChevron.widthAnchor constraintEqualToConstant:16],
         [self.modeChevron.heightAnchor constraintEqualToConstant:16],
-        [self.modeCard.heightAnchor constraintEqualToConstant:56],
+        [self.modeCard.heightAnchor constraintEqualToConstant:50],
     ]];
 
     self.quickInput = [self makeTextViewPlaceholder:@"请输入PPT主题和要求"];
@@ -745,7 +792,6 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
         [docStack.centerYAnchor constraintEqualToAnchor:self.docGroup.centerYAnchor],
         [docStack.leadingAnchor constraintEqualToAnchor:self.docGroup.leadingAnchor constant:16],
         [docStack.trailingAnchor constraintEqualToAnchor:self.docGroup.trailingAnchor constant:-16],
-        [self.docGroup.heightAnchor constraintEqualToConstant:220],
     ]];
 
     self.pagePill = [self pillWithTitle:self.pageOptions[self.pageIndex] action:@selector(pickPage)];
@@ -753,18 +799,16 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
     self.stylePill = [self pillWithTitle:self.styleOptions[self.styleIndex] action:@selector(pickStyle)];
     UIStackView *pills = [[UIStackView alloc] initWithArrangedSubviews:@[self.pagePill, self.audiencePill, self.stylePill]];
     pills.axis = UILayoutConstraintAxisHorizontal;
-    pills.spacing = 6;
+    pills.spacing = 8;
     pills.distribution = UIStackViewDistributionFillEqually;
 
     self.generateBtn = [self gradientPillButton:@"开始生成" action:@selector(onGenerate)];
 
-    // 设计稿：输入区是一张 #CBD1D7 描边、圆角 12、高 300 的卡片；文本区无独立边框，
-    // 三个胶囊在卡片底部（高 36、间距 12）。
     self.inputCard = [[UIView alloc] init];
     self.inputCard.backgroundColor = UIColor.whiteColor;
     self.inputCard.layer.cornerRadius = 12;
     self.inputCard.layer.borderWidth = 1;
-    self.inputCard.layer.borderColor = ImpressFieldBorderColor().CGColor;
+    self.inputCard.layer.borderColor = inputBorder.CGColor;
     self.inputCard.translatesAutoresizingMaskIntoConstraints = NO;
     UIStackView *entryStack = [[UIStackView alloc] initWithArrangedSubviews:@[
         self.quickInput, self.pasteInput, self.docGroup, pills
@@ -774,21 +818,19 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
     entryStack.translatesAutoresizingMaskIntoConstraints = NO;
     [self.inputCard addSubview:entryStack];
     [NSLayoutConstraint activateConstraints:@[
-        [entryStack.topAnchor constraintEqualToAnchor:self.inputCard.topAnchor constant:16],
-        [entryStack.leadingAnchor constraintEqualToAnchor:self.inputCard.leadingAnchor constant:20],
-        [entryStack.trailingAnchor constraintEqualToAnchor:self.inputCard.trailingAnchor constant:-20],
-        [entryStack.bottomAnchor constraintEqualToAnchor:self.inputCard.bottomAnchor constant:-16],
-        [self.inputCard.heightAnchor constraintEqualToConstant:300],
-        [self.quickInput.heightAnchor constraintEqualToConstant:220],
-        // Paste outline is a separate large input area.
-        [self.pasteInput.heightAnchor constraintEqualToConstant:220],
+        [entryStack.topAnchor constraintEqualToAnchor:self.inputCard.topAnchor constant:10],
+        [entryStack.leadingAnchor constraintEqualToAnchor:self.inputCard.leadingAnchor constant:10],
+        [entryStack.trailingAnchor constraintEqualToAnchor:self.inputCard.trailingAnchor constant:-10],
+        [entryStack.bottomAnchor constraintEqualToAnchor:self.inputCard.bottomAnchor constant:-10],
+        [self.inputCard.heightAnchor constraintEqualToConstant:160],
     ]];
 
     UIStackView *inputStack = [[UIStackView alloc] initWithArrangedSubviews:@[
         self.modeCard, self.inputCard, self.generateBtn
     ]];
     inputStack.axis = UILayoutConstraintAxisVertical;
-    inputStack.spacing = 16;
+    inputStack.spacing = 12;
+    [inputStack setCustomSpacing:24 afterView:self.inputCard];
     inputStack.translatesAutoresizingMaskIntoConstraints = NO;
     [self.inputGroup addSubview:inputStack];
     [NSLayoutConstraint activateConstraints:@[
@@ -1038,13 +1080,14 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
 - (UIButton *)pillWithTitle:(NSString *)title action:(SEL)action {
     UIButton *btn = [UIButton buttonWithType:UIButtonTypeCustom];
     [btn setTitle:title forState:UIControlStateNormal];
-    btn.titleLabel.font = [UIFont systemFontOfSize:13];
+    btn.titleLabel.font = [UIFont systemFontOfSize:14];
     [btn setTitleColor:ImpressFieldInkColor() forState:UIControlStateNormal];
-    // 设计稿：白底上的 #F2F3F5 圆角 8 胶囊，高 36，13pt #333333，右侧小箭头。
+    // 设计稿：白底上的 #F2F3F5 圆角 8 胶囊，高 32，14pt #333333，右侧小箭头。
+    btn.titleLabel.adjustsFontSizeToFitWidth = YES;
     btn.backgroundColor = ImpressPillFillColor();
     btn.layer.cornerRadius = 8;
-    btn.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-    btn.contentEdgeInsets = UIEdgeInsetsMake(0, 8, 0, 15);
+    btn.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+    btn.contentEdgeInsets = UIEdgeInsetsMake(0, 4, 0, 20);
     UIImageView *chevron = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.down"
         withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:9 weight:UIImageSymbolWeightMedium]]];
     chevron.tintColor = ImpressFieldInkColor();
@@ -1059,7 +1102,7 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
         [chevron.heightAnchor constraintEqualToConstant:12],
     ]];
     [btn addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
-    [btn.heightAnchor constraintEqualToConstant:36].active = YES;
+    [btn.heightAnchor constraintEqualToConstant:32].active = YES;
     return btn;
 }
 
@@ -1113,7 +1156,7 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
         self.overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         [hostView addSubview:self.overlay];
         if (!self.panelPinned) {
-            self.panelHeightConstraint = [self.panel.heightAnchor constraintEqualToConstant:540];
+            self.panelHeightConstraint = [self.panel.heightAnchor constraintEqualToConstant:377];
             self.panelHeightConstraint.priority = 750;
             NSLayoutConstraint *centerY = [self.panel.centerYAnchor constraintEqualToAnchor:self.overlay.centerYAnchor];
             centerY.priority = 750;
@@ -1355,13 +1398,13 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
     [self updatePanelHeightForState];
 }
 
-/// 设计稿各状态面板高度：输入 540；完成 592；模板 410；
+/// 设计稿各状态面板高度：输入 377；完成 592；模板 410；
 /// 大纲生成中按内容自适应（Hug）；生成 PPT 160；失败 240。
 - (void)updatePanelHeightForState {
     if (self.panelHeightConstraint == nil) {
         return;
     }
-    CGFloat height = 540;
+    CGFloat height = 377;
     switch (self.state) {
         case ImpressOutlineStateCompleted:
             height = 592;
@@ -1379,7 +1422,7 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
             height = 0;
             break;
         default:
-            height = 540;
+            height = 377;
             break;
     }
     if (self.state == ImpressOutlineStateGenerating) {
@@ -1404,6 +1447,7 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
     NSInteger idx = [types indexOfObject:type];
     if (idx != NSNotFound) {
         self.modeLabel.text = self.modeLabels[idx];
+        self.modeCard.accessibilityLabel = self.modeLabel.text;
     }
     self.quickInput.hidden = ![type isEqualToString:@"quick"];
     self.pasteInput.hidden = ![type isEqualToString:@"outline"];
@@ -2034,7 +2078,7 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
     UIStackView *content = [[UIStackView alloc] initWithArrangedSubviews:arranged];
     content.axis = UILayoutConstraintAxisHorizontal;
     content.alignment = UIStackViewAlignmentCenter;
-    content.spacing = 8;
+    content.spacing = 4;
     content.userInteractionEnabled = NO;
     content.translatesAutoresizingMaskIntoConstraints = NO;
     [button addSubview:content];

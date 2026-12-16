@@ -74,6 +74,11 @@ class MobileAiOperationDialog {
 				initialLabel,
 				() => this.openStyleSelect(),
 			);
+			if (this.iosWord) {
+				card.dataset.iosAiPicker = '';
+				card.setAttribute('aria-label', '润色风格');
+				this.layout.generateButton.textContent = '开始生成';
+			}
 			card.setAttribute('aria-expanded', 'false');
 			this.polishStyleCard = card;
 			this.polishStyleValue = card.querySelector(

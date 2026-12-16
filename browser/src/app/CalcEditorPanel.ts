@@ -816,12 +816,9 @@ class CalcEditorPanel {
 		label.textContent = feature.label;
 		const indicator = document.createElement('span');
 		indicator.className = 'writer-function-calc-toggle-card__indicator';
-		const sync = () => {
-			const on = !!this.calcToggleState[id];
-			const iconKey = on ? 'calc-toggle-checked' : 'calc-toggle-unchecked';
-			indicator.innerHTML = WriterEditorIcons.get(iconKey);
-		};
-		sync();
+		indicator.setAttribute('aria-hidden', 'true');
+		const value = this.calcToggleState[id];
+		row.setAttribute('aria-pressed', value === undefined ? 'mixed' : String(value));
 		row.appendChild(label);
 		row.appendChild(indicator);
 		row.onclick = () => {
@@ -1089,12 +1086,9 @@ class CalcEditorPanel {
 		row.appendChild(label);
 		const indicator = document.createElement('span');
 		indicator.className = 'writer-function-calc-switch-row__switch';
-		const sync = () => {
-			const on = !!this.calcToggleState['grid-lines'];
-			indicator.innerHTML = WriterEditorIcons.get(
-				on ? 'calc-switch-on' : 'calc-switch-off',
-			);
-		};
+		row.setAttribute('role', 'switch');
+		indicator.setAttribute('aria-hidden', 'true');
+		const sync = () => row.setAttribute('aria-checked', String(!!this.calcToggleState['grid-lines']));
 		sync();
 		row.appendChild(indicator);
 		row.onclick = () => {
@@ -1331,6 +1325,7 @@ class CalcEditorPanel {
 				(rgb) => this.applyColor('.uno:BackgroundColor', rgb,
 					'.uno:BackgroundColor {"BackgroundColor.Color":{"type":"long","value":' + rgb + '}}'),
 				this.subHost(),
+				WriterColorPickerDialog.cellFillBlocks(),
 			),
 		);
 	}
@@ -1736,15 +1731,12 @@ class CalcEditorPanel {
 			node.classList.toggle('calc-format-state-unknown', rgb === null);
 			node.setAttribute('aria-label', rgb === null ? '颜色未确定' : rgb === -1 ? '自动或透明颜色' : css);
 		});
+		this.content.querySelector('.writer-function-calc-switch-row')
+			?.setAttribute('aria-checked', String(!!this.calcToggleState['grid-lines']));
 		this.content.querySelectorAll<HTMLButtonElement>('[data-calc-toggle]').forEach((button) => {
 			const id = button.dataset.calcToggle || '';
 			const value = this.calcToggleState[id];
 			button.setAttribute('aria-pressed', value === undefined ? 'mixed' : String(value));
-			const indicator = button.querySelector('.writer-function-calc-toggle-card__indicator');
-			if (indicator) {
-				if (value === undefined) indicator.textContent = '—';
-				else indicator.innerHTML = WriterEditorIcons.get(value === true ? 'calc-toggle-checked' : 'calc-toggle-unchecked');
-			}
 			button.disabled = (id === 'negative-red' || id === 'thousands-sep') && !this.numberFormat;
 		});
 		this.content.querySelectorAll<HTMLElement>('[data-calc-value]').forEach((node) => {
