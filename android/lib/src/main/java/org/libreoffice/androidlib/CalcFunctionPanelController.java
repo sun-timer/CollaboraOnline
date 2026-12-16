@@ -490,6 +490,13 @@ public class CalcFunctionPanelController {
         if (dialog == null || !dialog.isShowing()) {
             return;
         }
+        dismissFontPicker();
+        dismissSubmenuPage();
+        dismissChartPickerPage();
+        dismissHyperlinkPickerPage();
+        dismissColorPickerPage();
+        dismissOptionPickerPage();
+        dismissCommentPickerPage();
         dismissFontSizePopup();
         if (shapePickerController != null) {
             shapePickerController.onConfigurationChanged();
@@ -1912,7 +1919,10 @@ public class CalcFunctionPanelController {
         colorPicker = new CalcFontColorPickerController(buildColorPickerHost());
 
         contentContainer.removeAllViews();
-        contentContainer.addView(colorPicker.buildRootView(title));
+        contentContainer.addView(colorPicker.buildRootView(title,
+                kind == ColorPickerKind.BACKGROUND ? "无颜色" : null));
+        contentContainer.scrollTo(0, 0);
+        contentContainer.post(() -> contentContainer.scrollTo(0, 0));
         scheduleSheetReanchor();
         Log.i(TAG, "color_picker_show kind=" + kind.name() + " id=" + pickerId);
     }
@@ -2641,7 +2651,7 @@ public class CalcFunctionPanelController {
     };
 
     private static final String[] ALIGN_LABELS = {
-            "左", "中", "右", "两端", "减缩进", "增缩进",
+            "左", "中", "右", "两端", "从左向右", "从右向左",
             "顶", "中", "底", "增行缩", "减行缩"
     };
     private static final int[] ALIGN_ICONS = {
@@ -2649,8 +2659,8 @@ public class CalcFunctionPanelController {
             R.drawable.lolib_ic_calc_align_center_h,
             R.drawable.lolib_ic_calc_align_right,
             R.drawable.lolib_ic_calc_align_justify,
-            R.drawable.lolib_ic_calc_indent_decrease,
-            R.drawable.lolib_ic_calc_indent_increase,
+            R.drawable.lolib_ic_calc_direction_ltr,
+            R.drawable.lolib_ic_calc_direction_rtl,
             R.drawable.lolib_ic_calc_align_top,
             R.drawable.lolib_ic_calc_align_center_v,
             R.drawable.lolib_ic_calc_align_bottom,
@@ -2662,8 +2672,8 @@ public class CalcFunctionPanelController {
             ".uno:AlignHorizontalCenter",
             ".uno:AlignRight",
             ".uno:AlignBlock",
-            ".uno:DecrementIndent",
-            ".uno:IncrementIndent",
+            ".uno:ParaLeftToRight",
+            ".uno:ParaRightToLeft",
             ".uno:AlignTop",
             ".uno:AlignVCenter",
             ".uno:AlignBottom",

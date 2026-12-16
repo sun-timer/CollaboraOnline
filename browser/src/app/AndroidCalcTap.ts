@@ -105,6 +105,9 @@ class AndroidCalcTap {
 				return false;
 			}
 
+			// Native cell taps can bypass the DOM event which normally wakes the view.
+			app.idleHandler.notifyActive();
+			if (!app.idleHandler._active) app.idleHandler._activate();
 			const now = Date.now();
 			if (now - AndroidCalcTap.lastTapAt < AndroidCalcTap.dedupeMs) {
 				return false;
@@ -146,18 +149,17 @@ class AndroidCalcTap {
 			(window as any).AndroidCalcCellMenu?.dismiss();
 			AndroidCalcTap.androidDispatchedAt = now;
 
-			// A third tap can arrive while Android is still showing the IME for the double tap.
-			if (sameCell && previousTap.editStarted && app.map.isEditMode() &&
-				now - previousTap.at <= AndroidCalcTap.doubleTapWindowMs) {
-				const caret = app.file?.textCursor;
-				const bounds = app.calc?.cellCursorRectangle;
-				if (caret?.visible && caret.rectangle && bounds?.containsPoint([position.x, position.y])) {
-					const point = { x: caret.rectangle.x1, y: caret.rectangle.y1 };
-					if (bounds.containsPoint([point.x, point.y])) {
-						AndroidSelectionMenu.beginTextInputRequest(point);
-						AndroidSelectionMenu.resolveTextInputTap();
-					}
-				}
+			// Keep editing the current cell regardless of the double-tap timeout.
+			// The visible caret and core cell bounds, rather than tap history, own input mode.
+			const caret = app.file?.textCursor;
+			const bounds = app.calc?.cellCursorRectangle;
+			if (app.map.isEditMode() && caret?.visible && caret.rectangle &&
+				bounds?.containsPoint([position.x, position.y]) &&
+				bounds.containsPoint([caret.rectangle.x1, caret.rectangle.y1])) {
+				AndroidCalcTap.lastCellTap = { at: now, x: position.x, y: position.y,
+					docLayer, part, cell, editStarted: true };
+				AndroidSelectionMenu.beginTextInputRequest({ x: caret.rectangle.x1, y: caret.rectangle.y1 });
+				AndroidSelectionMenu.resolveTextInputTap();
 				AndroidCalcTap.report('retain_cell_input=' + cell);
 				return true;
 			}

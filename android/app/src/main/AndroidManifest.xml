@@ -37,7 +37,7 @@
 
         <!-- The starting theme supplies a neutral surface. The activity renders the welcome artwork once. -->
         <activity
-            android:screenOrientation="@integer/phone_screen_orientation"
+            android:screenOrientation="portrait"
             android:name=".ui.LibreOfficeUIActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:exported="true"

@@ -741,6 +741,9 @@ public class BottomToolbarController {
         }
     }
 
+    private final java.util.Map<String, Boolean> pendingCharacterStates = new java.util.HashMap<>();
+    private long pendingCharacterDeadline;
+
     private final Runnable refreshWriterCharacterActions = this::refreshCharacterQuickActions;
 
     private void refreshCharacterQuickActions() {
@@ -757,6 +760,10 @@ public class BottomToolbarController {
             updateQuickActionToggleVisual(".uno:Italic", italic);
             updateQuickActionToggleVisual(".uno:Underline", underline);
             updateQuickActionToggleVisual(".uno:Strikeout", strikethrough);
+            if (!pendingCharacterStates.isEmpty()) {
+                quickActionPanelView.removeCallbacks(refreshWriterCharacterActions);
+                quickActionPanelView.postDelayed(refreshWriterCharacterActions, 100L);
+            }
         });
     }
 
@@ -803,6 +810,16 @@ public class BottomToolbarController {
                 && (".uno:Italic".equals(item.unoCommand) || ".uno:Underline".equals(item.unoCommand)
                     || ".uno:Strikeout".equals(item.unoCommand) || ".uno:Bold".equals(item.unoCommand))) {
             if (isImpressDocument) {
+                for (int i = 0; i < quickActionActionsRow.getChildCount(); i++) {
+                    View button = quickActionActionsRow.getChildAt(i);
+                    if (item.unoCommand.equals(button.getTag())) {
+                        boolean selected = !button.isSelected();
+                        button.setSelected(selected);
+                        pendingCharacterStates.put(item.unoCommand, selected);
+                        pendingCharacterDeadline = android.os.SystemClock.uptimeMillis() + 800L;
+                        break;
+                    }
+                }
                 host.executeUnoCommand(item.unoCommand);
             } else {
                 host.executeWriterCharacterToggle(item.unoCommand);
@@ -816,6 +833,11 @@ public class BottomToolbarController {
     private void updateQuickActionToggleVisual(String unoCommand, boolean active) {
         if (quickActionActionsRow == null) {
             return;
+        }
+        Boolean pending = pendingCharacterStates.get(unoCommand);
+        if (pending != null) {
+            if (pending != active && android.os.SystemClock.uptimeMillis() < pendingCharacterDeadline) return;
+            pendingCharacterStates.remove(unoCommand);
         }
         for (int i = 0; i < quickActionActionsRow.getChildCount(); i++) {
             View child = quickActionActionsRow.getChildAt(i);
@@ -865,7 +887,9 @@ public class BottomToolbarController {
                         dismissColorPicker();
                     }
                 });
-        View panel = picker.buildRootView(title, ".uno:FontColor".equals(unoCommand));
+        String emptyColorLabel = ".uno:FontColor".equals(unoCommand) ? "自动颜色"
+                : ".uno:BackgroundColor".equals(unoCommand) ? "无颜色" : null;
+        View panel = picker.buildRootView(title, emptyColorLabel);
         colorPickerSession = AiDialogHelper.showCompactPanel(host.getContext(), panel, TAG + ":color");
         Log.i(TAG, "show_catalog_color_picker title=" + title + " cmd=" + unoCommand);
     }
