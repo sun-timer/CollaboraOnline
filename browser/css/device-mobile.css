@@ -238,6 +238,22 @@ body.android-native-bottom-toolbar #mobile-edit-button {
 	transform: scale(1) !important;
 }
 
+/* Short Android WebViews already exclude both native toolbars. */
+@media (max-height: 320px) {
+	body.android-native-bottom-toolbar:not(.mobile-phone-preview-active) #mobile-edit-button {
+		bottom: 0 !important;
+		right: 4px !important;
+	}
+	body.android-native-bottom-toolbar #mobile-edit-button,
+	body.android-native-bottom-toolbar #mobile-edit-button-image {
+		width: 72px;
+		height: 72px;
+	}
+	body.android-native-bottom-toolbar[data-docType='spreadsheet']:not(.mobile-phone-preview-active) #mobile-edit-button {
+		bottom: min(36px, max(0px, 100vh - 72px)) !important;
+	}
+}
+
 /* 11.12 review: clear the sheet tabs as well as the native bottom toolbar. */
 body.android-native-bottom-toolbar[data-docType='spreadsheet'] #mobile-edit-button {
 	bottom: 56px !important;
@@ -524,7 +540,7 @@ body.native-mobile-top-toolbar #toolbar-up {
 	display: none !important;
 }
 
-body.native-mobile-bottom-toolbar #mobile-edit-button {
+body.native-mobile-bottom-toolbar:not(.android-native-bottom-toolbar) #mobile-edit-button {
 	position: fixed !important;
 	left: auto !important;
 	top: auto !important;
@@ -1307,7 +1323,7 @@ body.android-native-bottom-toolbar[data-docType='presentation'] #slide-sorter.po
 body.android-native-bottom-toolbar[data-docType='presentation'] #slide-sorter.landscape .preview-img.preview-img-selectedpart {
 	border: 0.5px solid #CBD1D7 !important;
 	outline: 2px solid #EC5D1F !important;
-	outline-offset: 2px;
+	outline-offset: -2px;
 }
 
 body.android-native-bottom-toolbar[data-docType='presentation'] #slide-sorter.portrait .preview-page-badge,

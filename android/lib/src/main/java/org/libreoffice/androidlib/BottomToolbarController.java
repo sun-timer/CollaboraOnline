@@ -60,7 +60,7 @@ public class BottomToolbarController {
     };
     private static final int[] ALL_TOOLBAR_ITEM_IDS = TOOLBAR_ITEM_DISPLAY_ORDER;
     private static final int TOOLBAR_DEFAULT_HEIGHT_DP = 82;
-    private static final int TOOLBAR_LANDSCAPE_HEIGHT_DP = 82;
+    private static final int TOOLBAR_LANDSCAPE_HEIGHT_DP = 60;
     private static final int TOOLBAR_LANDSCAPE_ITEM_GAP_DP = 80;
     private static final int TOOLBAR_LANDSCAPE_ITEM_DEFAULT_WIDTH_DP = 108;
     private static final int TOOLBAR_LANDSCAPE_EDGE_PADDING_DP = 12;
@@ -308,7 +308,7 @@ public class BottomToolbarController {
 
     private void applyBottomNavSpacer() {
         int spacerHeight = isImeVisibleForToolbar ? 0
-                : navigationBarInsetPx + SystemUiHelper.getBottomSafeExtraPx(host.getContext());
+                : navigationBarInsetPx + (isLandscape() ? 0 : SystemUiHelper.getBottomSafeExtraPx(host.getContext()));
         SystemUiHelper.applyBottomNavSpacer(bottomNavSpacerView, spacerHeight);
     }
 
@@ -322,7 +322,7 @@ public class BottomToolbarController {
                 return measured;
             }
         }
-        return navigationBarInsetPx + SystemUiHelper.getBottomSafeExtraPx(host.getContext());
+        return navigationBarInsetPx + (isLandscape() ? 0 : SystemUiHelper.getBottomSafeExtraPx(host.getContext()));
     }
 
     public void hideQuickActionPanel() {
@@ -390,17 +390,17 @@ public class BottomToolbarController {
         View item = host.findViewById(R.id.toolbar_item_mobile_preview);
         if (item != null) {
             item.setVisibility(isImpressDocument && isEditMode ? View.GONE : View.VISIBLE);
-            item.setContentDescription(isImpressDocument ? "幻灯片放映" : "手机预览");
+            item.setContentDescription(isImpressDocument ? "幻灯片放映" : "适应屏幕");
         }
         View iconView = host.findViewById(R.id.toolbar_item_mobile_preview_icon);
         View labelView = host.findViewById(R.id.toolbar_item_mobile_preview_label);
         if (iconView instanceof ImageView) {
             ((ImageView) iconView).setImageResource(isImpressDocument
                     ? R.drawable.lolib_ic_toolbar_slideshow : R.drawable.lolib_ic_toolbar_mobile_preview);
-            iconView.setContentDescription(isImpressDocument ? "幻灯片放映" : "手机预览");
+            iconView.setContentDescription(isImpressDocument ? "幻灯片放映" : "适应屏幕");
         }
         if (labelView instanceof TextView) {
-            ((TextView) labelView).setText(isImpressDocument ? "幻灯片放映" : "手机预览");
+            ((TextView) labelView).setText(isImpressDocument ? "幻灯片放映" : "适应屏幕");
             ((TextView) labelView).setTextColor(0xFF202124);
         }
     }
@@ -982,6 +982,7 @@ public class BottomToolbarController {
 
         ViewGroup.LayoutParams toolbarLp = contentHost.getLayoutParams();
         int targetToolbarHeight = compactMode ? host.dpToPx(TOOLBAR_COMPACT_HEIGHT_DP)
+                : isLandscape() ? host.dpToPx(TOOLBAR_LANDSCAPE_HEIGHT_DP)
                 : (bottomToolbarBaseHeightPx > 0 ? bottomToolbarBaseHeightPx : host.dpToPx(TOOLBAR_DEFAULT_HEIGHT_DP));
         if (toolbarLp.height != targetToolbarHeight) {
             toolbarLp.height = targetToolbarHeight;

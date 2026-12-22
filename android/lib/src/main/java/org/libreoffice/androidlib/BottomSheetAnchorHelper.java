@@ -5,6 +5,7 @@ import android.content.res.Configuration;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.ViewOutlineProvider;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -41,6 +42,7 @@ public final class BottomSheetAnchorHelper {
     }
 
     public static final class Options {
+        public boolean functionPanel;
         public boolean draggable = true;
         public boolean hideable = true;
         public boolean skipCollapsed = true;
@@ -86,9 +88,8 @@ public final class BottomSheetAnchorHelper {
         DisplayMetrics metrics = context.getResources().getDisplayMetrics();
         WindowCompat.setDecorFitsSystemWindows(dialog.getWindow(), false);
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
-        dialog.getWindow().setLayout(metrics.widthPixels, metrics.heightPixels);
+        dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         SystemUiHelper.applyBottomSheetChrome(context, dialog.getWindow());
-        DocumentLandscapePanel.install(dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet));
     }
 
 
@@ -104,6 +105,25 @@ public final class BottomSheetAnchorHelper {
         }
         options.logTag = logTag != null ? logTag : "BottomSheetAnchor";
         return options;
+    }
+
+    public static Options functionOptions(Context context, String logTag) {
+        Options options = overlayDocumentSheetOptions(context, logTag);
+        options.functionPanel = true;
+        return options;
+    }
+
+    // Figma 7118:66013, 7084:36293. Measure at the final width so the
+    // controls wrap before the scrollable area is calculated.
+    private static int panelWidth(View sheet) {
+        DisplayMetrics metrics = sheet.getResources().getDisplayMetrics();
+        SafeAreaInsets safe = SystemUiHelper.readSafeAreaInsets(sheet);
+        int available = metrics.widthPixels - safe.left - safe.right;
+        return Math.min(Math.round(375 * metrics.density), Math.max(1, available - Math.round(24 * metrics.density)));
+    }
+
+    private static boolean useSidePanel(View sheet, Options options) {
+        return options != null && options.functionPanel && isLandscape(sheet.getContext());
     }
 
     public static void expandRatio(BottomSheetDialog dialog, float heightRatio, Options options) {
@@ -186,10 +206,9 @@ public final class BottomSheetAnchorHelper {
         int screenWidth = metrics.widthPixels;
         int screenHeight = metrics.heightPixels;
         float ratioCap = maxScreenRatio > 0f ? maxScreenRatio : FUNCTION_PANEL_HEIGHT_RATIO;
-        if (isLandscape(context)) {
-            ratioCap = Math.min(ratioCap, 0.92f);
-        }
-        int maxHeight = Math.round(screenHeight * ratioCap);
+        boolean side = useSidePanel(bottomSheet, options);
+        if (side) screenWidth = panelWidth(bottomSheet);
+        int maxHeight = side ? Math.round(313 * metrics.density) : Math.round(screenHeight * ratioCap);
 
         View contentRoot = bottomSheet.getChildCount() > 0 ? bottomSheet.getChildAt(0) : bottomSheet;
         prepareFunctionPanelForMeasurement(contentRoot, screenWidth);
@@ -200,7 +219,8 @@ public final class BottomSheetAnchorHelper {
         int measuredHeight = contentRoot.getMeasuredHeight();
         int targetHeight = Math.min(Math.max(measuredHeight, 1), maxHeight);
 
-        if (measuredHeight > maxHeight) {
+        if (side || measuredHeight > maxHeight) {
+            if (side) targetHeight = maxHeight;
             applyFunctionPanelScrollCap(contentRoot, targetHeight, screenWidth);
         } else {
             ViewGroup.LayoutParams rootParams = contentRoot.getLayoutParams();
@@ -319,13 +339,29 @@ public final class BottomSheetAnchorHelper {
         prepareDialogWindow(dialog, context);
         int screenHeight = context.getResources().getDisplayMetrics().heightPixels;
 
+        boolean side = useSidePanel(bottomSheet, options);
+        if (options.functionPanel) {
+            if (side) {
+                targetHeight = Math.min(targetHeight, Math.round(313 * context.getResources().getDisplayMetrics().density));
+                options.internalBottomDesignPadPx = 0;
+                options.applyNavBarPadding = false;
+            }
+            bottomSheet.setTag(R.id.document_function_side, side);
+            // Clip the sheet and its opaque children together, including when switching tabs.
+            bottomSheet.setOutlineProvider(side ? PANEL_OUTLINE : BOTTOM_PANEL_OUTLINE);
+            bottomSheet.setClipToOutline(true);
+            bottomSheet.invalidateOutline();
+            if (bottomSheet.getChildCount() > 0) {
+                View content = bottomSheet.getChildAt(0);
+                if (side) content.setPadding(content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingRight(), 0);
+            }
+        }
         applyBottomSheetLayout(bottomSheet, targetHeight);
         BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(bottomSheet);
         behavior.setFitToContents(false);
         behavior.setSkipCollapsed(options.skipCollapsed);
         behavior.setHideable(options.hideable);
         behavior.setDraggable(options.draggable);
-        DocumentLandscapePanel.setPortraitDraggable(bottomSheet, options.draggable);
 
         // Bottom inset is applied via expandedOffset; add only a small content safe pad here.
         View contentRoot = bottomSheet.getChildCount() > 0 ? bottomSheet.getChildAt(0) : null;
@@ -339,10 +375,12 @@ public final class BottomSheetAnchorHelper {
         AnchorState state = new AnchorState(targetHeight, screenHeight, options.logTag,
                 options.applyNavBarPadding, options.anchorAboveBottomPx,
                 options.internalBottomDesignPadPx, options.resizeForIme);
+        bottomSheet.setTag(R.id.document_anchor_state, state);
         bottomSheet.post(() -> {
+            if (bottomSheet.getTag(R.id.document_anchor_state) != state) return;
             state.apply(bottomSheet, behavior, false, 0, 0, true);
             bottomSheet.postDelayed(() -> {
-                if (dialog.isShowing()) {
+                if (dialog.isShowing() && bottomSheet.getTag(R.id.document_anchor_state) == state) {
                     state.apply(bottomSheet, behavior, false, 0, 0, false);
                     if (contentRoot != null) {
                         ViewCompat.requestApplyInsets(contentRoot);
@@ -353,19 +391,37 @@ public final class BottomSheetAnchorHelper {
         installInsetsListener(dialog, bottomSheet, behavior, state);
     }
 
+    private static final ViewOutlineProvider BOTTOM_PANEL_OUTLINE = new ViewOutlineProvider() {
+        @Override public void getOutline(View view, android.graphics.Outline outline) {
+            int radius = Math.round(24 * view.getResources().getDisplayMetrics().density);
+            // Extend the lower corners past the visible area to keep the bottom flush.
+            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight() + radius, radius);
+        }
+    };
+
+    private static final ViewOutlineProvider PANEL_OUTLINE = new ViewOutlineProvider() {
+        @Override public void getOutline(View view, android.graphics.Outline outline) {
+            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
+                    20 * view.getResources().getDisplayMetrics().density);
+        }
+    };
+
     private static void applyBottomSheetLayout(FrameLayout bottomSheet, int targetHeight) {
+        BottomSheetBehavior.from(bottomSheet).setMaxWidth(-1);
         SheetShadowHelper.install(bottomSheet);
         ViewGroup.LayoutParams layoutParams = bottomSheet.getLayoutParams();
         if (layoutParams == null) {
             return;
         }
-        layoutParams.width = ViewGroup.LayoutParams.MATCH_PARENT;
+        boolean side = Boolean.TRUE.equals(bottomSheet.getTag(R.id.document_function_side));
+        layoutParams.width = side ? panelWidth(bottomSheet) : ViewGroup.LayoutParams.MATCH_PARENT;
         layoutParams.height = targetHeight;
         if (layoutParams instanceof CoordinatorLayout.LayoutParams) {
             CoordinatorLayout.LayoutParams clp = (CoordinatorLayout.LayoutParams) layoutParams;
-            clp.gravity = Gravity.NO_GRAVITY;
+            clp.gravity = side ? Gravity.TOP | Gravity.RIGHT : Gravity.NO_GRAVITY;
             clp.leftMargin = 0;
-            clp.rightMargin = 0;
+            clp.rightMargin = side ? Math.round(12 * bottomSheet.getResources().getDisplayMetrics().density)
+                    + SystemUiHelper.readSafeAreaInsets(bottomSheet).right : 0;
             clp.topMargin = 0;
             clp.bottomMargin = 0;
         } else if (layoutParams instanceof ViewGroup.MarginLayoutParams) {
@@ -394,7 +450,7 @@ public final class BottomSheetAnchorHelper {
         if (parent != null && parent.getHeight() > 0) {
             coordinatorHeight = parent.getHeight();
         }
-        int visibleBottom = Math.min(coordinatorHeight, screenHeight);
+        int visibleBottom = coordinatorHeight;
         return SystemUiHelper.computeSheetExpandedOffset(
                 visibleBottom, targetHeight, imeVisible, imeBottomPx,
                 navigationInsetPx, anchorAboveBottomPx);
@@ -414,7 +470,11 @@ public final class BottomSheetAnchorHelper {
             int anchorBottomInset = resolveAnchorBottomInset(
                     insets, context, state.applyNavBarPadding, imeVisible, imeBottom);
             state.apply(bottomSheet, behavior, imeVisible, imeBottom, anchorBottomInset, false);
-            applyInternalBottomSafePadding(v, insets, state.internalBottomDesignPadPx);
+            // The listener also runs on DecorView. Padding the window lifts the
+            // entire sheet and exposes the toolbar underneath it.
+            if (v == contentRoot) {
+                applyInternalBottomSafePadding(contentRoot, insets, state.internalBottomDesignPadPx);
+            }
             return insets;
         };
         ViewCompat.setOnApplyWindowInsetsListener(contentRoot, insetListener);
@@ -518,11 +578,17 @@ public final class BottomSheetAnchorHelper {
                     anchorAboveBottomPx, imeVisible, imeBottomPx);
             int bottomInset = SystemUiHelper.resolveSheetAnchorBottomInset(
                     imeVisible, imeBottomPx, navigationInsetPx, effectiveAnchor);
+            boolean side = Boolean.TRUE.equals(bottomSheet.getTag(R.id.document_function_side));
+            int gap = side ? Math.round(12 * bottomSheet.getResources().getDisplayMetrics().density) : 0;
+            if (side && !imeVisible) bottomInset = SystemUiHelper.readSafeAreaInsets(bottomSheet).navigationBottom;
             int appliedHeight = targetHeight;
-            if (resizeForIme) {
+            if (resizeForIme || isLandscape(bottomSheet.getContext())) {
                 int topInset = SystemUiHelper.readSafeAreaInsets(bottomSheet).top;
+                View parent = (View) bottomSheet.getParent();
+                int available = parent != null && parent.getHeight() > 0
+                        ? Math.min(parent.getHeight(), screenHeight - topInset) : screenHeight - topInset;
                 appliedHeight = Math.min(targetHeight,
-                        Math.max(1, screenHeight - bottomInset - effectiveAnchor - topInset));
+                        Math.max(1, available - bottomInset - effectiveAnchor - gap * 2));
                 if (bottomSheet.getLayoutParams().height != appliedHeight) {
                     applyBottomSheetLayout(bottomSheet, appliedHeight);
                     if (bottomSheet.getChildCount() > 0) {
@@ -536,6 +602,12 @@ public final class BottomSheetAnchorHelper {
             int expandedOffset = computeExpandedOffset(
                     bottomSheet, screenHeight, appliedHeight,
                     imeVisible, imeBottomPx, navigationInsetPx, anchorAboveBottomPx);
+            if (side) {
+                View parent = (View) bottomSheet.getParent();
+                int h = parent == null || parent.getHeight() == 0 ? screenHeight : parent.getHeight();
+                int top = Math.max(0, SystemUiHelper.readSafeAreaInsets(bottomSheet).top - (screenHeight - h));
+                expandedOffset = Math.max(0, top + (h - top - bottomInset - appliedHeight) / 2);
+            }
             behavior.setFitToContents(false);
             behavior.setPeekHeight(appliedHeight, false);
             behavior.setExpandedOffset(expandedOffset);

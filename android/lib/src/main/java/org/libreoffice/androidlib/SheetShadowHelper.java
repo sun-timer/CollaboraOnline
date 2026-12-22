@@ -12,14 +12,15 @@ public final class SheetShadowHelper {
         if (sheet == null || sheet.getTag(R.id.lolib_sheet_shadow_tag) != null) return;
         if (!(sheet.getParent() instanceof ViewGroup)) return;
         ViewGroup parent = (ViewGroup) sheet.getParent();
-        RoundedPopupShadow shadow = new RoundedPopupShadow(sheet.getResources(), 12, true);
+        RoundedPopupShadow shadow = new RoundedPopupShadow(sheet.getResources(), 24, true);
         int gutter = shadow.gutter();
         Rect last = new Rect();
         boolean[] visible = {true};
         ViewTreeObserver.OnPreDrawListener listener = () -> {
-            Rect now = new Rect(sheet.getLeft() - gutter, sheet.getTop() - gutter,
-                    sheet.getRight() + gutter, sheet.getBottom() + gutter);
-            boolean shown = sheet.isShown();
+            int x = Math.round(sheet.getX()), y = Math.round(sheet.getY());
+            Rect now = new Rect(x - gutter, y - gutter,
+                    x + sheet.getWidth() + gutter, y + sheet.getHeight() + gutter);
+            boolean shown = sheet.isShown() && !Boolean.TRUE.equals(sheet.getTag(R.id.document_function_side));
             if (visible[0] != shown) { shadow.setAlpha(shown ? 255 : 0); visible[0] = shown; }
             if (!now.equals(last)) { shadow.setBounds(now); last.set(now); }
             return true;

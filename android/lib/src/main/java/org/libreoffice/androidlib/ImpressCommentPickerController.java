@@ -159,7 +159,10 @@ final class ImpressCommentPickerController {
             author = "用户昵称";
         }
         TextView nameView = new TextView(host.getContext());
-        nameView.setText(author);
+        nameView.setSingleLine(true);
+        nameView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        String displayName = author.replace("\uFFFD", "").replaceAll("\\p{Cntrl}", "").trim();
+        nameView.setText(displayName.isEmpty() ? "用户昵称" : displayName);
         nameView.setTextColor(Color.parseColor("#101010"));
         nameView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         nameView.setTypeface(null, Typeface.BOLD);

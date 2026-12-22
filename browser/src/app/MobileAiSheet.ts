@@ -99,7 +99,7 @@ class MobileDocumentPanelViewport {
 		this.root.classList.add('mobile-document-panel-viewport');
 		this.root.classList.toggle(
 			'mobile-document-panel-viewport--landscape',
-			landscape,
+			landscape && !window.ThisIsTheAndroidApp,
 		);
 		this.root.style.setProperty('--document-panel-top', `${top}px`);
 		this.root.style.setProperty(

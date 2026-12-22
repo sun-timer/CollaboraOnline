@@ -429,7 +429,7 @@ public class ImpressFunctionPanelController {
             bottomSheet.setBackgroundResource(R.drawable.lolib_bg_calc_bottom_sheet);
         }
         BottomSheetAnchorHelper.Options options =
-                BottomSheetAnchorHelper.overlayDocumentSheetOptions(host.getContext(), TAG);
+                BottomSheetAnchorHelper.functionOptions(host.getContext(), TAG);
         // File and insert tabs have a finite set of actions that should remain visible
         // together when the screen has enough room. Keep the normal cap for long tabs.
         String tabId = tabs.get(selectedTabIndex).id;
@@ -1052,12 +1052,12 @@ public class ImpressFunctionPanelController {
     private View createToolButtonRow() {
         LinearLayout container = new LinearLayout(host.getContext());
         container.setOrientation(LinearLayout.VERTICAL);
-        container.addView(buildCharToolRow(CHAR_TOOL_ICONS_ROW1, CHAR_TOOL_COMMANDS_ROW1, true));
-        View row2 = buildCharToolRow(CHAR_TOOL_ICONS_ROW2, CHAR_TOOL_COMMANDS_ROW2, false);
-        LinearLayout.LayoutParams row2Lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        row2Lp.topMargin = host.dpToPx(CHAR_ROW_GAP_DP);
-        container.addView(row2, row2Lp);
+        View first = buildCharToolRow(CHAR_TOOL_ICONS_ROW1, CHAR_TOOL_COMMANDS_ROW1, true);
+        View second = buildCharToolRow(CHAR_TOOL_ICONS_ROW2, CHAR_TOOL_COMMANDS_ROW2, false);
+        container.addView(first);
+        container.addView(second);
+        CharacterToolRows.adapt(container, first, second, host.dpToPx(CHAR_CELL_W_DP),
+                host.dpToPx(CHAR_GRID_GAP_DP), host.dpToPx(CHAR_ROW_GAP_DP));
         return wrapBottomMargin(container);
     }
 
@@ -1477,6 +1477,9 @@ public class ImpressFunctionPanelController {
         fontColorPicker = new CalcFontColorPickerController(buildFontColorPickerHost());
         contentContainer.removeAllViews();
         contentContainer.addView(fontColorPicker.buildRootView("字体颜色"));
+        contentContainer.post(() -> {
+            if (fontColorPickerVisible && contentContainer != null) contentContainer.scrollTo(0, 0);
+        });
         Log.i(TAG, "font_color_picker_show");
     }
 
@@ -2505,11 +2508,19 @@ public class ImpressFunctionPanelController {
 
         ImageView thumb = new ImageView(host.getContext());
         thumb.setImageResource(entry.iconResId);
+        // These sparse layouts have one-pixel dashed lines that disappear when sampled down.
+        if (entry.index == 3 || entry.index == 6 || entry.index == 9) {
+            thumb.setColorFilter(new android.graphics.ColorMatrixColorFilter(new float[]{
+                    1.8f, 0, 0, 0, -204,
+                    0, 1.8f, 0, 0, -204,
+                    0, 0, 1.8f, 0, -204,
+                    0, 0, 0, 1, 0}));
+        }
         thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        thumb.setAdjustViewBounds(true);
+        thumb.setAdjustViewBounds(false);
         thumb.setMaxHeight(host.dpToPx(LAYOUT_THUMB_H_DP));
         cell.addView(thumb, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                ViewGroup.LayoutParams.MATCH_PARENT, host.dpToPx(LAYOUT_THUMB_H_DP)));
 
         TextView caption = new TextView(host.getContext());
         caption.setText(entry.label);
@@ -2563,9 +2574,9 @@ public class ImpressFunctionPanelController {
     private static final int[] CHAR_TOOL_ICONS_ROW1 = {
             R.drawable.lolib_ic_calc_bold,
             R.drawable.lolib_ic_calc_italic,
-            R.drawable.lolib_ic_calc_underline,
-            R.drawable.lolib_ic_calc_strikethrough,
-            R.drawable.lolib_ic_calc_shadow,
+            R.drawable.lolib_ic_impress_char_underline,
+            R.drawable.lolib_ic_impress_char_strikethrough,
+            R.drawable.lolib_ic_impress_char_shadow,
             R.drawable.lolib_ic_calc_highlight,
     };
     private static final String[] CHAR_TOOL_COMMANDS_ROW1 = {

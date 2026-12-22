@@ -297,6 +297,8 @@ final class CalcDataValidationController {
 
     private View buildCriteriaBody() {
         NestedScrollView scroll = new NestedScrollView(host.getContext());
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.setVerticalFadingEdgeEnabled(false);
         scroll.setFillViewport(true);
         LinearLayout body = new LinearLayout(host.getContext());
         body.setOrientation(LinearLayout.VERTICAL);

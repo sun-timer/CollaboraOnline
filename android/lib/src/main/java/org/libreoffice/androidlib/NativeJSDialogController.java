@@ -786,7 +786,7 @@ public final class NativeJSDialogController {
             container.setClickable(true);
             container.setFocusable(true);
             container.setBackgroundResource(primary
-                    ? R.drawable.lolib_bg_calc_sheet_pill_primary
+                    ? activity.resolveDocPrimaryButtonBg()
                     : R.drawable.lolib_bg_outline_secondary_button);
 
             TextView text = new TextView(activity);

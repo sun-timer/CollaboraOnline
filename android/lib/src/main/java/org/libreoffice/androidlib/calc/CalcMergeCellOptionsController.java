@@ -112,6 +112,7 @@ public final class CalcMergeCellOptionsController {
             // 等比缩放至内容区宽度（618×57 资源），不横向拉伸；三图同尺寸 PNG 线宽一致
             preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
             preview.setAdjustViewBounds(true);
+            preview.setMaxHeight(host.dpToPx(29));
             // Figma: 618px preview inside a 686px content row (2px per dp).
             preview.setPadding(0, 0, host.dpToPx(34), 0);
             LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(

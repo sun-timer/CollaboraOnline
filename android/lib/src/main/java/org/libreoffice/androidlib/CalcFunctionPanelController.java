@@ -409,7 +409,7 @@ public class CalcFunctionPanelController {
             bottomSheet.setElevation(host.dpToPx(28));
         }
         BottomSheetAnchorHelper.Options options =
-                BottomSheetAnchorHelper.overlayDocumentSheetOptions(host.getContext(), TAG);
+                BottomSheetAnchorHelper.functionOptions(host.getContext(), TAG);
         if (commentPickerVisible || dataValidationVisible) {
             options.applyNavBarPadding = true;
             options.internalBottomDesignPadPx = 0;
@@ -745,7 +745,7 @@ public class CalcFunctionPanelController {
         ImageView icon = new ImageView(host.getContext());
         icon.setImageResource(item.iconResId);
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(host.dpToPx(32), host.dpToPx(32));
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(host.dpToPx(24), host.dpToPx(24));
         iconLp.setMarginEnd(host.dpToPx(12));
         row.addView(icon, iconLp);
 
@@ -818,8 +818,12 @@ public class CalcFunctionPanelController {
     private View createToolButtonRow(PanelItem item) {
         LinearLayout container = new LinearLayout(host.getContext());
         container.setOrientation(LinearLayout.VERTICAL);
-        container.addView(buildCharToolRow(CHAR_TOOL_ICONS_ROW1, CHAR_TOOL_COMMANDS_ROW1));
-        container.addView(buildCharToolRow(CHAR_TOOL_ICONS_ROW2, CHAR_TOOL_COMMANDS_ROW2));
+        View first = buildCharToolRow(CHAR_TOOL_ICONS_ROW1, CHAR_TOOL_COMMANDS_ROW1);
+        View second = buildCharToolRow(CHAR_TOOL_ICONS_ROW2, CHAR_TOOL_COMMANDS_ROW2);
+        container.addView(first);
+        container.addView(second);
+        CharacterToolRows.adapt(container, first, second, host.dpToPx(CHAR_CELL_W_DP),
+                host.dpToPx(GRID_GAP_DP), 0);
         return container;
     }
 
@@ -1172,7 +1176,7 @@ public class CalcFunctionPanelController {
             ImageView icon = new ImageView(host.getContext());
             icon.setImageResource(item.iconResId);
             icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(host.dpToPx(32), host.dpToPx(32));
+            LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(host.dpToPx(24), host.dpToPx(24));
             iconLp.setMarginEnd(host.dpToPx(12));
             row.addView(icon, iconLp);
         }
@@ -1641,6 +1645,7 @@ public class CalcFunctionPanelController {
             });
         }
 
+        commentPicker.setPrimaryButtonBackground(R.drawable.lolib_bg_calc_primary_button);
         prepareCommentPickerContainer();
         contentContainer.removeAllViews();
         contentContainer.addView(commentPicker.buildRootView());

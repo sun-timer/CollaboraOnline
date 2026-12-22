@@ -2,9 +2,13 @@ package org.libreoffice.androidlib;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.os.Build;
 import android.provider.Settings;
+import android.view.Display;
+import android.view.OrientationEventListener;
+import android.view.Surface;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -27,6 +31,87 @@ public final class SystemUiHelper {
     public static final int CHROME_IME_NAV = 0xFFF0F0F0;
 
     private SystemUiHelper() {
+    }
+
+    private static boolean useTabletPortraitLock(Activity activity) {
+        Display.Mode mode = activity.getWindowManager().getDefaultDisplay().getMode();
+        return mode.getPhysicalWidth() < mode.getPhysicalHeight()
+                && activity.getResources().getConfiguration().smallestScreenWidthDp >= 600;
+    }
+
+    private static void requestOrientation(Activity activity, int orientation) {
+        if (!activity.isInMultiWindowMode() && activity.getRequestedOrientation() != orientation) {
+            activity.setRequestedOrientation(orientation);
+        }
+    }
+
+    public static void requestHomePortrait(Activity activity) {
+        if (!useTabletPortraitLock(activity)) {
+            requestOrientation(activity, ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+            return;
+        }
+        // Some tablets letterbox portrait requests when held sideways. Keep either
+        // full-screen portrait rotation, or reset a landscape display to natural portrait.
+        int rotation = activity.getWindowManager().getDefaultDisplay().getRotation();
+        requestOrientation(activity, rotation == Surface.ROTATION_180
+                ? ActivityInfo.SCREEN_ORIENTATION_LOCKED : ActivityInfo.SCREEN_ORIENTATION_NOSENSOR);
+    }
+
+    public static OrientationEventListener watchHomePortrait(Activity activity) {
+        requestHomePortrait(activity);
+        if (!useTabletPortraitLock(activity)) return null;
+        OrientationEventListener listener = new OrientationEventListener(activity,
+                android.hardware.SensorManager.SENSOR_DELAY_UI) {
+            private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+            private boolean inverted;
+            private final Runnable lockRotation = () -> requestHomePortrait(activity);
+            private final Runnable turnOver = () -> {
+                // The system's rotation sensor can still report landscape after the
+                // accelerometer reaches 180 degrees. Wait for it to settle before unlocking.
+                requestOrientation(activity, ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+                handler.postDelayed(lockRotation, 350);
+            };
+
+            @Override
+            public void onOrientationChanged(int angle) {
+                if (angle == ORIENTATION_UNKNOWN || activity.isInMultiWindowMode()) {
+                    cancelTurn();
+                    return;
+                }
+                int distance = Math.abs(angle - 180);
+                if (distance <= 30) {
+                    if (!inverted) {
+                        inverted = true;
+                        if (activity.getWindowManager().getDefaultDisplay().getRotation() != Surface.ROTATION_180) {
+                            handler.postDelayed(turnOver, 600);
+                        }
+                    }
+                } else if (distance >= 40) {
+                    cancelTurn();
+                    if (distance >= 150) {
+                        requestOrientation(activity, ActivityInfo.SCREEN_ORIENTATION_NOSENSOR);
+                    } else {
+                        requestHomePortrait(activity);
+                    }
+                }
+            }
+
+            private void cancelTurn() {
+                if (!inverted) return;
+                inverted = false;
+                handler.removeCallbacks(turnOver);
+                handler.removeCallbacks(lockRotation);
+                requestHomePortrait(activity);
+            }
+
+            @Override
+            public void disable() {
+                handler.removeCallbacksAndMessages(null);
+                super.disable();
+            }
+        };
+        listener.enable();
+        return listener;
     }
 
     public static void enableEdgeToEdge(Activity activity) {
@@ -412,6 +497,10 @@ public final class SystemUiHelper {
         if (context == null) {
             return 0;
         }
+        // A side navigation bar consumes horizontal space, not a second bottom inset.
+        if (nav.left > 0 || nav.right > 0 ||
+                context.getResources().getConfiguration().orientation ==
+                        android.content.res.Configuration.ORIENTATION_LANDSCAPE) return 0;
         if (isThreeButtonNavigation(context)) {
             return getNavBarMinInsetPx(context);
         }

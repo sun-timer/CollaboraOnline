@@ -92,6 +92,7 @@ public class ImpressShapePickerController {
         dialog.setOnDismissListener(d -> dialog = null);
         dialog.setOnShowListener(d -> expandSheet(panel));
         dialog.show();
+        AiDialogHelper.applyNoDimScrim(dialog);
         Log.i(TAG, "shape_picker_show sections=" + ImpressShapeCatalog.SECTIONS.length);
     }
 
