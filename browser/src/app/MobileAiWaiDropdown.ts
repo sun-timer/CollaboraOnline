@@ -50,7 +50,10 @@ class MobileAiWaiDropdown {
 		panel.onclick = (event) => event.stopPropagation();
 
 		const rect = options.anchor.getBoundingClientRect();
-		const iosPicker = options.anchor.hasAttribute('data-ios-ai-picker');
+		const languagePicker = options.anchor.hasAttribute('data-ios-language-picker');
+		const ratioPicker = options.anchor.hasAttribute('data-ios-ratio');
+		const iosPicker = ratioPicker ||
+			options.anchor.hasAttribute('data-ios-ai-picker') || languagePicker;
 		const maxWidth = Math.min(window.innerWidth - 24, 420);
 		const left = Math.max(
 			12,
@@ -61,19 +64,37 @@ class MobileAiWaiDropdown {
 		panel.style.width = Math.round(Math.max(rect.width, maxWidth)) + 'px';
 
 		if (iosPicker) {
-			panel.dataset.iosAiPicker = '';
+			if (ratioPicker) {
+				panel.dataset.iosRatio = '';
+			} else if (languagePicker) {
+				panel.dataset.iosLanguagePicker = '';
+			} else {
+				panel.dataset.iosAiPicker = '';
+			}
 			options.anchor.setAttribute('aria-expanded', 'true');
 			const viewport = window.visualViewport;
 			const top = viewport?.offsetTop || 0;
 			const bottom = top + (viewport?.height || window.innerHeight);
 			const below = bottom - rect.bottom - 8;
 			const above = rect.top - top - 8;
-			const upwards = below < 280 && above > below;
-			panel.style.width = rect.width + 'px';
+			const upwards = ratioPicker ? above >= 160 || above > below : below < 280 && above > below;
+			panel.style.width = (ratioPicker ? Math.min(192, window.innerWidth - rect.left - 8) : rect.width) + 'px';
 			panel.style.left = rect.left + 'px';
 			panel.style.maxHeight = Math.max(0, Math.min(280, upwards ? above : below)) + 'px';
 			panel.style.top = (upwards ? rect.top : rect.bottom) + 'px';
-			if (upwards) panel.style.transform = 'translateY(-100%)';
+			if (languagePicker) {
+				const width = Math.max(rect.width, 180);
+				panel.style.width = width + 'px';
+				const left = Math.max(
+					8,
+					Math.min(rect.right - width, window.innerWidth - width - 8),
+				);
+				panel.style.left = left + 'px';
+				panel.style.top = rect.bottom + 4 + 'px';
+				panel.style.transform = '';
+			} else if (upwards) {
+				panel.style.transform = 'translateY(-100%)';
+			}
 		}
 
 		labels.forEach((label, index) => {
@@ -84,7 +105,16 @@ class MobileAiWaiDropdown {
 				(index === selectedIndex ? ' mobile-ai-wai-dropdown-row--selected' : '');
 			row.setAttribute('role', 'option');
 			if (iosPicker) row.setAttribute('aria-selected', String(index === selectedIndex));
-			row.textContent = label;
+			const labelSpan = document.createElement('span');
+			labelSpan.className = 'mobile-ai-wai-dropdown-row__label';
+			labelSpan.textContent = label;
+			row.appendChild(labelSpan);
+			if (iosPicker) {
+				const check = document.createElement('span');
+				check.className = 'mobile-ai-wai-dropdown-row__check';
+				check.setAttribute('aria-hidden', 'true');
+				row.appendChild(check);
+			}
 			row.onclick = () => {
 				options.onPick(index, label);
 				MobileAiWaiDropdown.dismiss();
@@ -105,7 +135,11 @@ class MobileAiWaiDropdown {
 		}
 		MobileAiWaiDropdown.activeRoot.remove();
 		MobileAiWaiDropdown.activeRoot = null;
-		if (MobileAiWaiDropdown.activeAnchor?.hasAttribute('data-ios-ai-picker')) {
+		if (
+			MobileAiWaiDropdown.activeAnchor?.hasAttribute('data-ios-ratio') ||
+			MobileAiWaiDropdown.activeAnchor?.hasAttribute('data-ios-ai-picker') ||
+			MobileAiWaiDropdown.activeAnchor?.hasAttribute('data-ios-language-picker')
+		) {
 			MobileAiWaiDropdown.activeAnchor.setAttribute('aria-expanded', 'false');
 		}
 		MobileAiWaiDropdown.activeAnchor = null;

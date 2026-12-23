@@ -11,109 +11,6 @@ static UIColor *CalcSheetMenuColor(CGFloat red, CGFloat green, CGFloat blue, CGF
     return [UIColor colorWithRed:red / 255.0 green:green / 255.0 blue:blue / 255.0 alpha:alpha];
 }
 
-static UIImage *CalcSheetMenuIcon(BOOL copyIcon) {
-    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(24, 24)];
-    return [renderer imageWithActions:^(UIGraphicsImageRendererContext *rendererContext) {
-        CGContextRef context = rendererContext.CGContext;
-        CGContextSaveGState(context);
-        CGContextScaleCTM(context, 0.5, 0.5);
-
-        UIColor *dark = copyIcon
-            ? CalcSheetMenuColor(0x10, 0x10, 0x10, 1)
-            : CalcSheetMenuColor(0x33, 0x33, 0x33, 1);
-        UIColor *green = CalcSheetMenuColor(0x3B, 0x80, 0x40, 1);
-
-        if (copyIcon) {
-            UIBezierPath *frontSheet = [UIBezierPath bezierPath];
-            [frontSheet moveToPoint:CGPointMake(42.08, 5.8)];
-            [frontSheet addLineToPoint:CGPointMake(11.01, 5.8)];
-            [frontSheet addCurveToPoint:CGPointMake(9.28, 7.52)
-                          controlPoint1:CGPointMake(10.05, 5.8)
-                          controlPoint2:CGPointMake(9.28, 6.57)];
-            [frontSheet addLineToPoint:CGPointMake(9.28, 35.14)];
-            [frontSheet addCurveToPoint:CGPointMake(11.01, 36.87)
-                          controlPoint1:CGPointMake(9.28, 36.1)
-                          controlPoint2:CGPointMake(10.05, 36.87)];
-            [frontSheet addLineToPoint:CGPointMake(42.08, 36.87)];
-            [frontSheet addCurveToPoint:CGPointMake(43.81, 35.14)
-                          controlPoint1:CGPointMake(43.04, 36.87)
-                          controlPoint2:CGPointMake(43.81, 36.1)];
-            [frontSheet addLineToPoint:CGPointMake(43.81, 7.52)];
-            [frontSheet addCurveToPoint:CGPointMake(42.08, 5.8)
-                          controlPoint1:CGPointMake(43.81, 6.57)
-                          controlPoint2:CGPointMake(43.04, 5.8)];
-            [frontSheet closePath];
-            frontSheet.lineWidth = 2.0;
-            [dark setStroke];
-            [frontSheet stroke];
-
-            UIBezierPath *grid = [UIBezierPath bezierPath];
-            [grid moveToPoint:CGPointMake(9.28, 16.15)];
-            [grid addLineToPoint:CGPointMake(43.81, 16.15)];
-            [grid moveToPoint:CGPointMake(20.93, 16.15)];
-            [grid addLineToPoint:CGPointMake(20.93, 36.87)];
-            [grid moveToPoint:CGPointMake(32.16, 16.15)];
-            [grid addLineToPoint:CGPointMake(32.16, 36.87)];
-            [grid moveToPoint:CGPointMake(9.28, 26.51)];
-            [grid addLineToPoint:CGPointMake(43.81, 26.51)];
-            grid.lineWidth = 2.0;
-            grid.lineCapStyle = kCGLineCapRound;
-            [dark setStroke];
-            [grid stroke];
-
-            UIBezierPath *backSheet = [UIBezierPath bezierPath];
-            [backSheet moveToPoint:CGPointMake(36.75, 42.2)];
-            [backSheet addLineToPoint:CGPointMake(5.67, 42.2)];
-            [backSheet addCurveToPoint:CGPointMake(3.95, 40.48)
-                         controlPoint1:CGPointMake(4.72, 42.2)
-                         controlPoint2:CGPointMake(3.95, 41.43)];
-            [backSheet addLineToPoint:CGPointMake(3.95, 12.86)];
-            backSheet.lineWidth = 2.0;
-            backSheet.lineCapStyle = kCGLineCapRound;
-            [green setStroke];
-            [backSheet stroke];
-        } else {
-            UIBezierPath *sheet = [UIBezierPath bezierPathWithRect:CGRectMake(7, 7, 34, 34)];
-            sheet.lineWidth = 2.0;
-            [dark setStroke];
-            [sheet stroke];
-
-            UIBezierPath *grid = [UIBezierPath bezierPath];
-            [grid moveToPoint:CGPointMake(7, 30)];
-            [grid addLineToPoint:CGPointMake(43, 30)];
-            [grid moveToPoint:CGPointMake(31, 30)];
-            [grid addLineToPoint:CGPointMake(31, 43)];
-            [grid moveToPoint:CGPointMake(18, 30)];
-            [grid addLineToPoint:CGPointMake(18, 43)];
-            grid.lineWidth = 2.0;
-            grid.lineCapStyle = kCGLineCapRound;
-            [dark setStroke];
-            [grid stroke];
-
-            UIBezierPath *underline = [UIBezierPath bezierPath];
-            [underline moveToPoint:CGPointMake(16, 25)];
-            [underline addLineToPoint:CGPointMake(32, 25)];
-            underline.lineWidth = 2.0;
-            underline.lineCapStyle = kCGLineCapRound;
-            [green setStroke];
-            [underline stroke];
-
-            UIBezierPath *pencil = [UIBezierPath bezierPath];
-            [pencil moveToPoint:CGPointMake(17.78, 18.21)];
-            [pencil addLineToPoint:CGPointMake(17.78, 21.44)];
-            [pencil addLineToPoint:CGPointMake(21.03, 21.44)];
-            [pencil addLineToPoint:CGPointMake(30.22, 12.25)];
-            [pencil addLineToPoint:CGPointMake(26.98, 9)];
-            [pencil closePath];
-            pencil.lineWidth = 2.0;
-            [green setStroke];
-            [pencil stroke];
-        }
-
-        CGContextRestoreGState(context);
-    }];
-}
-
 @interface CalcSheetTabMenuController () <UIGestureRecognizerDelegate>
 @property (assign, nonatomic, readwrite) NSInteger tabIndex;
 @property (copy, nonatomic, readwrite) NSString *sheetName;
@@ -182,7 +79,7 @@ static UIImage *CalcSheetMenuIcon(BOOL copyIcon) {
     [self.view addSubview:self.menuCard];
 
     self.renameButton = [self actionButtonWithTitle:@"重命名"
-                                              icon:CalcSheetMenuIcon(NO)
+                                              icon:[UIImage imageNamed:@"CalcRenameSheet"]
                                            action:@selector(performRename)];
     self.renameButton.accessibilityIdentifier = @"calcSheetTabMenu.rename";
     self.renameButton.hidden = self.isProtected;
@@ -195,7 +92,7 @@ static UIImage *CalcSheetMenuIcon(BOOL copyIcon) {
     [self.menuCard addSubview:self.separator];
 
     UIButton *copyButton = [self actionButtonWithTitle:@"复制"
-                                                  icon:CalcSheetMenuIcon(YES)
+                                                  icon:[UIImage imageNamed:@"CalcCopySheet"]
                                                action:@selector(performCopy)];
     copyButton.accessibilityIdentifier = @"calcSheetTabMenu.copy";
     [self.menuCard addSubview:copyButton];

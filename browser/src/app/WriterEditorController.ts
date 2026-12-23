@@ -781,21 +781,23 @@ class WriterEditorController {
 
 	static onImpressShapeFormatResult(result: any): boolean {
 		const target = this.impressShapeStateTarget();
-		if (result.success && !result.selectionId && target?.selectionId === 'text') {
-			if (this.impressStatePending) window.clearTimeout(this.impressStatePending.timer);
-			this.impressStatePending = null;
-			this.impressStates = null;
-			this.requestImpressShapeStates();
-			return false;
-		}
+		// Native text formatting has no shape id. Merge only the changed value
+		// while waiting for the authoritative readback, keeping the swatch
+		// stable when a neighboring character toggle changes.
+		const text = !result.selectionId && target?.selectionId === 'text';
 		if (!result.success || !target || result.documentSessionId !== target.documentSessionId ||
-            result.selectionId !== target.selectionId || result.viewId !== target.viewId || result.part !== target.part) return false;
+			(!text && result.selectionId !== target.selectionId) ||
+			result.viewId !== target.viewId || result.part !== target.part) return false;
 		if (this.impressStatePending) window.clearTimeout(this.impressStatePending.timer);
 		this.impressStatePending = null;
 		const saved = this.impressStates;
 		const values = saved && saved.key === target.key && saved.layer === target.layer
 			? { ...saved.values } : {};
-		values[result.command] = String(result.enabled);
+		if (result.command === '.uno:Color') {
+			if (Number.isInteger(result.color)) values[result.command] = String(result.color);
+		} else {
+			values[result.command] = String(result.enabled);
+		}
 		this.impressStates = { key: target.key, layer: target.layer, values };
 		target.map.fire?.('impresscharacterstatechanged');
 		this.requestImpressShapeStates();

@@ -259,6 +259,89 @@ final class LaunchTests: XCTestCase {
         add(attachment)
     }
     @MainActor
+    func testCreateWordPrompt() throws {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        Launch.fileBrowser(app: app)
+        app.buttons["homeFab"].tap()
+        app.staticTexts["新建文稿 (Word)"].tap()
+        app.buttons["内容使用AI生成"].tap()
+        let prompt = app.textViews["createWord.prompt"]
+        XCTAssert(prompt.waitForExistence(timeout: 5))
+        XCTAssertEqual(prompt.frame.height, 80, accuracy: 1)
+        attachState("Word create prompt")
+        prompt.tap()
+        prompt.typeText("First line\nSecond line\nThird line\nFourth line\nFifth line")
+        attachState("Word multiline with keyboard")
+        app.buttons["keyboard.dismiss"].tap()
+        XCTAssertGreaterThan(prompt.frame.height, 80)
+        attachState("Word multiline prompt")
+        app.terminate()
+    }
+
+    @MainActor
+    func testSheetRenameAppearance() throws {
+        let app = openEditing("hello.ods")
+        let web = app.webViews.firstMatch
+        XCTAssert(web.waitForExistence(timeout: 10))
+        attachState("Calc tabs")
+        web.coordinate(withNormalizedOffset: CGVector(dx: 0.19, dy: 0.974)).tap()
+        let rename = app.buttons["calcSheetTabMenu.rename"]
+        XCTAssert(rename.waitForExistence(timeout: 5))
+        rename.tap()
+        let field = app.textFields["calcSheetRename.name"]
+        XCTAssert(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.frame.height, 43, accuracy: 1)
+        let cancel = app.buttons["calcSheetRename.cancel"]
+        let confirm = app.buttons["calcSheetRename.confirm"]
+        XCTAssertEqual(confirm.frame.midY, cancel.frame.midY, accuracy: 1)
+        XCTAssertGreaterThan(confirm.frame.minY, field.frame.maxY)
+        attachState("Calc rename")
+        app.buttons["calcSheetRename.cancel"].tap()
+        app.terminate()
+    }
+
+    @MainActor
+    func testPptBatchAppearance() throws {
+        let app = openEditing("hello.odp")
+        let ai = app.otherElements["bottomToolbarItem_AI功能"]
+        XCTAssert(ai.waitForExistence(timeout: 10))
+        ai.tap()
+        let batch = app.webViews.buttons["格式批量处理"]
+        XCTAssert(batch.waitForExistence(timeout: 8))
+        batch.tap()
+        let run = app.webViews.buttons["开始执行"]
+        XCTAssert(run.waitForExistence(timeout: 5))
+        XCTAssertFalse(run.isEnabled)
+        app.webViews.staticTexts["删除多余空行"].firstMatch.tap()
+        XCTAssertTrue(run.isEnabled)
+        attachState("PPT batch")
+        app.terminate()
+    }
+
+    @MainActor
+    func testWordAIControls() throws {
+        let app = openEditing("hello.odt")
+        let ai = app.otherElements["bottomToolbarItem_AI功能"]
+        XCTAssert(ai.waitForExistence(timeout: 10))
+        ai.tap()
+        let outline = app.webViews.buttons["生成大纲"]
+        XCTAssert(outline.waitForExistence(timeout: 8))
+        outline.tap()
+        XCTAssert(app.webViews.buttons["开始生成"].waitForExistence(timeout: 5))
+        attachState("Word outline")
+        app.webViews.buttons.matching(identifier: "关闭").allElementsBoundByIndex.last?.tap()
+        let image = app.webViews.buttons["AI图片"]
+        XCTAssert(image.waitForExistence(timeout: 5))
+        image.tap()
+        let ratio = app.webViews.otherElements["图片比例"]
+        XCTAssert(ratio.waitForExistence(timeout: 5))
+        ratio.tap()
+        attachState("Word ratios")
+        app.terminate()
+    }
+
+    @MainActor
     func testImpressFunctionPanelsRestoreToolbarWithoutKeyboard() throws {
         let app = openEditing("hello.odp")
         let function = app.otherElements["bottomToolbarItem_功能"]
@@ -273,6 +356,11 @@ final class LaunchTests: XCTestCase {
             thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: y)))
         app.webViews.buttons["布局"].tap()
         XCTAssertFalse(app.keyboards.firstMatch.exists)
+        let first = app.webViews.buttons["标题幻灯片"].firstMatch
+        let next = app.webViews.buttons["两栏内容"].firstMatch
+        XCTAssertLessThan(first.frame.width, app.frame.width / 3)
+        XCTAssertGreaterThan(first.frame.height, 70)
+        XCTAssertGreaterThan(next.frame.minY, first.frame.maxY)
         attachState("Impress layout panel without duplicate toolbar")
         collapse.tap()
         XCTAssert(function.waitForExistence(timeout: 5))

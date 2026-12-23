@@ -3516,6 +3516,10 @@ window.L.CanvasTileLayer = window.L.Layer.extend({
 	},
 
 	_openCommentWizard: function(annotation) {
+		if (window.ThisIsTheiOSApp && this._docType === 'presentation' &&
+		    window.MobileWriterComments && window.MobileWriterComments.requestNativeCommentList())
+			return;
+
 		window.commentWizard = true;
 		var menuData = this._map._docLayer.getCommentWizardStructure();
 		this._map.fire('mobilewizard', {data: menuData});

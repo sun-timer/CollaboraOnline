@@ -67,6 +67,9 @@
         // 设计实测：文字结束到星号 8.5pt
         [row setCustomSpacing:8.5 afterView:label];
     }
+    UIView *spacer = [[UIView alloc] init];
+    [spacer setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    [row addArrangedSubview:spacer];
     return row;
 }
 

@@ -99,15 +99,15 @@ class MobileAiOperationIcons {
 			case 'format_batch':
 				return MobileAiOperationIcons.formatBatch();
 			case 'calc_formula':
-				return MobileAiOperationIcons.articleGenerate();
+				return MobileAiOperationIcons.calcFormula();
 			case 'calc_cond_format':
-				return MobileAiOperationIcons.polish();
+				return MobileAiOperationIcons.calcCondFormat();
 			case 'calc_data_analysis':
-				return MobileAiOperationIcons.outline();
+				return MobileAiOperationIcons.calcDataAnalysis();
 			case 'calc_data_process':
-				return MobileAiOperationIcons.formatBatch();
+				return MobileAiOperationIcons.calcDataProcess();
 			case 'calc_chart':
-				return MobileAiOperationIcons.imageGenerate();
+				return MobileAiOperationIcons.calcChart();
 			case 'calc_new_table':
 				return MobileAiOperationIcons.typeset();
 			default:
@@ -297,6 +297,56 @@ class MobileAiOperationIcons {
 				stroke('M12 34H4V42H12V34Z', AI_BLUE, 2, 'round', 'butt') +
 				stroke('M12 20H4V28H12V20Z', AI_BLUE, 2, 'round', 'butt') +
 				stroke('M12 6H4V14H12V6Z', AI_BLUE, 2, 'round', 'butt'),
+		);
+	}
+
+	// Calc AI operation icons (design 257:17998): black line art with green accents.
+	private static calcFormula(): string {
+		const green = '#3B8040';
+		return aiIcon(
+			stroke('M8 13H27L13 24L27 35H8', AI_BLACK, 2.4) +
+				stroke('M34 8L35.4 12.6L40 14L35.4 15.4L34 20L32.6 15.4L28 14L32.6 12.6L34 8Z', green, 1.8) +
+				stroke('M38 27L39 30L42 31L39 32L38 35L37 32L34 31L37 30L38 27Z', green, 1.8),
+		);
+	}
+
+	private static calcCondFormat(): string {
+		const green = '#3B8040';
+		return aiIcon(
+			stroke('M11 8H37V18H11V8Z', AI_BLACK, 2) +
+				stroke('M17 18V22H31V18', AI_BLACK, 2) +
+				stroke('M24 22V34', AI_BLACK, 2) +
+				stroke('M18 41H30V34H18V41Z', AI_BLACK, 2) +
+				stroke('M34 9L34.9 12.1L38 13L34.9 13.9L34 17L33.1 13.9L30 13L33.1 12.1L34 9Z', green, 1.5),
+		);
+	}
+
+	private static calcDataAnalysis(): string {
+		const green = '#3B8040';
+		return aiIcon(
+			stroke('M6 9H42V39H6V9Z', AI_BLACK, 2) +
+				stroke('M12 33L19 25L25 30L36 18', green, 2.4) +
+				stroke('M11 16H27M11 21H20', AI_BLACK, 2),
+		);
+	}
+
+	private static calcDataProcess(): string {
+		const green = '#3B8040';
+		return aiIcon(
+			stroke('M10 7H32L38 13V41H10V7Z', AI_BLACK, 2) +
+				stroke('M32 7V13H38', AI_BLACK, 2) +
+				stroke('M16 34V28H20V34M23 34V23H27V34M30 34V26H34V34', green, 2.2) +
+				stroke('M16 34H34', AI_BLACK, 1.8),
+		);
+	}
+
+	private static calcChart(): string {
+		const green = '#3B8040';
+		return aiIcon(
+			stroke('M26 24V8C17 8 10 15 10 24C10 31.2 14.8 37.4 21.5 39.4', AI_BLACK, 2.2) +
+				stroke('M29 11C36 12.5 41 18.6 41 26C41 31.6 37.8 36.5 33 39', AI_BLACK, 2.2) +
+				stroke('M29 26V8C37 8 44 15 44 23V26H29Z', AI_BLACK, 2.2) +
+				stroke('M29 29H39V39H29V29Z', green, 2.2),
 		);
 	}
 }

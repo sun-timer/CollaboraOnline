@@ -3,11 +3,25 @@
  */
 
 class MobileAiTranslateDialog {
+	private static readonly LANGUAGE_LABELS: { [key: string]: string } = {
+		auto: '自动识别',
+		zh: '中文',
+		en: 'English',
+		ja: '日本語',
+		ko: '한국어',
+		fr: 'Français',
+		de: 'Deutsch',
+		es: 'Español',
+		ru: 'Русский',
+	};
 	private readonly controller: WriterAiController;
 	private readonly sheet: MobileAiSheet;
 	private readonly layout: MobileAiTaskDialogControls;
-	private readonly sourceLanguage: HTMLSelectElement;
-	private readonly targetLanguage: HTMLSelectElement;
+	private readonly sourceLanguageButton: HTMLButtonElement;
+	private readonly targetLanguageButton: HTMLButtonElement;
+	private readonly resultPlaceholder: HTMLDivElement;
+	private sourceLanguageValue = 'auto';
+	private targetLanguageValue = 'zh';
 	private readonly sourceText: HTMLTextAreaElement;
 	private readonly unsubscribe: () => void;
 	private disposed = false;
@@ -27,16 +41,21 @@ class MobileAiTranslateDialog {
 
 		const languageRow = document.createElement('div');
 		languageRow.className = 'mobile-ai-task-dialog__lang-row';
-		this.sourceLanguage = this.createLanguageSelect('源语言');
-		this.targetLanguage = this.createLanguageSelect('目标语言');
+		this.sourceLanguageButton = this.createLanguageButton('源语言', false);
+		this.targetLanguageButton = this.createLanguageButton('目标语言', true);
 		const swapButton = document.createElement('button');
 		swapButton.type = 'button';
 		swapButton.className = 'mobile-ai-task-dialog__lang-swap';
-		swapButton.textContent = '交换';
+		swapButton.setAttribute('aria-label', '交换');
+		swapButton.innerHTML =
+			'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true">' +
+			'<path d="M19 8a8 8 0 0 0-14 1M5 16a8 8 0 0 0 14-1" stroke="#333" stroke-width="1.8" stroke-linecap="round"/>' +
+			'<path d="M5 4v5h5M19 20v-5h-5" stroke="#333" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
+			'</svg>';
 		swapButton.onclick = () => this.swapLanguages();
-		languageRow.appendChild(this.sourceLanguage);
+		languageRow.appendChild(this.sourceLanguageButton);
 		languageRow.appendChild(swapButton);
-		languageRow.appendChild(this.targetLanguage);
+		languageRow.appendChild(this.targetLanguageButton);
 		this.layout.inputSlot.appendChild(languageRow);
 
 		this.sourceText = MobileAiTaskDialogLayout.multilineInput(
@@ -47,6 +66,10 @@ class MobileAiTranslateDialog {
 		this.layout.inputSlot.appendChild(
 			MobileAiTaskDialogLayout.cardField('', this.sourceText),
 		);
+		this.resultPlaceholder = document.createElement('div');
+		this.resultPlaceholder.className = 'mobile-ai-task-dialog__result-placeholder';
+		this.resultPlaceholder.textContent = '翻译结果';
+		this.layout.inputSlot.appendChild(this.resultPlaceholder);
 
 		this.layout.generateButton.onclick = () => this.request();
 		this.layout.stopButton.onclick = () => this.controller.cancel();
@@ -68,8 +91,9 @@ class MobileAiTranslateDialog {
 	open(): void {
 		this.controller.resetPreview();
 		this.sourceText.value = MobileAiBridge.getInstance().getSelectedText();
-		this.targetLanguage.value = WriterAiCatalog.DEFAULT_TARGET_LANGUAGE;
-		this.sourceLanguage.value = WriterAiCatalog.DEFAULT_SOURCE_LANGUAGE;
+		this.targetLanguageValue = WriterAiCatalog.DEFAULT_TARGET_LANGUAGE;
+		this.sourceLanguageValue = WriterAiCatalog.DEFAULT_SOURCE_LANGUAGE;
+		this.updateLanguageLabels();
 		this.sheet.open();
 		this.render();
 		void this.refreshSelection();
@@ -99,46 +123,84 @@ class MobileAiTranslateDialog {
 		this.controller.request(
 			'translate',
 			{
-				sourceLang: this.sourceLanguage.value,
-				targetLang: this.targetLanguage.value,
+				sourceLang: this.sourceLanguageValue,
+				targetLang: this.targetLanguageValue,
 			},
 			this.sourceText.value,
 		);
 	}
 
 	private swapLanguages(): void {
-		if (this.sourceLanguage.value === WriterAiCatalog.DEFAULT_SOURCE_LANGUAGE) {
+		if (this.sourceLanguageValue === WriterAiCatalog.DEFAULT_SOURCE_LANGUAGE) {
 			return;
 		}
-		const source = this.sourceLanguage.value;
-		this.sourceLanguage.value = this.targetLanguage.value;
-		this.targetLanguage.value = source;
+		const source = this.sourceLanguageValue;
+		this.sourceLanguageValue = this.targetLanguageValue;
+		this.targetLanguageValue = source;
+		this.updateLanguageLabels();
 	}
 
-	private createLanguageSelect(label: string): HTMLSelectElement {
-		const select = document.createElement('select');
-		select.setAttribute('aria-label', label);
-		const labels: { [key: string]: string } = {
-			auto: '自动识别',
-			zh: '中文',
-			en: 'English',
-			ja: '日本語',
-			ko: '한국어',
-			fr: 'Français',
-			de: 'Deutsch',
-			es: 'Español',
-			ru: 'Русский',
+	private createLanguageButton(label: string, isTarget: boolean): HTMLButtonElement {
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.className =
+			'mobile-ai-task-dialog__lang-select' +
+			(isTarget ? ' mobile-ai-task-dialog__lang-select--target' : '');
+		button.setAttribute('aria-label', label);
+		button.setAttribute('aria-haspopup', 'listbox');
+		button.setAttribute('aria-expanded', 'false');
+		button.setAttribute('data-ios-language-picker', '');
+		const value = document.createElement('span');
+		value.className = 'mobile-ai-task-dialog__lang-value';
+		const chevron = document.createElement('span');
+		chevron.className = 'mobile-ai-task-dialog__lang-chevron';
+		chevron.setAttribute('aria-hidden', 'true');
+		button.appendChild(value);
+		button.appendChild(chevron);
+		button.onclick = () => {
+			const languages = WriterAiCatalog.TRANSLATE_LANGUAGES.filter(
+				(language) => !(isTarget && language === 'auto'),
+			);
+			const current = isTarget
+				? this.targetLanguageValue
+				: this.sourceLanguageValue;
+			MobileAiWaiDropdown.toggle({
+				anchor: button,
+				labels: languages.map(
+					(language) => MobileAiTranslateDialog.LANGUAGE_LABELS[language] || language,
+				),
+				selectedIndex: Math.max(0, languages.indexOf(current)),
+				onPick: (index) => {
+					const picked = languages[index];
+					if (isTarget) {
+						this.targetLanguageValue = picked;
+					} else {
+						this.sourceLanguageValue = picked;
+					}
+					this.updateLanguageLabels();
+				},
+			});
 		};
-		WriterAiCatalog.TRANSLATE_LANGUAGES.forEach((language) => {
-			const option = document.createElement('option');
-			option.value = language;
-			option.textContent = labels[language] || language;
-			if (label === '目标语言' && language === 'auto') {
-				option.disabled = true;
-			}
-			select.appendChild(option);
-		});
-		return select;
+		return button;
+	}
+
+	private updateLanguageLabels(): void {
+		const source = this.sourceLanguageButton.querySelector(
+			'.mobile-ai-task-dialog__lang-value',
+		);
+		const target = this.targetLanguageButton.querySelector(
+			'.mobile-ai-task-dialog__lang-value',
+		);
+		if (source) {
+			source.textContent =
+				MobileAiTranslateDialog.LANGUAGE_LABELS[this.sourceLanguageValue] ||
+				this.sourceLanguageValue;
+		}
+		if (target) {
+			target.textContent =
+				MobileAiTranslateDialog.LANGUAGE_LABELS[this.targetLanguageValue] ||
+				this.targetLanguageValue;
+		}
 	}
 
 	private render(): void {
@@ -149,13 +211,14 @@ class MobileAiTranslateDialog {
 		);
 		const active = state.state === 'loading' || state.state === 'streaming' || state.state === 'inserting';
 		const ready = state.state === 'ready' && !!state.preview;
+		let stage: 'input' | 'result' | 'generating' = 'input';
 		if (ready || state.state === 'inserting') {
-			this.layout.setStage('result');
+			stage = 'result';
 		} else if (active) {
-			this.layout.setStage('generating');
-		} else {
-			this.layout.setStage('input');
+			stage = 'generating';
 		}
+		this.layout.setStage(stage);
+		this.resultPlaceholder.hidden = stage !== 'input';
 		this.layout.generateButton.disabled = active;
 		this.layout.stopButton.disabled = !active;
 		this.layout.copyRow.disabled = !ready;
@@ -168,7 +231,7 @@ class MobileAiTranslateDialog {
 				? state.state === 'streaming'
 					? 'AI 正在输出…'
 					: 'AI 正在翻译…'
-				: ready
+				: ready && !(window as any).ThisIsTheiOSApp
 					? '翻译完成'
 					: '');
 	}

@@ -15,6 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable NSURL *)currentDocumentURLForDocumentTabsSheet;
 - (void)documentTabsSheetDidSelectURL:(NSURL *)url;
 - (void)documentTabsSheetDidRequestOpenDocument;
+- (void)documentTabsSheetDidRequestCloseCurrent;
 - (void)documentTabsSheetDidChangeDocumentList;
 - (void)documentTabsSheetDidDismiss;
 @end

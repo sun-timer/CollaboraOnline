@@ -22,12 +22,18 @@ class MobileAiFormatBatchDialog {
 			taskType: 'format_batch',
 			onClose: () => { this.closed = true; },
 		});
+		const iosPpt = (window as any).ThisIsTheiOSApp &&
+			MobileDocTheme.kindForDocType((window as any).MobileNativeDocumentType ||
+				(window as any).app?.map?.getDocType?.()) === 'impress';
 		const content = document.createElement('div');
 		content.className = 'mobile-ai-task-dialog';
+		if (iosPpt) content.classList.add('mobile-ai-ppt-batch');
 
 		FormatBatchProcessor.RULE_LABELS.forEach((label, index) => {
 			const row = document.createElement('label');
 			row.className = 'mobile-ai-task-dialog__rule-row';
+			if (iosPpt && index === FormatBatchProcessor.RULE_REMOVE_HYPERLINK)
+				label = '消除超链接识别';
 			const box = document.createElement('input');
 			box.type = 'checkbox';
 			box.setAttribute('aria-label', label);
@@ -46,7 +52,7 @@ class MobileAiFormatBatchDialog {
 		this.applyButton.type = 'button';
 		this.applyButton.className =
 			'mobile-ai-task-dialog__btn mobile-ai-task-dialog__btn--primary';
-		this.applyButton.textContent = '应用';
+		this.applyButton.textContent = iosPpt ? '开始执行' : '应用';
 		this.applyButton.disabled = true;
 		this.applyButton.onclick = () => {
 			void this.apply();

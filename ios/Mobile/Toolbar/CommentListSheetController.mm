@@ -8,9 +8,26 @@
 
 #import "CommentListSheetController.h"
 #import "AI/WriterAIComponents.h"
+#import "Settings/AppIcons.h"
+#import "ios.h"
 #import <objc/runtime.h>
 
 static const void *CommentInfoOverlayAssociationKey = &CommentInfoOverlayAssociationKey;
+
+static UIColor *WriterCommentTitleColor(void) {
+    return [UIColor colorWithRed:0x33 / 255.0 green:0x33 / 255.0 blue:0x33 / 255.0 alpha:1];
+}
+
+static UIButton *WriterCommentBackButton(id target, SEL action) {
+    UIButton *back = [UIButton buttonWithType:UIButtonTypeSystem];
+    back.translatesAutoresizingMaskIntoConstraints = NO;
+    UIImage *chevron = [[UIImage imageNamed:@"NavBackChevron"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+    [back setImage:chevron forState:UIControlStateNormal];
+    back.tintColor = WriterCommentTitleColor();
+    back.accessibilityLabel = @"返回";
+    [back addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
+    return back;
+}
 
 @implementation WriterCommentListItem
 @end
@@ -80,12 +97,12 @@ static const void *CommentInfoOverlayAssociationKey = &CommentInfoOverlayAssocia
     }
     UILabel *authorLabel = [[UILabel alloc] init];
     authorLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    authorLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
+    authorLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
     authorLabel.textColor = [UIColor colorWithRed:51.0/255.0 green:51.0/255.0 blue:51.0/255.0 alpha:1];
     authorLabel.text = author.length > 0 ? author : @"批注";
     UILabel *dateLabel = [[UILabel alloc] init];
     dateLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    dateLabel.font = [UIFont systemFontOfSize:10];
+    dateLabel.font = [UIFont systemFontOfSize:12];
     dateLabel.textColor = [UIColor colorWithWhite:0.45 alpha:1];
     NSDate *date = nil;
     if (dateTime.length > 0) {
@@ -101,28 +118,49 @@ static const void *CommentInfoOverlayAssociationKey = &CommentInfoOverlayAssocia
             sourceFormatter.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"en_US_POSIX"];
             sourceFormatter.dateFormat = @"yyyy-MM-dd HH:mm:ss";
             date = [sourceFormatter dateFromString:dateTime];
+            if (date == nil) {
+                sourceFormatter.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss";
+                date = [sourceFormatter dateFromString:dateTime];
+            }
         }
     }
     if (date != nil) {
         NSDateFormatter *displayFormatter = [[NSDateFormatter alloc] init];
-        displayFormatter.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"en_US_POSIX"];
+        displayFormatter.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"zh_CN"];
         displayFormatter.timeZone = NSTimeZone.localTimeZone;
-        displayFormatter.dateFormat = @"yyyy-MM-dd HH:mm";
+        displayFormatter.dateFormat = @"yyyy年M月d日 EEE";
         dateLabel.text = [displayFormatter stringFromDate:date];
     } else {
         dateLabel.text = dateTime;
     }
     UIButton *edit = [UIButton buttonWithType:UIButtonTypeCustom];
     edit.translatesAutoresizingMaskIntoConstraints = NO;
-    [edit setImage:[UIImage imageNamed:@"CommentInfoEdit"] forState:UIControlStateNormal];
     edit.accessibilityLabel = @"编辑批注";
     UIButton *deleteButton = [UIButton buttonWithType:UIButtonTypeCustom];
     deleteButton.translatesAutoresizingMaskIntoConstraints = NO;
-    [deleteButton setImage:[UIImage imageNamed:@"CommentInfoDelete"] forState:UIControlStateNormal];
     deleteButton.accessibilityLabel = @"删除批注";
+    BOOL presentation = [comment[@"isPresentation"] boolValue];
+    for (UIButton *action in @[edit, deleteButton]) {
+        UIImage *icon = [UIImage imageNamed:action == edit ? @"CommentInfoEdit" : @"CommentInfoDelete"];
+        if (!presentation) {
+            [action setImage:icon forState:UIControlStateNormal];
+            continue;
+        }
+        // 3141:58200: two 16pt glyphs, 6pt apart, in separate 28x32 tap targets.
+        UIImageView *glyph = [[UIImageView alloc] initWithImage:icon];
+        glyph.translatesAutoresizingMaskIntoConstraints = NO;
+        glyph.contentMode = UIViewContentModeScaleAspectFit;
+        [action addSubview:glyph];
+        [NSLayoutConstraint activateConstraints:@[
+            [glyph.widthAnchor constraintEqualToConstant:16],
+            [glyph.heightAnchor constraintEqualToConstant:16],
+            [glyph.centerXAnchor constraintEqualToAnchor:action.centerXAnchor constant:action == edit ? 6 : 0],
+            [glyph.centerYAnchor constraintEqualToAnchor:action.centerYAnchor],
+        ]];
+    }
     UILabel *text = [[UILabel alloc] init];
     text.translatesAutoresizingMaskIntoConstraints = NO;
-    text.font = [UIFont systemFontOfSize:14];
+    text.font = [UIFont systemFontOfSize:15];
     text.textColor = [UIColor colorWithRed:51.0/255.0 green:51.0/255.0 blue:51.0/255.0 alpha:1];
     text.numberOfLines = 0;
     if (isRevision) {
@@ -180,11 +218,11 @@ static const void *CommentInfoOverlayAssociationKey = &CommentInfoOverlayAssocia
         [dateLabel.topAnchor constraintEqualToAnchor:authorLabel.bottomAnchor constant:2],
         [dateLabel.leadingAnchor constraintEqualToAnchor:authorLabel.leadingAnchor],
         [dateLabel.trailingAnchor constraintLessThanOrEqualToAnchor:edit.leadingAnchor constant:-8],
-        [edit.trailingAnchor constraintEqualToAnchor:deleteButton.leadingAnchor constant:-4],
+        [edit.trailingAnchor constraintEqualToAnchor:deleteButton.leadingAnchor constant:presentation ? 0 : -4],
         [edit.centerYAnchor constraintEqualToAnchor:avatarView.centerYAnchor],
         [edit.widthAnchor constraintEqualToConstant:canEditComment ? 28 : 0],
         [edit.heightAnchor constraintEqualToConstant:32],
-        [deleteButton.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-8],
+        [deleteButton.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:presentation ? -6 : -8],
         [deleteButton.centerYAnchor constraintEqualToAnchor:avatarView.centerYAnchor],
         [deleteButton.widthAnchor constraintEqualToConstant:canEditComment ? 28 : 0],
         [deleteButton.heightAnchor constraintEqualToConstant:32],
@@ -202,6 +240,7 @@ static const void *CommentInfoOverlayAssociationKey = &CommentInfoOverlayAssocia
 @property (nonatomic, weak) UIViewController *host;
 @property (nonatomic, strong) UIView *cardView;
 @property (nonatomic, strong) UIButton *backButton;
+@property (nonatomic, strong) UILabel *headerTitle;
 @property (nonatomic, strong) UIScrollView *cardsScrollView;
 @property (nonatomic, strong) UIStackView *cardsStack;
 @property (nonatomic, strong) NSLayoutConstraint *cardHeightConstraint;
@@ -268,18 +307,18 @@ static const void *CommentInfoOverlayAssociationKey = &CommentInfoOverlayAssocia
     self.cardView.layer.shadowOffset = CGSizeMake(0, -2);
     [self addSubview:self.cardView];
 
-    self.backButton = [UIButton buttonWithType:UIButtonTypeCustom];
-    self.backButton.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.backButton setImage:[UIImage imageNamed:@"CommentInfoBack"] forState:UIControlStateNormal];
-    [self.backButton setTitle:@"批注" forState:UIControlStateNormal];
-    [self.backButton setTitleColor:[UIColor colorWithRed:51.0/255.0 green:51.0/255.0 blue:51.0/255.0 alpha:1] forState:UIControlStateNormal];
-    self.backButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
-    self.backButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-    self.backButton.imageView.contentMode = UIViewContentModeScaleAspectFit;
-    self.backButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 4);
-    self.backButton.titleEdgeInsets = UIEdgeInsetsMake(0, 8, 0, 0);
-    [self.backButton addTarget:self action:@selector(closeTapped) forControlEvents:UIControlEventTouchUpInside];
+    self.backButton = WriterCommentBackButton(self, @selector(closeTapped));
     [self.cardView addSubview:self.backButton];
+    self.headerTitle = [[UILabel alloc] init];
+    self.headerTitle.translatesAutoresizingMaskIntoConstraints = NO;
+    self.headerTitle.text = @"批注";
+    self.headerTitle.font = [UIFont systemFontOfSize:16 weight:UIFontWeightRegular];
+    self.headerTitle.textColor = WriterCommentTitleColor();
+    [self.cardView addSubview:self.headerTitle];
+    UIView *headerDivider = [[UIView alloc] initWithFrame:CGRectZero];
+    headerDivider.translatesAutoresizingMaskIntoConstraints = NO;
+    headerDivider.backgroundColor = [UIColor colorWithRed:0xA2 / 255.0 green:0xA9 / 255.0 blue:0xB2 / 255.0 alpha:1];
+    [self.cardView addSubview:headerDivider];
     UIView *container = [[UIView alloc] initWithFrame:CGRectZero];
     container.translatesAutoresizingMaskIntoConstraints = NO;
     [self.cardView addSubview:container];
@@ -301,11 +340,18 @@ static const void *CommentInfoOverlayAssociationKey = &CommentInfoOverlayAssocia
         self.cardHeightConstraint,
     ]);
     [NSLayoutConstraint activateConstraints:@[
-        [self.backButton.topAnchor constraintEqualToAnchor:self.cardView.topAnchor constant:8],
-        [self.backButton.leadingAnchor constraintEqualToAnchor:self.cardView.leadingAnchor constant:16],
-        [self.backButton.heightAnchor constraintEqualToConstant:36],
-        [self.backButton.widthAnchor constraintGreaterThanOrEqualToConstant:84],
-        [container.topAnchor constraintEqualToAnchor:self.backButton.bottomAnchor constant:4],
+        [self.backButton.topAnchor constraintEqualToAnchor:self.cardView.topAnchor],
+        [self.backButton.leadingAnchor constraintEqualToAnchor:self.cardView.leadingAnchor constant:8],
+        [self.backButton.heightAnchor constraintEqualToConstant:42],
+        [self.backButton.widthAnchor constraintEqualToConstant:32],
+        [self.headerTitle.leadingAnchor constraintEqualToAnchor:self.backButton.trailingAnchor],
+        [self.headerTitle.trailingAnchor constraintLessThanOrEqualToAnchor:self.cardView.trailingAnchor constant:-16],
+        [self.headerTitle.centerYAnchor constraintEqualToAnchor:self.backButton.centerYAnchor],
+        [headerDivider.topAnchor constraintEqualToAnchor:self.backButton.bottomAnchor],
+        [headerDivider.leadingAnchor constraintEqualToAnchor:self.cardView.leadingAnchor],
+        [headerDivider.trailingAnchor constraintEqualToAnchor:self.cardView.trailingAnchor],
+        [headerDivider.heightAnchor constraintEqualToConstant:1.0 / UIScreen.mainScreen.scale],
+        [container.topAnchor constraintEqualToAnchor:headerDivider.bottomAnchor constant:16],
         [container.leadingAnchor constraintEqualToAnchor:self.cardView.leadingAnchor constant:16],
         [container.trailingAnchor constraintEqualToAnchor:self.cardView.trailingAnchor constant:-16],
         [container.bottomAnchor constraintEqualToAnchor:self.cardView.bottomAnchor constant:-12],
@@ -343,7 +389,7 @@ static const void *CommentInfoOverlayAssociationKey = &CommentInfoOverlayAssocia
 {
     NSString *kind = [payload[@"kind"] isKindOfClass:[NSString class]] ? payload[@"kind"] : @"comment";
     NSString *title = [kind isEqualToString:@"revision"] ? @"修订" : @"批注";
-    [self.backButton setTitle:title forState:UIControlStateNormal];
+    self.headerTitle.text = title;
     [self.cardsStack.arrangedSubviews makeObjectsPerformSelector:@selector(removeFromSuperview)];
     NSArray *comments = [payload[@"comments"] isKindOfClass:[NSArray class]] ? payload[@"comments"] : @[payload];
     for (id item in comments) {
@@ -398,24 +444,26 @@ static const void *CommentInfoOverlayAssociationKey = &CommentInfoOverlayAssocia
     self.view.backgroundColor = UIColor.whiteColor;
     self.view.accessibilityIdentifier = @"writerCommentListSheet";
 
+    UIButton *back = WriterCommentBackButton(self, @selector(closeTapped));
     UILabel *title = [[UILabel alloc] init];
     title.translatesAutoresizingMaskIntoConstraints = NO;
     title.text = @"批注";
-    title.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
-    title.textColor = [UIColor colorWithRed:0x1F / 255.0 green:0x23 / 255.0 blue:0x29 / 255.0 alpha:1];
-    title.textAlignment = NSTextAlignmentCenter;
-
-    WriterAICloseButton *close = [WriterAICloseButton closeButtonWithTarget:self action:@selector(closeTapped)];
+    title.font = [UIFont systemFontOfSize:16 weight:UIFontWeightRegular];
+    title.textColor = WriterCommentTitleColor();
+    title.textAlignment = NSTextAlignmentLeft;
+    UIView *divider = [[UIView alloc] initWithFrame:CGRectZero];
+    divider.translatesAutoresizingMaskIntoConstraints = NO;
+    divider.backgroundColor = [UIColor colorWithRed:0xA2 / 255.0 green:0xA9 / 255.0 blue:0xB2 / 255.0 alpha:1];
 
     self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
-    self.tableView.separatorInset = UIEdgeInsetsMake(0, 16, 0, 16);
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.rowHeight = UITableViewAutomaticDimension;
-    self.tableView.estimatedRowHeight = 72.0;
+    self.tableView.estimatedRowHeight = 108.0;
     self.tableView.backgroundColor = UIColor.whiteColor;
-    self.tableView.separatorColor = [UIColor colorWithWhite:0 alpha:0.08];
+    self.tableView.contentInset = UIEdgeInsetsMake(10, 0, 16, 0);
 
     self.emptyLabel = [[UILabel alloc] init];
     self.emptyLabel.translatesAutoresizingMaskIntoConstraints = NO;
@@ -425,18 +473,26 @@ static const void *CommentInfoOverlayAssociationKey = &CommentInfoOverlayAssocia
     self.emptyLabel.textAlignment = NSTextAlignmentCenter;
     self.emptyLabel.hidden = self.comments.count > 0;
 
+    [self.view addSubview:back];
     [self.view addSubview:title];
-    [self.view addSubview:close];
+    [self.view addSubview:divider];
     [self.view addSubview:self.tableView];
     [self.view addSubview:self.emptyLabel];
 
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [title.topAnchor constraintEqualToAnchor:safe.topAnchor constant:16],
-        [title.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-        [close.centerYAnchor constraintEqualToAnchor:title.centerYAnchor],
-        [close.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-12],
-        [self.tableView.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:12],
+        [back.topAnchor constraintEqualToAnchor:safe.topAnchor],
+        [back.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:8],
+        [back.widthAnchor constraintEqualToConstant:32],
+        [back.heightAnchor constraintEqualToConstant:42],
+        [title.leadingAnchor constraintEqualToAnchor:back.trailingAnchor],
+        [title.trailingAnchor constraintLessThanOrEqualToAnchor:self.view.trailingAnchor constant:-16],
+        [title.centerYAnchor constraintEqualToAnchor:back.centerYAnchor],
+        [divider.topAnchor constraintEqualToAnchor:back.bottomAnchor],
+        [divider.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [divider.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [divider.heightAnchor constraintEqualToConstant:1.0 / UIScreen.mainScreen.scale],
+        [self.tableView.topAnchor constraintEqualToAnchor:divider.bottomAnchor],
         [self.tableView.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
         [self.tableView.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor],
         [self.tableView.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor],
@@ -459,23 +515,47 @@ static const void *CommentInfoOverlayAssociationKey = &CommentInfoOverlayAssocia
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
 {
-    static NSString *const cellId = @"CommentCell";
+    static NSString *const cellId = @"CommentCardCell";
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:cellId];
     if (cell == nil) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:cellId];
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cellId];
+        cell.backgroundColor = UIColor.clearColor;
+        cell.contentView.backgroundColor = UIColor.clearColor;
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
     }
+    UIView *oldCard = [cell.contentView viewWithTag:7001];
+    [oldCard removeFromSuperview];
     WriterCommentListItem *item = self.comments[indexPath.row];
-    cell.backgroundColor = UIColor.whiteColor;
-    cell.textLabel.numberOfLines = 2;
-    cell.textLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
-    cell.textLabel.textColor = [UIColor colorWithRed:0x1F / 255.0 green:0x23 / 255.0 blue:0x29 / 255.0 alpha:1];
-    cell.textLabel.text = item.author.length > 0 ? item.author : @"批注";
-    cell.detailTextLabel.numberOfLines = 3;
-    cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.35 alpha:1];
-    cell.detailTextLabel.font = [UIFont systemFontOfSize:14];
-    cell.detailTextLabel.text = item.text.length > 0 ? item.text : @"(无内容)";
-    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-    cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+    NSMutableDictionary *payload = [NSMutableDictionary dictionary];
+    payload[@"id"] = item.commentId ?: @"";
+    payload[@"author"] = item.author ?: @"";
+    payload[@"text"] = item.text ?: @"";
+    payload[@"dateTime"] = item.dateTime ?: @"";
+    payload[@"isOwnAuthor"] = @(item.canEdit);
+    payload[@"isPresentation"] = @(item.isPresentation);
+    __weak CommentListSheetController *weakSelf = self;
+    void (^performAction)(BOOL) = ^(BOOL remove) {
+        CommentListSheetController *sheet = weakSelf;
+        [sheet dismissViewControllerAnimated:YES completion:^{
+            [sheet.actionDelegate commentListSheetDidRequestAction:item remove:remove];
+        }];
+    };
+    NSURL *support = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    UIImage *avatar = [UIImage imageWithContentsOfFile:[[support URLByAppendingPathComponent:@"ai_profile_avatar.jpg"] path]] ?: [AppIcons iconNamed:@"avatar"];
+    CommentInfoCardView *card = [[CommentInfoCardView alloc] initWithComment:payload
+        ownAuthorName:iosSettingsUserName()
+        avatar:avatar
+        canEdit:item.canEdit
+        onEdit:^(NSString *commentId, NSString *text) { performAction(NO); }
+        onDelete:^(NSString *commentId, NSString *text) { performAction(YES); }];
+    card.tag = 7001;
+    [cell.contentView addSubview:card];
+    [NSLayoutConstraint activateConstraints:@[
+        [card.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:5],
+        [card.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-5],
+        [card.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:16],
+        [card.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-16],
+    ]];
     return cell;
 }
 

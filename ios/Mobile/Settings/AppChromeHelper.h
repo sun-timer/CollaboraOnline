@@ -32,6 +32,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Tint used by the secondary back chevron (#000000 at 90%, Figma stroke black/opacity 0.9).
 + (UIColor *)secondaryBackChevronColor;
 
+/// Unified dialog close button (16pt CardCloseX, #1F1F1F). Caller supplies size constraints.
++ (UIButton *)dialogCloseButtonWithTarget:(id)target action:(SEL)action;
+
 @end
 
 NS_ASSUME_NONNULL_END

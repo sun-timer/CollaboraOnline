@@ -6,6 +6,7 @@ class MobileAiOperationDialog {
 	private readonly taskType: string;
 	private readonly controller: WriterAiController;
 	private readonly sheet: MobileAiSheet;
+	private readonly baseTitle: string;
 	private readonly layout: MobileAiTaskDialogControls;
 	private readonly requirement?: HTMLTextAreaElement;
 	private readonly styleSelect?: HTMLSelectElement;
@@ -34,12 +35,13 @@ class MobileAiOperationDialog {
 		const generateLabel =
 			taskType === 'text_extract'
 				? '提取文字'
-				: taskType === 'continue'
+				: taskType === 'continue' || (this.iosWord && taskType === 'outline')
 					? '开始生成'
 					: '生成';
 		this.layout = MobileAiTaskDialogLayout.create({ generateLabel });
+		this.baseTitle = entry?.label || 'AI 文案处理';
 		this.sheet = new MobileAiSheet({
-			title: entry?.label || 'AI 文案处理',
+			title: this.baseTitle,
 			presentation: 'writer',
 			taskType,
 			onClose: () => this.dispose(),
@@ -114,6 +116,7 @@ class MobileAiOperationDialog {
 					?.label || '通用文档',
 				() => this.openOutlineTypeSelect(),
 			);
+			if (this.iosWord) typeCard.dataset.iosAiPicker = '';
 			typeCard.setAttribute('aria-expanded', 'false');
 			this.outlineTypeValue = typeCard.querySelector(
 				'.mobile-ai-task-dialog__picker-card-value',
@@ -460,6 +463,9 @@ class MobileAiOperationDialog {
 		);
 		const active = state.state === 'loading' || state.state === 'streaming' || this.requestPending;
 		const ready = state.state === 'ready' && !!state.preview;
+		if ((window as any).ThisIsTheiOSApp) {
+			this.sheet.setTitle(active ? this.baseTitle + '中...' : this.baseTitle);
+		}
 		if (ready || state.state === 'inserting') {
 			this.layout.setStage('result');
 		} else if (active) {
@@ -483,7 +489,7 @@ class MobileAiOperationDialog {
 				? state.state === 'streaming'
 					? 'AI 正在输出…'
 					: 'AI 正在生成…'
-				: ready
+				: ready && !(window as any).ThisIsTheiOSApp
 					? '生成完成'
 					: '');
 	}

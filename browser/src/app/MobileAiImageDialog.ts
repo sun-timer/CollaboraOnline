@@ -5,6 +5,7 @@ class MobileAiImageDialog {
 	private readonly content = document.createElement('div');
 	private readonly card = document.createElement('div');
 	private readonly description = document.createElement('textarea');
+	private readonly ratioButton = document.createElement('button');
 	private readonly ratio = document.createElement('select');
 	private readonly gallery = document.createElement('div');
 	private readonly fullPreview = document.createElement('div');
@@ -37,14 +38,39 @@ class MobileAiImageDialog {
 		this.content.className = 'mobile-ai-image-design';
 		this.card.className = 'mobile-ai-image-card';
 		this.description.className = 'mobile-ai-image-prompt';
-		this.description.placeholder = '描述你想生成的图片';
+		this.description.placeholder = (window as any).ThisIsTheiOSApp ? '请输入图片的引导词' : '描述你想生成的图片';
 		this.description.setAttribute('aria-label','图片描述');
 		this.card.appendChild(this.description);
 		const ratioLabel = document.createElement('label'); ratioLabel.className = 'mobile-ai-image-ratio';
 		ratioLabel.appendChild(document.createTextNode('比例'));
 		for (const value of ['9:16','1:1','16:9']) { const option=document.createElement('option');option.value=value;option.textContent=value;this.ratio.appendChild(option); }
 		this.ratio.setAttribute('aria-label','图片比例'); ratioLabel.appendChild(this.ratio);
-		this.card.appendChild(ratioLabel);
+		if ((window as any).ThisIsTheiOSApp) {
+			const button = this.ratioButton;
+			button.type = 'button';
+			button.className = 'mobile-ai-image-ratio';
+			button.dataset.iosRatio = '';
+			button.setAttribute('aria-label', '图片比例');
+			button.setAttribute('aria-haspopup', 'listbox');
+			button.setAttribute('aria-expanded', 'false');
+			const value = document.createElement('span');
+			value.textContent = this.ratio.value;
+			button.setAttribute('aria-description', this.ratio.value);
+			button.append('比例', value);
+			button.onclick = () => MobileAiWaiDropdown.toggle({
+				anchor: button,
+				labels: Array.from(this.ratio.options, option => option.value),
+				selectedIndex: this.ratio.selectedIndex,
+				onPick: (index, label) => {
+					this.ratio.selectedIndex = index;
+					value.textContent = label;
+					button.setAttribute('aria-description', label);
+				},
+			});
+			this.card.appendChild(button);
+		} else {
+			this.card.appendChild(ratioLabel);
+		}
 		this.gallery.className = 'mobile-ai-image-gallery'; this.card.appendChild(this.gallery);
 		this.content.appendChild(this.card);
 		this.fullPreview.className = 'mobile-ai-image-full';
@@ -70,7 +96,9 @@ class MobileAiImageDialog {
 
 	open(): void {this.sheet.open();this.render();}
 	close(): void {this.sheet.close();this.dispose();}
-	private dispose(): void {if(this.disposed)return;this.disposed=true;if(this.requestId)this.bridge.cancel(this.requestId);if(this.resultRequestId)this.bridge.cancel(this.resultRequestId);this.resultRequestId='';this.requestId='';this.unsubscribe();}
+	private dispose(): void {if(this.disposed)return;this.disposed=true;
+		if (this.ratioButton.getAttribute('aria-expanded') === 'true') MobileAiWaiDropdown.dismiss();
+		if(this.requestId)this.bridge.cancel(this.requestId);if(this.resultRequestId)this.bridge.cancel(this.resultRequestId);this.resultRequestId='';this.requestId='';this.unsubscribe();}
 	private generate(): void {
 		const payload=MobileAiImageDialog.buildPayload(this.description.value,this.ratio.value);
 		if(!payload.selection){this.status.textContent='请输入图片描述';return;}
@@ -113,7 +141,7 @@ class MobileAiImageDialog {
 		if(ready)this.fullImage.src='data:image/png;base64,'+this.images[this.selected];
 		this.pages.replaceChildren();this.images.forEach((_value,index)=>{const dot=document.createElement('button');dot.type='button';dot.className='mobile-ai-image-page-dot';dot.setAttribute('aria-label','第 '+(index+1)+' 张');dot.setAttribute('aria-pressed',String(index===this.selected));dot.onclick=()=>{this.selected=index;this.render();};this.pages.appendChild(dot);});
 		this.generateButton.hidden=ready||busy;this.stopButton.hidden=!busy;this.regenerateButton.hidden=!ready||busy;this.insertButton.hidden=!ready||!this.enlarged;
-		this.description.disabled=busy;this.ratio.disabled=busy;this.sheet.root.classList.toggle('mobile-ai-image-enlarged',this.enlarged);
+		this.description.disabled=busy;this.ratio.disabled=this.ratioButton.disabled=busy;this.sheet.root.classList.toggle('mobile-ai-image-enlarged',this.enlarged);
 	}
 }
 

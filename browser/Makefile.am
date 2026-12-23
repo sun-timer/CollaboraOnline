@@ -284,6 +284,7 @@ COOL_JS_LST =\
 	src/app/MobileAiArticleGenerateDialog.ts \
 	src/app/MobileAiAssistantPanel.ts \
 	src/app/MobileAiOperationIcons.ts \
+	$(if $(filter true,$(ENABLE_IOSAPP)),src/app/FormatBatchProcessor.ts src/app/MobileAiFormatBatchDialog.ts) \
 	src/app/MobileAiOperationSheet.ts \
 	src/app/MobileAiOperationDialog.ts \
 	src/app/MobileAiImageDialog.ts \

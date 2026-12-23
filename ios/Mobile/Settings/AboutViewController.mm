@@ -99,8 +99,8 @@ static UIColor *AboutCardColor(void) {
         [logoPlate.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
         [logoPlate.widthAnchor constraintEqualToConstant:100],
         [logoPlate.heightAnchor constraintEqualToConstant:100],
-        [logo.widthAnchor constraintEqualToConstant:62],
-        [logo.heightAnchor constraintEqualToConstant:62],
+        [logo.widthAnchor constraintEqualToConstant:86],
+        [logo.heightAnchor constraintEqualToConstant:86],
         [logo.centerXAnchor constraintEqualToAnchor:logoPlate.centerXAnchor],
         [logo.centerYAnchor constraintEqualToAnchor:logoPlate.centerYAnchor],
         [appName.topAnchor constraintEqualToAnchor:logoPlate.bottomAnchor constant:23],
@@ -185,7 +185,7 @@ static UIColor *AboutCardColor(void) {
 
     // 设计稿是一枚细箭头图标，不是「›」字形
     UIImageView *chevron = [[UIImageView alloc] initWithImage:
-        [AISettingsDrawerIcons iconNamed:@"chevron-right" size:16]];
+        [AISettingsDrawerIcons iconNamed:@"chevron-right" size:24]];
     chevron.translatesAutoresizingMaskIntoConstraints = NO;
     chevron.userInteractionEnabled = NO;
     [card addSubview:chevron];
@@ -195,8 +195,8 @@ static UIColor *AboutCardColor(void) {
         [label.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
         [chevron.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-12],
         [chevron.centerYAnchor constraintEqualToAnchor:card.centerYAnchor],
-        [chevron.widthAnchor constraintEqualToConstant:16],
-        [chevron.heightAnchor constraintEqualToConstant:16],
+        [chevron.widthAnchor constraintEqualToConstant:24],
+        [chevron.heightAnchor constraintEqualToConstant:24],
         nil];
     if (detail != nil) {
         [constraints addObjectsFromArray:@[

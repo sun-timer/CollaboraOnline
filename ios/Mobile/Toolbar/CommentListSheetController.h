@@ -14,9 +14,13 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) NSString *author;
 @property (nonatomic, copy) NSString *text;
 @property (nonatomic, copy) NSString *dateTime;
+@property (nonatomic) BOOL canEdit;
+@property (nonatomic) BOOL isPresentation;
+@property (nonatomic) int documentId;
 @end
 
 @protocol CommentListSheetControllerDelegate <NSObject>
+- (void)commentListSheetDidRequestAction:(WriterCommentListItem *)item remove:(BOOL)remove;
 - (void)commentListSheetDidSelectCommentId:(NSString *)commentId;
 @end
 

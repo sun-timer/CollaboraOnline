@@ -141,6 +141,12 @@ const MOBILE_AI_LOGO_SVG =
 	'<path fill="none" stroke="#ec5d1f" stroke-width="3.2" d="M31.94,48.998H62.98"/>' +
 	'</svg>';
 
+/** iOS dialog close icon: 16pt, 2.2pt round stroke, matching CardCloseX. */
+const MOBILE_AI_IOS_CLOSE_SVG =
+	'<svg viewBox="0 0 16 16" width="16" height="16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+	'<path d="M1.6 1.6L14.4 14.4M14.4 1.6L1.6 14.4" fill="none" stroke="#1f1f1f" stroke-width="2.2" stroke-linecap="round"/>' +
+	'</svg>';
+
 /** Android lolib_ic_dialog_close (viewport 48). */
 const MOBILE_AI_CLOSE_SVG =
 	'<svg viewBox="0 0 48 48" width="24" height="24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
@@ -276,7 +282,7 @@ class MobileAiSheet {
 		this.closeButton = document.createElement('button');
 		this.closeButton.type = 'button';
 		this.closeButton.className = 'mobile-ai-sheet-close';
-		this.closeButton.innerHTML = MOBILE_AI_CLOSE_SVG;
+		this.closeButton.innerHTML = this.defaultCloseSvg();
 		this.closeButton.setAttribute('aria-label', '关闭');
 		this.closeButton.tabIndex = -1;
 		this.closeButton.onclick = () => this.close();
@@ -313,6 +319,12 @@ class MobileAiSheet {
 		}
 	}
 
+	private defaultCloseSvg(): string {
+		return (window as any).ThisIsTheiOSApp
+			? MOBILE_AI_IOS_CLOSE_SVG
+			: MOBILE_AI_CLOSE_SVG;
+	}
+
 	setTitle(title: string): void {
 		this.title.textContent = title;
 	}
@@ -327,7 +339,7 @@ class MobileAiSheet {
 		}
 		this.closeButton.innerHTML = enabled
 			? MobileAiOperationIcons.impressCloseSvg()
-			: MOBILE_AI_CLOSE_SVG;
+			: this.defaultCloseSvg();
 	}
 
 	setBody(content: HTMLElement): void {

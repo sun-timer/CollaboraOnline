@@ -168,3 +168,101 @@ test('iOS assistant restores the full send asset after stopping and Android reta
 	panel.updateSendIcon(false);
 	assert.ok(panel.sendButton.querySelector('svg path'));
 });
+
+test('iOS grid switch ignores previous UNO state until the requested value arrives', t => {
+	const { ctx, sent } = setup(t, ['CalcEditorFormat', 'CalcEditorPanel']);
+	let gridState = true;
+	ctx.window.app.map.stateChangeHandler.getItemValue = command =>
+		command === '.uno:ToggleSheetGrid' ? gridState : undefined;
+	const panel = Object.assign(Object.create(ctx.CalcEditorPanel.prototype), {
+		colorOverrides: {}, numberFormatPending: true, calcToggleState: {}, gridPendingUntil: 0,
+		sendUno: cmd => sent.push(cmd),
+	});
+	panel.syncToggleStateFromDocument();
+	panel.createGridLinesSwitchRow({ label: '显示网格线', unocmd: '.uno:ToggleSheetGrid' }).click();
+	panel.syncToggleStateFromDocument();
+	assert.equal(panel.calcToggleState['grid-lines'], false);
+	gridState = false;
+	panel.syncToggleStateFromDocument();
+	assert.equal(panel.gridPendingUntil, 0);
+	gridState = true;
+	panel.syncToggleStateFromDocument();
+	assert.equal(panel.calcToggleState['grid-lines'], true);
+	assert.deepEqual(sent, ['.uno:ToggleSheetGrid']);
+});
+
+test('image ratio list opens above its button and reports the selected ratio', t => {
+	const { ctx, document } = setup(t, ['MobileAiWaiDropdown']);
+	const anchor = document.createElement('button');
+	anchor.dataset.iosRatio = '';
+	anchor.getBoundingClientRect = () => ({ top: 400, bottom: 430, left: 32, width: 120 });
+	let picked;
+	ctx.MobileAiWaiDropdown.show({
+		anchor, labels: ['9:16', '1:1', '16:9'], selectedIndex: 1,
+		onPick: (_, value) => { picked = value; },
+	});
+	const list = document.querySelector('[role=listbox]');
+	assert.equal(list.style.transform, 'translateY(-100%)');
+	assert.equal(list.querySelector('[aria-selected=true]').textContent, '1:1');
+	list.lastElementChild.click();
+	assert.equal(picked, '16:9');
+	assert.equal(anchor.getAttribute('aria-expanded'), 'false');
+	assert.equal(list.isConnected, false);
+});
+
+test('iOS comment list actions recheck author, text, edit permission and resolved state', t => {
+	const { ctx } = setup(t, ['MobileWriterComments']);
+	const data = { id: '7', author: 'Alice', text: 'Test' };
+	const comment = { sectionProperties: { data } };
+	const actions = [];
+	const section = {
+		getComment: id => id === data.id ? comment : null,
+		modify: c => actions.push(['edit', c.sectionProperties.data.id]),
+		remove: id => actions.push(['delete', id]),
+	};
+	let editable = true;
+	ctx.app = {
+		map: { getViewName: () => 'Alice', isEditMode: () => editable },
+		isCommentEditingAllowed: () => true, CSections: { CommentList: { name: 'list' } },
+		sectionContainer: { getSectionWithName: () => section },
+	};
+	const act = ctx.MobileWriterComments.performListAction;
+	assert.equal(act('7', 'Test', false), true);
+	assert.equal(act('7', 'stale', true), false);
+	data.author = 'Bob';
+	assert.equal(act('7', 'Test', true), false);
+	data.author = 'Alice';
+	data.resolved = true;
+	assert.equal(act('7', 'Test', true), false);
+	data.resolved = false;
+	editable = false;
+	assert.equal(act('7', 'Test', true), false);
+	editable = true;
+	assert.equal(act('7', 'Test', true), true);
+	assert.deepEqual(actions, [['edit', '7'], ['delete', '7']]);
+});
+
+test('iOS translation keeps language picks on swap and hides the completion line', t => {
+	const { ctx, document } = setup(t, ['MobileAiTaskDialogLayout', 'MobileAiWaiDropdown', 'MobileAiTranslateDialog']);
+	ctx.MobileAiSheet = class { setBody(body) { document.body.appendChild(body); } open() {} };
+	ctx.WriterAiCatalog = { DEFAULT_SOURCE_LANGUAGE: 'auto', DEFAULT_TARGET_LANGUAGE: 'zh', TRANSLATE_LANGUAGES: ['auto', 'zh', 'en'] };
+	const state = { state: 'idle', preview: '' };
+	ctx.WriterAiController = { getInstance: () => ({ subscribe() {}, resetPreview() {}, getState: () => state }) };
+	ctx.MobileAiBridge = { getInstance: () => ({ getSelectedText: () => 'hello', getSelectedTextAsync: async () => 'hello' }) };
+	ctx.MobileAiResultRenderer = { renderInto() {} };
+	const dialog = new ctx.MobileAiTranslateDialog();
+	dialog.open();
+	const source = document.querySelector('[aria-label="源语言"]');
+	const target = document.querySelector('[aria-label="目标语言"]');
+	assert.equal(source.textContent, '自动识别');
+	source.click();
+	document.querySelector('[role=listbox]').lastElementChild.click();
+	document.querySelector('[aria-label="交换"]').click();
+	assert.equal(source.textContent, '中文');
+	assert.equal(target.textContent, 'English');
+	state.state = 'ready';
+	state.preview = '你好';
+	dialog.render();
+	assert.equal(dialog.layout.status.textContent, '');
+	assert.equal(dialog.resultPlaceholder.hidden, true);
+});

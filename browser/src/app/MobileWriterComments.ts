@@ -383,10 +383,37 @@ class MobileWriterComments {
 		(window as any).postMobileMessage('COMMENTCOUNT n=' + count);
 	}
 
+	private static editableListComment(id: string, text: string): any {
+		if (!MobileWriterComments.isIOs() || !app.map?.isEditMode() ||
+			!app.isCommentEditingAllowed() || !app.sectionContainer) return null;
+		const section = app.sectionContainer.getSectionWithName(app.CSections.CommentList.name) as any;
+		const comment = section?.getComment?.(id) || section?.sectionProperties?.commentList?.find(
+			(item: any) => String(item.sectionProperties?.data?.id) === id,
+		);
+		const data = comment?.sectionProperties?.data;
+		const author = app.map.getViewName?.(app.map._docLayer?._viewId);
+		return data && author && data.author === author && String(data.id) === id &&
+			id !== 'new' && !data.trackchange && data.resolved !== true &&
+			data.resolved !== 'true' && data.text === text ? comment : null;
+	}
+
+	static performListAction(id: string, text: string, remove: boolean): boolean {
+		const comment = MobileWriterComments.editableListComment(id, text);
+		if (!comment) return false;
+		const section = app.sectionContainer.getSectionWithName(app.CSections.CommentList.name) as any;
+		if (remove) section.remove(comment.sectionProperties.data.id);
+		else section.modify(comment);
+		return true;
+	}
+
 	static fetchCommentsJson(): string {
-		return JSON.stringify({
-			comments: MobileWriterComments.collectWriterComments(),
-		});
+		const comments = MobileWriterComments.collectWriterComments();
+		if (MobileWriterComments.isIOs()) {
+			for (const item of comments) {
+				item.canEdit = !!MobileWriterComments.editableListComment(item.id, item.text);
+			}
+		}
+		return JSON.stringify({ comments });
 	}
 
 	static navigateToComment(id: string): boolean {
@@ -459,6 +486,9 @@ class MobileWriterComments {
 
 if (typeof window !== 'undefined') {
 	(window as any).MobileWriterComments = MobileWriterComments;
+	if (MobileWriterComments.isIOs()) {
+		(window as any).__coolCommentListAction = MobileWriterComments.performListAction;
+	}
 	(window as any).__coolFetchWriterComments = () => MobileWriterComments.fetchCommentsJson();
 	(window as any).__coolNavigateWriterComment = (id: string) =>
 		MobileWriterComments.navigateToComment(id);

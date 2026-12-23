@@ -421,6 +421,17 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
                                                            blue:242.0 / 255.0
                                                           alpha:1.0];
     [self.view addSubview:topToolbarContainer];
+    UIView *statusBarBackground = [[UIView alloc] init];
+    statusBarBackground.translatesAutoresizingMaskIntoConstraints = NO;
+    statusBarBackground.userInteractionEnabled = NO;
+    statusBarBackground.backgroundColor = topToolbarContainer.backgroundColor;
+    [self.view insertSubview:statusBarBackground belowSubview:topToolbarContainer];
+    [NSLayoutConstraint activateConstraints:@[
+        [statusBarBackground.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [statusBarBackground.bottomAnchor constraintEqualToAnchor:topToolbarContainer.topAnchor],
+        [statusBarBackground.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [statusBarBackground.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+    ]];
 
     bottomToolbarContainer = [[UIView alloc] init];
     bottomToolbarContainer.translatesAutoresizingMaskIntoConstraints = NO;
@@ -984,6 +995,8 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     BOOL hidden = assistantVisible && self.view.bounds.size.width > self.view.bounds.size.height;
     BOOL hideToolbar = hidden || editorPanelVisible;
     bottomToolbarContainer.hidden = hideToolbar;
+    // The replacement web sheet supplies its own safe-area padding.
+    self.view.keyboardLayoutGuide.usesBottomSafeArea = !editorPanelVisible;
     // Hidden views retain their Auto Layout space. Let the WebView extend to
     // the keyboard guide while a function sheet replaces the native toolbar.
     id bottomItem = hideToolbar ? (id)self.view.keyboardLayoutGuide : bottomToolbarContainer;
@@ -3130,9 +3143,20 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     }
     // ["name"] -> "name": a JSON string literal that is safe to embed in JS.
     NSString *literal = [encodedArray substringWithRange:NSMakeRange(1, encodedArray.length - 2)];
+    NSURL *support = [[[NSFileManager defaultManager] URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+    UIImage *avatar = [UIImage imageWithContentsOfFile:[[support URLByAppendingPathComponent:@"ai_profile_avatar.jpg"] path]] ?: [AppIcons iconNamed:@"avatar"];
+    NSString *avatarData = @"";
+    if (avatar) {
+        UIGraphicsBeginImageContextWithOptions(CGSizeMake(80, 80), NO, 1);
+        [avatar drawInRect:CGRectMake(0, 0, 80, 80)];
+        UIImage *thumbnail = UIGraphicsGetImageFromCurrentImageContext();
+        UIGraphicsEndImageContext();
+        NSData *png = UIImagePNGRepresentation(thumbnail);
+        if (png) avatarData = [@"data:image/png;base64," stringByAppendingString:[png base64EncodedStringWithOptions:0]];
+    }
     NSString *script = [NSString stringWithFormat:
-        @"(function(){if(typeof window.__coolRegisterOwnCommentAuthorAlias==='function'){window.__coolRegisterOwnCommentAuthorAlias(%@);}window.__coolIOSUserName=%@;var id=window.app&&app.map&&app.map._docLayer?app.map._docLayer._viewId:null;return Number.isInteger(id)?id:-1;})();",
-        literal, literal];
+        @"(function(){if(typeof window.__coolRegisterOwnCommentAuthorAlias==='function'){window.__coolRegisterOwnCommentAuthorAlias(%@);}window.__coolIOSUserName=%@;window.__coolIOSUserAvatar='%@';var id=window.app&&app.map&&app.map._docLayer?app.map._docLayer._viewId:null;return Number.isInteger(id)?id:-1;})();",
+        literal, literal, avatarData];
     WKWebView *targetWebView = self.webView;
     __weak DocumentViewController *weakSelf = self;
     [targetWebView evaluateJavaScript:script completionHandler:^(id result, NSError *error) {
@@ -4165,6 +4189,7 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
         if (itemId.length == 0 || [itemId isEqualToString:@"new"]) continue;
         NSMutableDictionary *normalized = [item mutableCopy];
         normalized[@"kind"] = kind;
+        normalized[@"isPresentation"] = @([nativeDocumentType isEqualToString:@"presentation"]);
         [validComments addObject:normalized];
     }
     if (validComments.count == 0) return;
@@ -4291,6 +4316,9 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
         }
         NSDictionary *dict = (NSDictionary *)entry;
         WriterCommentListItem *item = [[WriterCommentListItem alloc] init];
+        item.canEdit = nativeEditMode && [dict[@"canEdit"] isEqual:@YES];
+        item.isPresentation = [nativeDocumentType isEqualToString:@"presentation"];
+        item.documentId = self.document ? self.document->appDocId : 0;
         item.commentId = [dict[@"id"] isKindOfClass:[NSString class]] ? dict[@"id"] : @"";
         item.author = [dict[@"author"] isKindOfClass:[NSString class]] ? dict[@"author"] : @"";
         item.text = [dict[@"text"] isKindOfClass:[NSString class]] ? dict[@"text"] : @"";
@@ -4305,6 +4333,18 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
 - (void)presentWriterCommentList:(NSArray<WriterCommentListItem *> *)comments
 {
     [CommentListSheetController presentFrom:self comments:comments delegate:self];
+}
+
+- (void)commentListSheetDidRequestAction:(WriterCommentListItem *)item remove:(BOOL)remove
+{
+    if (!item.canEdit || !nativeEditMode || !documentReady || isClosing ||
+        !self.document || self.document->appDocId != item.documentId) return;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:@[item.commentId, item.text, @(remove)]
+                                                   options:0 error:nil];
+    if (!data) return;
+    NSString *args = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    [self sendToolbarJavaScript:[NSString stringWithFormat:
+        @"window.__coolCommentListAction?.apply(null, %@)", args]];
 }
 
 - (void)commentListSheetDidSelectCommentId:(NSString *)commentId
@@ -4615,6 +4655,7 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
             command, result.success, result.enabled, result.changed, result.message);
         if (result.changed > 0) [owner->topToolbarController recordUndoableNativeEdit:@"impress_shape_format"];
         NSDictionary *reply = @{@"command":command, @"success":@(result.success), @"enabled":@(result.enabled),
+            @"color":[command isEqualToString:@".uno:Color"] ? payload[@"color"] : NSNull.null,
             @"selectionId":selectionId,
             @"viewId":payload[@"viewId"], @"part":payload[@"part"], @"documentSessionId":session,
             @"message":[NSString stringWithUTF8String:result.message]};
@@ -4626,7 +4667,7 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
              "m._docLayer._viewId!==r.viewId||m._docLayer._selectedPart!==r.part)return;"
              "if(window.ImpressCharacterStateBridge){var accepted=ImpressCharacterStateBridge.onFormatResult(r);"
              "if(r.selectionId&&accepted===false)return;}"
-             "if(r.success)m.fire('commandstatechanged',{commandName:r.command,state:String(r.enabled)});"
+             "if(r.success)m.fire('commandstatechanged',{commandName:r.command,state:String(r.color ?? r.enabled)});"
              "else if(r.message)m.uiManager.showSnackbar(r.message);})(%@);", json]];
     }];
 }
@@ -5062,6 +5103,11 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
     picker.shouldShowFileExtensions = YES;
     documentPickerOpeningDocument = YES;
     [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)documentTabsSheetDidRequestCloseCurrent
+{
+    [self topToolbarDidPressClose];
 }
 
 - (void)documentTabsSheetDidChangeDocumentList

@@ -161,6 +161,10 @@ NSString *app_text_direction;
     if (!app_locale || ![app_locale length])
         app_locale = [[NSLocale preferredLanguages] firstObject];
 
+    // Match iOS script tags to the bundled LibreOffice zh_CN / zh_TW catalogs.
+    if ([app_locale hasPrefix:@"zh-Hans"]) app_locale = @"zh-CN";
+    else if ([app_locale hasPrefix:@"zh-Hant"]) app_locale = @"zh-TW";
+
     if (LangUtil::isRtlLanguage(std::string([app_locale UTF8String])))
         app_text_direction = @"rtl";
     else

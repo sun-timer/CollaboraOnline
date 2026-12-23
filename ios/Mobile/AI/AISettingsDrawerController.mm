@@ -227,11 +227,15 @@ shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherG
     self.nameLabel.translatesAutoresizingMaskIntoConstraints = NO;
     self.nameLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
     self.nameLabel.textColor = AIDrawerColorTextPrimary();
+    self.nameLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    self.nameLabel.numberOfLines = 1;
+    [self.nameLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
+                                                   forAxis:UILayoutConstraintAxisHorizontal];
     [profile addSubview:self.nameLabel];
 
     self.profileEditButton = [UIButton buttonWithType:UIButtonTypeCustom];
     self.profileEditButton.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.profileEditButton setImage:[AISettingsDrawerIcons iconNamed:@"profile-edit" size:14]
+    [self.profileEditButton setImage:[AISettingsDrawerIcons iconNamed:@"profile-edit" size:20]
                             forState:UIControlStateNormal];
     self.profileEditButton.tintColor = AIDrawerColorTextPrimary();
     self.profileEditButton.accessibilityLabel = @"编辑昵称";
@@ -372,6 +376,7 @@ shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherG
         [self.avatarView.widthAnchor constraintEqualToConstant:40],
         [self.avatarView.heightAnchor constraintEqualToConstant:40],
         [self.nameLabel.leadingAnchor constraintEqualToAnchor:self.avatarView.trailingAnchor constant:8],
+        [self.nameLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.profileEditButton.leadingAnchor constant:-8],
         [self.nameLabel.centerYAnchor constraintEqualToAnchor:self.avatarView.centerYAnchor],
         [self.profileEditButton.trailingAnchor constraintEqualToAnchor:profile.trailingAnchor constant:-20],
         [self.profileEditButton.centerYAnchor constraintEqualToAnchor:self.avatarView.centerYAnchor],

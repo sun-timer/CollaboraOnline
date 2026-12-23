@@ -10,6 +10,7 @@ class WriterEditorCommentDialog {
 	private readonly controller: WriterEditorController;
 	private readonly input: HTMLTextAreaElement;
 	private authorNameEl!: HTMLSpanElement;
+	private avatarEl!: HTMLSpanElement;
 
 	private readonly onInserted?: () => void;
 
@@ -61,6 +62,13 @@ class WriterEditorCommentDialog {
 	open(): void {
 		this.input.value = '';
 		this.authorNameEl.textContent = this.resolveAuthorName();
+		const avatar = (window as any).__coolIOSUserAvatar;
+		if ((window as any).ThisIsTheiOSApp && typeof avatar === 'string' && avatar.startsWith('data:image/')) {
+			const image = document.createElement('img');
+			image.src = avatar;
+			image.alt = '';
+			this.avatarEl.replaceChildren(image);
+		}
 		this.subpage.open();
 		this.input.focus();
 	}
@@ -86,6 +94,7 @@ class WriterEditorCommentDialog {
 		row.className = 'writer-comment-author';
 
 		const avatar = document.createElement('span');
+		this.avatarEl = avatar;
 		avatar.className = 'writer-comment-author__avatar';
 		const icon = WriterEditorIcons.get('comment');
 		if (icon) {

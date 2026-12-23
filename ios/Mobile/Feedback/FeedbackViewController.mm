@@ -605,10 +605,13 @@ static NSString *feedbackTruncateToCodePoints(NSString *string, NSUInteger maxPo
         // 缩略图右上角给一个可见的删除按钮（长按是隐藏操作，用户找不到）
         UIButton *remove = [UIButton buttonWithType:UIButtonTypeCustom];
         remove.translatesAutoresizingMaskIntoConstraints = NO;
-        remove.backgroundColor = [UIColor colorWithWhite:0 alpha:0.45];
-        remove.layer.cornerRadius = 9;
+        remove.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
+        remove.layer.cornerRadius = 12;
         remove.tintColor = UIColor.whiteColor;
-        [remove setImage:[UIImage systemImageNamed:@"xmark"] forState:UIControlStateNormal];
+        UIImageSymbolConfiguration *removeConfig =
+            [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightSemibold];
+        [remove setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:removeConfig]
+                forState:UIControlStateNormal];
         remove.imageView.contentMode = UIViewContentModeScaleAspectFit;
         remove.accessibilityLabel = @"删除图片";
         [remove addTarget:self action:@selector(removeAttachmentTapped:) forControlEvents:UIControlEventTouchUpInside];
@@ -616,8 +619,8 @@ static NSString *feedbackTruncateToCodePoints(NSString *string, NSUInteger maxPo
         [thumb addSubview:remove];
 
         [NSLayoutConstraint activateConstraints:@[
-            [remove.widthAnchor constraintEqualToConstant:18],
-            [remove.heightAnchor constraintEqualToConstant:18],
+            [remove.widthAnchor constraintEqualToConstant:24],
+            [remove.heightAnchor constraintEqualToConstant:24],
             [remove.topAnchor constraintEqualToAnchor:thumb.topAnchor constant:4],
             [remove.trailingAnchor constraintEqualToAnchor:thumb.trailingAnchor constant:-4],
         ]];

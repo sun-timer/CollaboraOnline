@@ -694,7 +694,9 @@ class MobileSelectionMenu {
 
 		const icon = document.createElement('span');
 		icon.className = 'fabric-selection-menu__icon';
-		icon.innerHTML = item.catalogTaskType &&
+		icon.innerHTML = (window as any).ThisIsTheiOSApp && item.catalogTaskType && item.iconKey.startsWith('impress_')
+			? MobileAiOperationIcons.impressSvgFor(item.catalogTaskType)
+			: item.catalogTaskType &&
 			(item.catalogTaskType.startsWith('calc_') || item.iconKey.startsWith('impress_'))
 			? MobileAiOperationIcons.svgFor(item.catalogTaskType)
 			: MobileSelectionMenuIcons.get(item.iconKey);
