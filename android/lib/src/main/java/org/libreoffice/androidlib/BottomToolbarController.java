@@ -60,7 +60,7 @@ public class BottomToolbarController {
     };
     private static final int[] ALL_TOOLBAR_ITEM_IDS = TOOLBAR_ITEM_DISPLAY_ORDER;
     private static final int TOOLBAR_DEFAULT_HEIGHT_DP = 82;
-    private static final int TOOLBAR_LANDSCAPE_HEIGHT_DP = 82;
+    private static final int TOOLBAR_LANDSCAPE_HEIGHT_DP = 60;
     private static final int TOOLBAR_LANDSCAPE_ITEM_GAP_DP = 80;
     private static final int TOOLBAR_LANDSCAPE_ITEM_DEFAULT_WIDTH_DP = 108;
     private static final int TOOLBAR_LANDSCAPE_EDGE_PADDING_DP = 12;
@@ -308,7 +308,7 @@ public class BottomToolbarController {
 
     private void applyBottomNavSpacer() {
         int spacerHeight = isImeVisibleForToolbar ? 0
-                : navigationBarInsetPx + SystemUiHelper.getBottomSafeExtraPx(host.getContext());
+                : navigationBarInsetPx + (isLandscape() ? 0 : SystemUiHelper.getBottomSafeExtraPx(host.getContext()));
         SystemUiHelper.applyBottomNavSpacer(bottomNavSpacerView, spacerHeight);
     }
 
@@ -322,7 +322,7 @@ public class BottomToolbarController {
                 return measured;
             }
         }
-        return navigationBarInsetPx + SystemUiHelper.getBottomSafeExtraPx(host.getContext());
+        return navigationBarInsetPx + (isLandscape() ? 0 : SystemUiHelper.getBottomSafeExtraPx(host.getContext()));
     }
 
     public void hideQuickActionPanel() {
@@ -390,17 +390,17 @@ public class BottomToolbarController {
         View item = host.findViewById(R.id.toolbar_item_mobile_preview);
         if (item != null) {
             item.setVisibility(isImpressDocument && isEditMode ? View.GONE : View.VISIBLE);
-            item.setContentDescription(isImpressDocument ? "幻灯片放映" : "手机预览");
+            item.setContentDescription(isImpressDocument ? "幻灯片放映" : "适应屏幕");
         }
         View iconView = host.findViewById(R.id.toolbar_item_mobile_preview_icon);
         View labelView = host.findViewById(R.id.toolbar_item_mobile_preview_label);
         if (iconView instanceof ImageView) {
             ((ImageView) iconView).setImageResource(isImpressDocument
                     ? R.drawable.lolib_ic_toolbar_slideshow : R.drawable.lolib_ic_toolbar_mobile_preview);
-            iconView.setContentDescription(isImpressDocument ? "幻灯片放映" : "手机预览");
+            iconView.setContentDescription(isImpressDocument ? "幻灯片放映" : "适应屏幕");
         }
         if (labelView instanceof TextView) {
-            ((TextView) labelView).setText(isImpressDocument ? "幻灯片放映" : "手机预览");
+            ((TextView) labelView).setText(isImpressDocument ? "幻灯片放映" : "适应屏幕");
             ((TextView) labelView).setTextColor(0xFF202124);
         }
     }
@@ -741,6 +741,9 @@ public class BottomToolbarController {
         }
     }
 
+    private final java.util.Map<String, Boolean> pendingCharacterStates = new java.util.HashMap<>();
+    private long pendingCharacterDeadline;
+
     private final Runnable refreshWriterCharacterActions = this::refreshCharacterQuickActions;
 
     private void refreshCharacterQuickActions() {
@@ -757,6 +760,10 @@ public class BottomToolbarController {
             updateQuickActionToggleVisual(".uno:Italic", italic);
             updateQuickActionToggleVisual(".uno:Underline", underline);
             updateQuickActionToggleVisual(".uno:Strikeout", strikethrough);
+            if (!pendingCharacterStates.isEmpty()) {
+                quickActionPanelView.removeCallbacks(refreshWriterCharacterActions);
+                quickActionPanelView.postDelayed(refreshWriterCharacterActions, 100L);
+            }
         });
     }
 
@@ -803,6 +810,16 @@ public class BottomToolbarController {
                 && (".uno:Italic".equals(item.unoCommand) || ".uno:Underline".equals(item.unoCommand)
                     || ".uno:Strikeout".equals(item.unoCommand) || ".uno:Bold".equals(item.unoCommand))) {
             if (isImpressDocument) {
+                for (int i = 0; i < quickActionActionsRow.getChildCount(); i++) {
+                    View button = quickActionActionsRow.getChildAt(i);
+                    if (item.unoCommand.equals(button.getTag())) {
+                        boolean selected = !button.isSelected();
+                        button.setSelected(selected);
+                        pendingCharacterStates.put(item.unoCommand, selected);
+                        pendingCharacterDeadline = android.os.SystemClock.uptimeMillis() + 800L;
+                        break;
+                    }
+                }
                 host.executeUnoCommand(item.unoCommand);
             } else {
                 host.executeWriterCharacterToggle(item.unoCommand);
@@ -816,6 +833,11 @@ public class BottomToolbarController {
     private void updateQuickActionToggleVisual(String unoCommand, boolean active) {
         if (quickActionActionsRow == null) {
             return;
+        }
+        Boolean pending = pendingCharacterStates.get(unoCommand);
+        if (pending != null) {
+            if (pending != active && android.os.SystemClock.uptimeMillis() < pendingCharacterDeadline) return;
+            pendingCharacterStates.remove(unoCommand);
         }
         for (int i = 0; i < quickActionActionsRow.getChildCount(); i++) {
             View child = quickActionActionsRow.getChildAt(i);
@@ -865,7 +887,9 @@ public class BottomToolbarController {
                         dismissColorPicker();
                     }
                 });
-        View panel = picker.buildRootView(title, ".uno:FontColor".equals(unoCommand));
+        String emptyColorLabel = ".uno:FontColor".equals(unoCommand) ? "自动颜色"
+                : ".uno:BackgroundColor".equals(unoCommand) ? "无颜色" : null;
+        View panel = picker.buildRootView(title, emptyColorLabel);
         colorPickerSession = AiDialogHelper.showCompactPanel(host.getContext(), panel, TAG + ":color");
         Log.i(TAG, "show_catalog_color_picker title=" + title + " cmd=" + unoCommand);
     }
@@ -958,6 +982,7 @@ public class BottomToolbarController {
 
         ViewGroup.LayoutParams toolbarLp = contentHost.getLayoutParams();
         int targetToolbarHeight = compactMode ? host.dpToPx(TOOLBAR_COMPACT_HEIGHT_DP)
+                : isLandscape() ? host.dpToPx(TOOLBAR_LANDSCAPE_HEIGHT_DP)
                 : (bottomToolbarBaseHeightPx > 0 ? bottomToolbarBaseHeightPx : host.dpToPx(TOOLBAR_DEFAULT_HEIGHT_DP));
         if (toolbarLp.height != targetToolbarHeight) {
             toolbarLp.height = targetToolbarHeight;

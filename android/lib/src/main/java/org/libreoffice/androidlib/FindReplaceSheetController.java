@@ -9,7 +9,6 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.LayoutInflater;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -61,9 +60,6 @@ public class FindReplaceSheetController {
     private boolean replaceTabActive = false;
     /** 编辑模式才有替换；预览只查找。 */
     private boolean replaceEnabled = false;
-    private boolean floatingPlaced = false;
-    private int floatingX;
-    private int floatingY;
     private float dragLastRawX;
     private float dragLastRawY;
     private boolean caseSensitive = false;
@@ -92,16 +88,13 @@ public class FindReplaceSheetController {
         dismiss();
         host.hideKeyboardForBottomSheet();
         replaceEnabled = host.isEditModeActive();
-        floatingPlaced = false;
         View panel = LayoutInflater.from(host.getContext()).inflate(R.layout.lolib_sheet_find_replace, null);
         mainPanel = panel;
         bindMainPanel(panel);
-        floatingDialog = BottomSheetAnchorHelper.isLandscape(host.getContext())
-                ? showFloatingDialog(panel) : showPortraitFindDialog(panel);
+        floatingDialog = showBottomFindDialog(panel);
     }
 
     public void onConfigurationChanged() {
-        floatingPlaced = false;
         reflowFindWindow(floatingDialog, mainPanel);
         reflowFindWindow(floatingSettingsDialog, settingsPanel);
     }
@@ -115,10 +108,9 @@ public class FindReplaceSheetController {
                 insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
         int keyboard = insets == null ? 0 : insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
         boolean landscape = BottomSheetAnchorHelper.isLandscape(host.getContext());
-        boolean gutter = Boolean.TRUE.equals(panel.getTag(R.id.document_landscape_panel_controller));
-        int padding = gutter ? host.dpToPx(40) : 0;
+        int padding = host.dpToPx(24); // top shadow gutter
         int gap = host.dpToPx(12);
-        int width = Math.max(1, metrics.widthPixels - safe.left - safe.right - padding);
+        int width = Math.max(1, metrics.widthPixels - safe.left - safe.right);
         adaptFindContent(panel, landscape);
         ViewGroup.LayoutParams params = panel.getLayoutParams();
         if (params != null && params.width != width) { params.width = width; panel.setLayoutParams(params); }
@@ -129,10 +121,10 @@ public class FindReplaceSheetController {
         WindowManager.LayoutParams attrs = window.getAttributes();
         int x = safe.left;
         int y = metrics.heightPixels - Math.max(safe.bottom, keyboard) - height;
-        if (attrs.width != width + padding || attrs.height != height || attrs.x != x || attrs.y != y ||
+        if (attrs.width != width || attrs.height != height || attrs.x != x || attrs.y != y ||
                 attrs.gravity != (Gravity.TOP | Gravity.START)) {
             attrs.gravity = Gravity.TOP | Gravity.START;
-            attrs.width = width + padding; attrs.height = height; attrs.x = x; attrs.y = y;
+            attrs.width = width; attrs.height = height; attrs.x = x; attrs.y = y;
             window.setAttributes(attrs);
         }
     }
@@ -171,7 +163,7 @@ public class FindReplaceSheetController {
             if (landscape) {
                 title.setVisibility(replaceEnabled ? View.GONE : View.VISIBLE);
                 FrameLayout.LayoutParams centeredTabs = new FrameLayout.LayoutParams(
-                        host.dpToPx(344), host.dpToPx(38), Gravity.CENTER);
+                        host.dpToPx(344), host.dpToPx(48), Gravity.CENTER);
                 tabHost.addView(tabs, centeredTabs);
                 header.addView(tabHost, 1, new LinearLayout.LayoutParams(0, host.dpToPx(48), 1));
                 tabHost.setVisibility(replaceEnabled ? View.VISIBLE : View.GONE);
@@ -186,10 +178,12 @@ public class FindReplaceSheetController {
 
     private final class SectionLayoutState {
         final LinearLayout section;
+        final CharSequence queryHint;
         final java.util.List<View> children = new java.util.ArrayList<>();
         final java.util.List<LinearLayout.LayoutParams> original = new java.util.ArrayList<>();
         SectionLayoutState(LinearLayout section) {
             this.section = section;
+            queryHint = ((EditText) section.getChildAt(0)).getHint();
             for (int i = 0; i < section.getChildCount(); i++) {
                 View child = section.getChildAt(i);
                 children.add(child);
@@ -202,23 +196,46 @@ public class FindReplaceSheetController {
             section.removeAllViews();
             section.setOrientation(landscape ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
             section.setGravity(landscape ? Gravity.CENTER_VERTICAL : Gravity.TOP);
+            boolean replaceFields = section.getId() == R.id.find_panel_replace;
+            if (replaceFields) {
+                EditText query = (EditText) children.get(0);
+                boolean compact = landscape && host.getContext().getResources()
+                        .getConfiguration().screenWidthDp < 750;
+                query.setHint(compact ? "查找内容" : queryHint);
+                ViewGroup actions = (ViewGroup) children.get(children.size() - 1);
+                for (int i = 0; i < actions.getChildCount(); i++) {
+                    TextView action = (TextView) actions.getChildAt(i);
+                    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) action.getLayoutParams();
+                    lp.weight = landscape ? action.getPaint().measureText(action.getText().toString())
+                            + host.dpToPx(14) : 1f;
+                    action.setLayoutParams(lp);
+                }
+            }
             if (!landscape) {
                 for (int i = 0; i < children.size(); i++) section.addView(children.get(i), original.get(i));
                 return;
             }
             LinearLayout fields = new LinearLayout(host.getContext());
-            fields.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout.LayoutParams fieldsParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2);
+            fields.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams fieldsParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, replaceFields ? 1.05f : 2f);
             fieldsParams.setMarginEnd(host.dpToPx(12));
-            section.addView(fields, fieldsParams);
+            LinearLayout inputs = new LinearLayout(host.getContext());
+            inputs.setOrientation(LinearLayout.VERTICAL);
+            inputs.addView(fields, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            section.addView(inputs, fieldsParams);
             for (int i = 0; i < children.size(); i++) {
                 View child = children.get(i);
                 if (i == children.size() - 1) {
                     section.addView(child, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                } else if (child == searchStatusView || child == replaceSearchStatusView) {
+                    // Search feedback is a separate line, not another input column.
+                    inputs.addView(child, new LinearLayout.LayoutParams(original.get(i)));
                 } else {
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(original.get(i));
-                    lp.width = ViewGroup.LayoutParams.MATCH_PARENT; lp.weight = 0;
-                    lp.topMargin = i == 0 ? 0 : host.dpToPx(6);
+                    lp.width = 0; lp.weight = 1;
+                    lp.topMargin = 0;
+                    lp.setMarginStart(i == 0 ? 0 : host.dpToPx(8));
                     fields.addView(child, lp);
                 }
             }
@@ -229,7 +246,6 @@ public class FindReplaceSheetController {
         host.runFindBridge("AndroidFindReplaceBridge.cancelPending()");
         dismissSettings();
         portraitSheetTargetHeightPx = 0;
-        floatingPlaced = false;
         if (floatingDialog != null) {
             floatingDialog.dismiss();
             floatingDialog = null;
@@ -240,44 +256,7 @@ public class FindReplaceSheetController {
         }
     }
 
-    /** Size the floating window to the currently visible tab, plus transparent shadow space. */
-    private void applyFloatingPanelSize(View panel, AlertDialog dialog, int targetWidthPx, int maxHeightPx) {
-        if (dialog == null || dialog.getWindow() == null || panel == null) {
-            return;
-        }
-        int shadowMargin = host.dpToPx(20);
-        panel.post(() -> {
-            Window window = dialog.getWindow();
-            if (window == null || !dialog.isShowing()) {
-                return;
-            }
-            // GONE tabs must not contribute height: the tab callbacks resize the
-            // window again when switching between find and replace.
-            int widthSpec = View.MeasureSpec.makeMeasureSpec(targetWidthPx, View.MeasureSpec.EXACTLY);
-            int heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
-            panel.measure(widthSpec, heightSpec);
-            int contentHeight = Math.max(panel.getMeasuredHeight(), 1);
-            ViewGroup.LayoutParams lp = panel.getLayoutParams();
-            if (lp != null) {
-                lp.width = targetWidthPx;
-                lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-                panel.setLayoutParams(lp);
-            }
-            int windowWidth = targetWidthPx + shadowMargin * 2;
-            int windowHeight = Math.min(contentHeight + shadowMargin * 2, maxHeightPx);
-            window.setLayout(windowWidth, windowHeight);
-            WindowManager.LayoutParams attrs = window.getAttributes();
-            attrs.gravity = Gravity.TOP | Gravity.START;
-            attrs.x = floatingX;
-            attrs.y = floatingY;
-            window.setAttributes(attrs);
-            Log.i("FindReplaceSheet", "find_panel_size content=" + targetWidthPx + "x" + contentHeight
-                    + " window=" + windowWidth + "x" + windowHeight + " replace=" + replaceTabActive);
-        });
-    }
-
-    /** Portrait find and settings panels follow the keyboard without resizing the document view. */
-    private AlertDialog showPortraitFindDialog(View panel) {
+    private AlertDialog showBottomFindDialog(View panel) {
         AlertDialog dialog = new AlertDialog.Builder(host.getContext()).create();
         final int[] bottomInset = {0};
         android.widget.ScrollView scroll = new android.widget.ScrollView(host.getContext()) {
@@ -291,8 +270,11 @@ public class FindReplaceSheetController {
             }
         };
         panel.setBackgroundResource(R.drawable.lolib_bg_find_bottom_panel);
+        scroll.setPadding(0, host.dpToPx(24), 0, 0);
+        scroll.setClipToPadding(false);
         scroll.addView(panel, new android.widget.ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        panel.post(() -> SheetShadowHelper.install(panel));
         dialog.setView(scroll, 0, 0, 0, 0);
         AiDialogHelper.applyCloseOnlyDismiss(dialog);
         AiDialogHelper.applyTransparentWindow(dialog);
@@ -324,70 +306,6 @@ public class FindReplaceSheetController {
         return dialog;
     }
 
-    /** 悬浮查找窗：默认在顶栏下方靠右，按住标题可拖开，避免挡住正文。 */
-    private AlertDialog showFloatingDialog(View panel) {
-        android.content.Context context = host.getContext();
-        AlertDialog dialog = new AlertDialog.Builder(context).create();
-        // Keep the shadow gutter transparent and outside the white content card.
-        int shadowMargin = host.dpToPx(20);
-        FrameLayout content = new FrameLayout(context);
-        content.setPadding(shadowMargin, shadowMargin, shadowMargin, shadowMargin);
-        content.setClipChildren(false);
-        content.setClipToPadding(false);
-        android.widget.ScrollView scroll = new android.widget.ScrollView(context);
-        scroll.addView(panel, new android.widget.ScrollView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        content.addView(scroll, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        panel.setTag(R.id.document_landscape_panel_controller, Boolean.TRUE);
-        dialog.setView(content, 0, 0, 0, 0);
-        AiDialogHelper.applyCloseOnlyDismiss(dialog);
-        AiDialogHelper.applyTransparentWindow(dialog);
-        panel.setBackgroundResource(R.drawable.lolib_bg_find_floating_panel);
-        dialog.show();
-        if (dialog.getWindow() != null) {
-            // The shared helper uses a white window card; only our content is white.
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            // AlertDialog 默认 dimAmount=0.6f 有遮罩，需清除（文档保持可见）。
-            WindowManager.LayoutParams layoutParams = dialog.getWindow().getAttributes();
-            layoutParams.dimAmount = 0f;
-            dialog.getWindow().setAttributes(layoutParams);
-            dialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-
-            android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
-            int screenW = metrics.widthPixels;
-            int screenH = metrics.heightPixels;
-            int targetW = Math.min(host.dpToPx(375), screenW - host.dpToPx(72));
-            int maxH = (int) (screenH * 0.92f);
-            applyFloatingPanelSize(panel, dialog, targetW, maxH);
-            // 阴影：透明窗口下 root elevation 提供投影（设计稿 #0000001f 淡阴影）。
-            panel.setElevation(host.dpToPx(12));
-            panel.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                @Override
-                public void getOutline(android.view.View view, android.graphics.Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), host.dpToPx(16));
-                }
-            });
-            panel.setClipToOutline(true);
-
-            WindowManager.LayoutParams placed = dialog.getWindow().getAttributes();
-            placed.gravity = Gravity.TOP | Gravity.START;
-            if (!floatingPlaced) {
-                int margin = host.dpToPx(16);
-                floatingX = Math.max(margin, screenW - targetW - shadowMargin * 2 - margin);
-                floatingY = host.getTopToolbarHeightPx() + host.dpToPx(8);
-                floatingPlaced = true;
-            }
-            placed.x = floatingX;
-            placed.y = floatingY;
-            dialog.getWindow().setAttributes(placed);
-            attachDragHandle(dialog, panel.findViewById(R.id.find_sheet_title));
-            installFloatingInsets(dialog, panel);
-            panel.post(() -> reflowFindWindow(dialog, panel));
-        }
-        return dialog;
-    }
-
     private void applyFindMode(View panel) {
         TextView title = panel.findViewById(R.id.find_sheet_title);
         View tabBar = panel.findViewById(R.id.find_tab_bar);
@@ -401,67 +319,6 @@ public class FindReplaceSheetController {
 
     private void relayoutFloating(View panel) {
         reflowFindWindow(floatingDialog, panel);
-    }
-
-    private void attachDragHandle(AlertDialog dialog, View handle) {
-        if (handle == null) {
-            return;
-        }
-        handle.setOnTouchListener((v, event) -> {
-            if (dialog.getWindow() == null) {
-                return false;
-            }
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    dragLastRawX = event.getRawX();
-                    dragLastRawY = event.getRawY();
-                    return true;
-                case MotionEvent.ACTION_MOVE:
-                    int dx = Math.round(event.getRawX() - dragLastRawX);
-                    int dy = Math.round(event.getRawY() - dragLastRawY);
-                    dragLastRawX = event.getRawX();
-                    dragLastRawY = event.getRawY();
-                    moveFloatingWindow(dialog, floatingX + dx, floatingY + dy);
-                    return true;
-                default:
-                    return true;
-            }
-        });
-    }
-
-    private void moveFloatingWindow(AlertDialog dialog, int x, int y) {
-        Window window = dialog.getWindow();
-        if (window == null) {
-            return;
-        }
-        android.util.DisplayMetrics metrics = host.getContext().getResources().getDisplayMetrics();
-        int windowW = window.getDecorView().getWidth();
-        int windowH = window.getDecorView().getHeight();
-        WindowManager.LayoutParams lp = window.getAttributes();
-        if (windowW <= 0) {
-            windowW = lp.width > 0 ? lp.width : 0;
-        }
-        if (windowH <= 0) {
-            windowH = lp.height > 0 ? lp.height : 0;
-        }
-        int maxX = Math.max(0, metrics.widthPixels - windowW);
-        int maxY = Math.max(0, metrics.heightPixels - windowH);
-        floatingX = Math.max(0, Math.min(x, maxX));
-        floatingY = Math.max(0, Math.min(y, maxY));
-        lp.gravity = Gravity.TOP | Gravity.START;
-        lp.x = floatingX;
-        lp.y = floatingY;
-        window.setAttributes(lp);
-    }
-
-    private void installFloatingInsets(AlertDialog dialog, View panel) {
-        Window window = dialog.getWindow();
-        if (window == null) return;
-        ViewCompat.setOnApplyWindowInsetsListener(window.getDecorView(), (v, insets) -> {
-            reflowFindWindow(dialog, panel);
-            return insets;
-        });
-        ViewCompat.requestApplyInsets(window.getDecorView());
     }
 
     private void bindMainPanel(View panel) {
@@ -637,8 +494,7 @@ public class FindReplaceSheetController {
         settingsPanel = panel;
         if (floatingDialog != null) floatingDialog.hide();
         if (mainDialog != null) mainDialog.hide();
-        floatingSettingsDialog = BottomSheetAnchorHelper.isLandscape(host.getContext())
-                ? showFloatingDialog(panel) : showPortraitFindDialog(panel);
+        floatingSettingsDialog = showBottomFindDialog(panel);
     }
 
     private void dismissSettings() {

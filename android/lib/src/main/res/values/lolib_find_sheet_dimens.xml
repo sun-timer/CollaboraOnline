@@ -3,7 +3,7 @@
     <!-- Plumb: 127:6212 / 129:6909 / 129:6554 / 5632:26327（750@2x → ÷2 dp） -->
     <dimen name="find_sheet_header_height">62dp</dimen>
     <dimen name="find_sheet_tab_track_height">52dp</dimen>
-    <dimen name="find_sheet_tab_track_padding_v">2dp</dimen>
+    <dimen name="find_sheet_tab_track_padding_v">4dp</dimen>
     <dimen name="find_sheet_tab_track_padding_h">6dp</dimen>
     <dimen name="find_sheet_tab_gap">4dp</dimen>
     <dimen name="find_sheet_field_height">52dp</dimen>

@@ -13,12 +13,69 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 public class AiRequestManager {
     private static final String TAG = "AiRequestManager";
+
+    public static String normalizeEndpoint(String rawUrl, String targetSuffix) {
+        if (rawUrl == null || targetSuffix == null || targetSuffix.trim().isEmpty()) return "";
+        String raw = rawUrl.trim();
+        if (raw.isEmpty()) return "";
+        try {
+            URI uri = new URI(raw);
+            if (uri.getScheme() == null || uri.getRawAuthority() == null
+                    || !("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))) {
+                return "";
+            }
+            String path = uri.getRawPath() == null ? "" : uri.getRawPath();
+            while (path.endsWith("/") && !path.isEmpty()) {
+                path = path.substring(0, path.length() - 1);
+            }
+            String suffix = targetSuffix.startsWith("/") ? targetSuffix : "/" + targetSuffix;
+            if (!path.endsWith(suffix)) {
+                java.util.regex.Matcher version = java.util.regex.Pattern
+                        .compile("(/v\\d+)(?:/.*)?$").matcher(path);
+                if (version.find()) {
+                    path = path.substring(0, version.start(1) + version.group(1).length());
+                } else {
+                    if (path.isEmpty()) path = "";
+                    path += "/v1";
+                }
+                path += suffix;
+            }
+            StringBuilder result = new StringBuilder(uri.getScheme()).append("://")
+                    .append(uri.getRawAuthority()).append(path);
+            if (uri.getRawQuery() != null) result.append('?').append(uri.getRawQuery());
+            if (uri.getRawFragment() != null) result.append('#').append(uri.getRawFragment());
+            return result.toString();
+        } catch (URISyntaxException e) {
+            Log.w(TAG, "ai_endpoint_invalid");
+            return "";
+        }
+    }
+
+    public static String sanitizeAiTextPayload(String requestId, Object raw, String stage) {
+        if (raw == null || raw == JSONObject.NULL) {
+            Log.d(TAG, "ai_delta_null_filtered requestId=" + requestId + " stage=" + stage);
+            return "";
+        }
+        String text = raw instanceof String ? (String) raw : String.valueOf(raw);
+        if (text == null) {
+            Log.d(TAG, "ai_delta_null_filtered requestId=" + requestId + " stage=" + stage);
+            return "";
+        }
+        String trimmed = text.trim();
+        if ("null".equalsIgnoreCase(trimmed)) {
+            Log.d(TAG, "ai_delta_null_filtered requestId=" + requestId + " stage=" + stage);
+            return "";
+        }
+        return "stream_delta".equals(stage) || "native_stream_event".equals(stage) ? text : trimmed;
+    }
 
     public interface Callback {
         String sanitizePayload(String requestId, Object raw, String stage);
@@ -193,7 +250,10 @@ public class AiRequestManager {
         } catch (Exception e) {
             if (!session.isCancelled()) {
                 finishError(session, terminal, callback, requestId, "request_failed",
-                        e.getMessage() == null ? "AI request failed" : e.getMessage());
+                        e instanceof java.net.UnknownHostException ? "无法连接模型服务，请检查网络和服务地址"
+                        : e instanceof java.net.SocketTimeoutException ? "模型服务响应超时，请稍后重试"
+                        : e instanceof java.io.IOException ? "网络请求失败，请检查连接后重试"
+                        : "AI 请求失败，请检查模型配置后重试");
                 Log.e(TAG, "execute failed requestId=" + requestId, e);
             }
         } finally {

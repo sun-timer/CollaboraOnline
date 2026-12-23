@@ -1435,7 +1435,8 @@ function getInitializerClass() {
 				var mobileNow = performance.now();
 				// The local iOS transport only reads when native code has data.
 				// Time spent idle before starting this read is normal.
-				const waitingSince = iosWrite ? iosWrite.startedAt : that.lastDataTimestamp;
+				const waitingSince = isIOS && iosWrite ? iosWrite.startedAt :
+                    (that._androidWriteStartedAt || mobileNow);
 				// On iOS the transport is the native app, not a browser socket:
 				// it reports its own EOF, and a cold LO core (first slide render,
 				// font cache, heavy deck) can legitimately take longer than 20s
@@ -1443,6 +1444,7 @@ function getInitializerClass() {
 				// session and the user sees the 正在重新连接 overlay mid-edit.
 				// Only give up once nothing at all has arrived for a long time.
 				const mobileIdleLimit = isIOS ? 60 * 1000 : 20 * 1000;
+				// Count only the current request's wait, not preceding user inactivity.
 				if (mobileNow - waitingSince > mobileIdleLimit &&
 					mobileNow - that.lastDataTimestamp > mobileIdleLimit)
 				{
@@ -1574,6 +1576,7 @@ function getInitializerClass() {
 			const toSend = that.sendQueue;
 			that.sendQueue = '';
 			that.msgInflight++;
+			if (isMobileApp && !isIOS) that._androidWriteStartedAt = performance.now();
 			// terminate all messages with an end-marker
 			req.send(toSend.concat('.'));
 		};

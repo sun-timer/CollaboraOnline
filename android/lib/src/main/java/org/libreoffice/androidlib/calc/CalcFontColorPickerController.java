@@ -56,6 +56,10 @@ public final class CalcFontColorPickerController {
     }
 
     public View buildRootView(String title, boolean showAutomaticColor) {
+        return buildRootView(title, showAutomaticColor ? "自动颜色" : null);
+    }
+
+    public View buildRootView(String title, String emptyColorLabel) {
         LinearLayout root = new LinearLayout(host.getContext());
         root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutParams(new FrameLayout.LayoutParams(
@@ -66,8 +70,8 @@ public final class CalcFontColorPickerController {
                 host.getContext(), host::dpToPx, title, v -> host.onBack()));
         root.addView(ImpressSubpageHeader.createDivider(host.getContext()));
 
-        if (showAutomaticColor) {
-            root.addView(createAutomaticColorRow());
+        if (emptyColorLabel != null) {
+            root.addView(createAutomaticColorRow(emptyColorLabel));
         }
 
         ScrollView scroll = new ScrollView(host.getContext());
@@ -94,7 +98,7 @@ public final class CalcFontColorPickerController {
         return root;
     }
 
-    private View createAutomaticColorRow() {
+    private View createAutomaticColorRow(String labelText) {
         LinearLayout row = new LinearLayout(host.getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -108,7 +112,7 @@ public final class CalcFontColorPickerController {
         iconLp.setMarginEnd(host.dpToPx(8));
         row.addView(automaticIcon, iconLp);
         TextView label = new TextView(host.getContext());
-        label.setText("自动颜色");
+        label.setText(labelText);
         label.setTextColor(Color.parseColor("#202124"));
         label.setTextSize(16);
         row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));

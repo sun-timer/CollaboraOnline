@@ -431,7 +431,7 @@ class SlideShowPresenter {
 		if (!this._slideShowCanvas) return;
 
 		if (this._slideCompositor) this._slideCompositor.deleteResources();
-		this._slideRenderer.deleteResources();
+		this._slideRenderer?.deleteResources();
 
 		window.removeEventListener('keydown', this._onKeyDownHandler, true);
 
@@ -892,6 +892,9 @@ class SlideShowPresenter {
 					this._slideShowWindowProxy.parentElement.removeChild(
 						this._slideShowWindowProxy,
 					);
+					if (window.ThisIsTheAndroidApp) {
+						window.postMobileMessage('ANDROID_PRESENTATION end');
+					}
 					this._map.fire('presentinwindowclose');
 					this._slideShowWindowProxy = null;
 				}
@@ -956,14 +959,18 @@ class SlideShowPresenter {
 			window.L.bind(this._closeSlideShowWindow, this),
 		);
 		const slideShowWindow = this._slideShowWindowProxy;
-		this._map.uiManager.showSnackbar(
-			_('Presenting in window'),
-			_('Close Presentation'),
-			window.L.bind(this._closeSlideShowWindow, this),
-			-1,
-			false,
-			true,
-		);
+		if (window.ThisIsTheAndroidApp) {
+			window.postMobileMessage('ANDROID_PRESENTATION start');
+		} else {
+			this._map.uiManager.showSnackbar(
+				_('Presenting in window'),
+				_('Close Presentation'),
+				window.L.bind(this._closeSlideShowWindow, this),
+				-1,
+				false,
+				true,
+			);
+		}
 
 		this._windowCloseInterval = setInterval(
 			function () {
@@ -1045,7 +1052,10 @@ class SlideShowPresenter {
 		}
 
 		if (!this._map['wopi'].DownloadAsPostMessage) {
-			if (inWindow) {
+			// In Android WebView a toolbar action has no browser user activation.
+			// Use the existing in-window player directly instead of tearing down
+			// a partially initialised renderer after requestFullscreen rejects.
+			if (inWindow || window.ThisIsTheAndroidApp) {
 				this._doInWindowPresentation();
 				return true;
 			}

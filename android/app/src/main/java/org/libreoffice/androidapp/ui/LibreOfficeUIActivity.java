@@ -190,7 +190,90 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
     private boolean pendingAutoOpenAiAfterCreate = false;
     private String pendingAutoAiPrompt = "";
     private String pendingAutoUserDescription = "";
-    private String pendingImpressCreationOptions = "";
+    private static final int SAVE_GENERATED_PRESENTATION = 150;
+    private HomePresentation homePresentation;
+    private File generatedPresentation;
+    private String generatedPresentationName;
+
+    void onPresentationClosed(HomePresentation wizard) {
+        if (homePresentation == wizard) homePresentation = null;
+    }
+
+    void saveGeneratedPresentation(File file, String name) {
+        generatedPresentation = file;
+        generatedPresentationName = name.replaceFirst("(?i)\\.(pptx?|odp)$", "") + ".pptx";
+        choosePresentationDestination();
+    }
+
+    private void choosePresentationDestination() {
+        Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/vnd.openxmlformats-officedocument.presentationml.presentation")
+                .putExtra(Intent.EXTRA_TITLE, generatedPresentationName);
+        try {
+            startActivityForResult(save, SAVE_GENERATED_PRESENTATION);
+        } catch (android.content.ActivityNotFoundException e) {
+            retryPresentationSave("未找到可用的文件管理器");
+        }
+    }
+
+    private void retryPresentationSave(String message) {
+        if (isDestroyed() || isFinishing()) return;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("演示已生成")
+                .setMessage(message)
+                .setCancelable(false)
+                .setPositiveButton("重新保存", (d, which) -> choosePresentationDestination())
+                .setNegativeButton("放弃", (d, which) -> {
+                    if (generatedPresentation != null) generatedPresentation.delete();
+                    generatedPresentation = null;
+                }).show();
+    }
+
+    private void finishPresentationSave(int result, Intent data) {
+        File source = generatedPresentation;
+        if (source == null || !source.isFile() || source.length() == 0) {
+            Toast.makeText(this, "生成文件已失效，请重新生成", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Uri destination = data == null ? null : data.getData();
+        if (result != RESULT_OK || destination == null) {
+            retryPresentationSave("还未保存，是否重新选择保存位置？");
+            return;
+        }
+        int grants = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try {
+            getContentResolver().takePersistableUriPermission(destination, grants);
+        } catch (SecurityException e) {
+            Log.w(LOGTAG, "Presentation provider offers temporary access only");
+        }
+        showAiGeneratingDialog("正在保存演示…");
+        new Thread(() -> {
+            try (java.io.InputStream input = new java.io.FileInputStream(source);
+                 java.io.OutputStream output = getContentResolver().openOutputStream(destination, "wt")) {
+                if (output == null) throw new java.io.IOException("Cannot write presentation");
+                byte[] buffer = new byte[65536];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            } catch (Exception e) {
+                Log.w(LOGTAG, "Presentation save failed", e);
+                runOnUiThread(() -> {
+                    dismissAiGeneratingDialog();
+                    retryPresentationSave("保存失败，请检查剩余空间或更换保存位置。");
+                });
+                return;
+            }
+            source.delete();
+            runOnUiThread(() -> {
+                generatedPresentation = null;
+                addDocumentToRecents(destination);
+                if (isDestroyed() || isFinishing()) return;
+                dismissAiGeneratingDialog();
+                updateRecentFiles();
+                Toast.makeText(this, "演示已保存", Toast.LENGTH_SHORT).show();
+            });
+        }, "save-presentation").start();
+    }
     private static final int PICK_PPT_CREATE_SOURCE = 149;
     private Dialog pptCreateDialog;
     private EditText pptCreateSourceInput;
@@ -203,10 +286,9 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
     private static final String[] PPT_CREATE_AUDIENCES = {"大众", "投资者", "学生", "教师", "领导"};
     private static final String[] PPT_CREATE_STYLES = {"通用", "行业调研", "市场推广", "工作汇报", "学术报告", "教学课件"};
     private AlertDialog aiGeneratingDialog;
-    private static boolean welcomeShownThisProcess;
+    private static final String STATE_WELCOME_PENDING = "home.welcomePending";
     private View welcomeOverlay;
     private boolean homeUiInitializationPending;
-    private long welcomeFirstFrameUptime;
     private final Runnable initializeHomeUiRunnable = this::initializeHomeUi;
     private final Runnable dismissWelcomeOverlay = this::hideWelcomeOverlay;
 
@@ -244,11 +326,14 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         AppCompatDelegate.setDefaultNightMode(mode);
         getWindow().setBackgroundDrawable(null);
         super.onCreate(savedInstanceState);
+        SystemUiHelper.requestHomePortrait(this);
         SystemUiHelper.enableEdgeToEdge(this);
         SystemUiHelper.applyDocumentChrome(this, SystemUiHelper.isLightMode(this));
 
         SettingsListenerModel.getInstance().setListener(this);
-        if (savedInstanceState == null && !welcomeShownThisProcess) {
+        // Rotation out of a tablet's letterboxed launch window can recreate this
+        // activity before the first visible portrait frame.
+        if (savedInstanceState == null || savedInstanceState.getBoolean(STATE_WELCOME_PENDING)) {
             homeUiInitializationPending = true;
             showWelcomeOverlay();
         } else {
@@ -267,25 +352,35 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         refreshAiDrawerHeader();
         getWindow().setBackgroundDrawable(null);
         Log.i(LOGTAG, "welcome_home_ready pid=" + android.os.Process.myPid());
-        if (welcomeOverlay != null) {
-            final View welcome = welcomeOverlay;
-            welcome.getViewTreeObserver().addOnPreDrawListener(
-                    new android.view.ViewTreeObserver.OnPreDrawListener() {
-                        @Override
-                        public boolean onPreDraw() {
-                            welcome.getViewTreeObserver().removeOnPreDrawListener(this);
-                            long elapsed = android.os.SystemClock.uptimeMillis() - welcomeFirstFrameUptime;
-                            if (welcomeOverlay == welcome) {
-                                welcome.postDelayed(dismissWelcomeOverlay, Math.max(0L, 1000L - elapsed));
-                            }
-                            return true;
-                        }
-                    });
+        scheduleWelcomeDismissal();
+    }
+
+    // A rotation may consume the first frames before the window is visible.
+    private void scheduleWelcomeDismissal() {
+        View welcome = welcomeOverlay;
+        if (welcome == null || !homeUiInitialized) return;
+        welcome.removeCallbacks(dismissWelcomeOverlay);
+        if (hasWindowFocus() && welcome.getWidth() > 0 && welcome.getHeight() > 0) {
+            welcome.postDelayed(dismissWelcomeOverlay, 1000L);
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        scheduleWelcomeDismissal();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (Intent.ACTION_MAIN.equals(intent.getAction()) && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+                && !hasWindowFocus() && welcomeOverlay == null) {
+            SystemUiHelper.requestHomePortrait(this);
+            showWelcomeOverlay();
         }
     }
 
     private void showWelcomeOverlay() {
-        welcomeShownThisProcess = true;
         Log.i(LOGTAG, "welcome_overlay_show pid=" + android.os.Process.myPid());
         final FrameLayout decor = (FrameLayout) getWindow().getDecorView();
         final View welcome = new View(this);
@@ -293,6 +388,10 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         welcome.setClickable(true);
         welcome.setElevation(dpToPx(100));
         welcomeOverlay = welcome;
+        WindowCompat.getInsetsController(getWindow(), decor)
+                .hide(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+        welcome.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) ->
+                scheduleWelcomeDismissal());
         decor.addView(welcome, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         welcome.getViewTreeObserver().addOnDrawListener(new android.view.ViewTreeObserver.OnDrawListener() {
@@ -302,13 +401,12 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
             public void onDraw() {
                 if (scheduled) return;
                 scheduled = true;
-                welcomeFirstFrameUptime = android.os.SystemClock.uptimeMillis();
                 Log.i(LOGTAG, "welcome_first_frame pid=" + android.os.Process.myPid());
                 welcome.post(() -> {
                     if (welcome.getViewTreeObserver().isAlive()) {
                         welcome.getViewTreeObserver().removeOnDrawListener(this);
                     }
-                    if (welcomeOverlay == welcome) {
+                    if (welcomeOverlay == welcome && !homeUiInitialized) {
                         // Let the welcome frame render before inflating the home screen.
                         welcome.postOnAnimation(initializeHomeUiRunnable);
                     }
@@ -325,6 +423,10 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
             ((ViewGroup) welcomeOverlay.getParent()).removeView(welcomeOverlay);
         }
         welcomeOverlay = null;
+        if (!isChangingConfigurations() && !isFinishing() && !isDestroyed()) {
+            WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+                    .show(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+        }
         Log.i(LOGTAG, "welcome_overlay_hide pid=" + android.os.Process.myPid());
     }
 
@@ -1479,6 +1581,7 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         dialog.setContentView(R.layout.dialog_rename_file_shell);
 
         View card = dialog.findViewById(R.id.renameDialogCard);
+        ResponsiveUiHelper.applyDialogCardMaxWidth(this, card);
         EditText input = dialog.findViewById(R.id.renameFileInput);
         View closeButton = dialog.findViewById(R.id.renameDialogClose);
         View cancelButton = dialog.findViewById(R.id.renameDialogCancel);
@@ -1666,23 +1769,13 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         if (uri == null)
             return;
 
-        open(uri, autoOpenAi, aiPrompt, startInEditMode, userDescription, requestCode, "");
-    }
-
-    private void open(Uri uri, boolean autoOpenAi, String aiPrompt, boolean startInEditMode,
-                      String userDescription, int requestCode, String impressOptions) {
-        if (uri == null) return;
         addDocumentToRecents(uri);
         Intent i = getIntentToEdit(uri, autoOpenAi, aiPrompt, startInEditMode);
-        i.putExtra(LOActivity.EXTRA_IMPRESS_CREATION_OPTIONS, impressOptions);
         if (!TextUtils.isEmpty(userDescription)) {
             i.putExtra(LOActivity.EXTRA_AUTO_USER_DESCRIPTION, userDescription);
         }
         if (requestCode == CREATE_SPREADSHEET_REQUEST_CODE) {
             i.putExtra(LOActivity.EXTRA_AUTO_IS_CALC_NEW_TABLE, true);
-        }
-        if (requestCode == CREATE_PRESENTATION_REQUEST_CODE) {
-            i.putExtra(LOActivity.EXTRA_AUTO_IS_IMPRESS_GENERATE, true);
         }
         startActivityForResult(i, LO_ACTIVITY_REQUEST_CODE);
     }
@@ -1724,7 +1817,7 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
             aiSwitchTrack.setBackground(track);
             if (isImpress) {
                 dialog.findViewById(R.id.pptCreateOptions).setVisibility(aiSwitchChecked[0] ? View.VISIBLE : View.GONE);
-                createButton.setText(aiSwitchChecked[0] ? "生成和创建" : "创建演示");
+                createButton.setText(aiSwitchChecked[0] ? "生成大纲" : "创建演示");
                 if (aiSwitchChecked[0]) applyCreateAiButton(createButton);
                 else applyCreateButtonColor(createButton, style.buttonColorHex);
             } else if (requestCode == CREATE_DOCUMENT_REQUEST_CODE
@@ -1787,7 +1880,6 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
                 return;
             }
 
-            pendingImpressCreationOptions = "";
             if (isImpress && aiSwitchChecked[0] && pptCreateSourceLoading) {
                 Toast.makeText(this, "文档正在读取，请稍候", Toast.LENGTH_SHORT).show();
                 return;
@@ -1806,7 +1898,15 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
                         options.put("pageIndex", pptChoices[1]);
                         options.put("audienceIndex", pptChoices[2]);
                         options.put("styleIndex", pptChoices[3]);
-                        pendingImpressCreationOptions = options.toString();
+                        String error = AiModelConfigStore.validateConfigured(this, AiModelConfigStore.MODEL_BASE);
+                        if (!error.isEmpty()) {
+                            Toast.makeText(this, error, Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        dialog.dismiss();
+                        homePresentation = new HomePresentation(this, name);
+                        homePresentation.show(userDescription, options.toString());
+                        return;
                     } catch (org.json.JSONException e) {
                         aiPromptInput.setError("生成选项无效，请重试");
                         return;
@@ -2000,6 +2100,7 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         dialog.setContentView(R.layout.dialog_confirm_message_shell);
 
         View card = dialog.findViewById(R.id.confirmDialogCard);
+        ResponsiveUiHelper.applyDialogCardMaxWidth(this, card);
         TextView titleView = dialog.findViewById(R.id.confirmDialogTitle);
         TextView messageView = dialog.findViewById(R.id.confirmDialogMessage);
         View closeButton = dialog.findViewById(R.id.confirmDialogClose);
@@ -2176,7 +2277,6 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
     }
 
     private void applyCreateAiButton(TextView button) {
-        button.setText("生成和创建");
         button.setContentDescription(null);
         button.setTextColor(Color.WHITE);
         button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18);
@@ -2329,10 +2429,15 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
     }
 
     private void showAiGeneratingDialog() {
+        showAiGeneratingDialog(getString(R.string.ai_generating_label));
+    }
+
+    private void showAiGeneratingDialog(String label) {
         if (aiGeneratingDialog != null && aiGeneratingDialog.isShowing()) {
             return;
         }
         View view = LayoutInflater.from(this).inflate(R.layout.dialog_ai_generating, null, false);
+        ((TextView) view.findViewById(R.id.aiGeneratingLabel)).setText(label);
         ProgressBar spinner = view.findViewById(R.id.aiGeneratingSpinner);
         spinner.setIndeterminate(true);
         aiGeneratingDialog = new AlertDialog.Builder(this)
@@ -2547,11 +2652,15 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         // TODO Auto-generated method stub
         super.onSaveInstanceState(outState);
 
+        outState.putBoolean(STATE_WELCOME_PENDING, welcomeOverlay != null);
         outState.putInt(FILTER_MODE_KEY, filterMode);
         outState.putBoolean("create.autoAi", pendingAutoOpenAiAfterCreate);
         outState.putString("create.prompt", pendingAutoAiPrompt);
         outState.putString("create.description", pendingAutoUserDescription);
-        outState.putString("create.impressOptions", pendingImpressCreationOptions);
+        if (generatedPresentation != null) {
+            outState.putString("presentation.temp", generatedPresentation.getName());
+            outState.putString("presentation.name", generatedPresentationName);
+        }
 
         outState.putBoolean(ENABLE_SHOW_HIDDEN_FILES_KEY, showHiddenFiles);
 
@@ -2566,7 +2675,11 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         pendingAutoOpenAiAfterCreate = savedInstanceState.getBoolean("create.autoAi", false);
         pendingAutoAiPrompt = savedInstanceState.getString("create.prompt", "");
         pendingAutoUserDescription = savedInstanceState.getString("create.description", "");
-        pendingImpressCreationOptions = savedInstanceState.getString("create.impressOptions", "");
+        String cached = savedInstanceState.getString("presentation.temp");
+        if (cached != null && cached.startsWith("presentation-") && cached.equals(new File(cached).getName())) {
+            generatedPresentation = new File(getCacheDir(), cached);
+            generatedPresentationName = savedInstanceState.getString("presentation.name", "演示.pptx");
+        }
         if (savedInstanceState.isEmpty()) {
             return;
         }
@@ -2592,6 +2705,15 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SAVE_GENERATED_PRESENTATION) {
+            finishPresentationSave(resultCode, data);
+            return;
+        }
+        if (requestCode == org.libreoffice.androidlib.PresentationController.REQUEST_CODE_IMPRESS_PICK_DOC) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null && homePresentation != null)
+                homePresentation.handleImpressOutlineDocPicked(data.getData());
+            return;
+        }
         switch (requestCode) {
             case LO_ACTIVITY_REQUEST_CODE: {
                 Log.i(LOGTAG, "home_return_from_doc resultCode=" + resultCode
@@ -2640,7 +2762,6 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
                 final boolean autoOpenAi = pendingAutoOpenAiAfterCreate;
                 final String autoAiPrompt = pendingAutoAiPrompt;
                 final String autoUserDescription = pendingAutoUserDescription;
-                final String impressOptions = pendingImpressCreationOptions;
                 if (autoOpenAi) {
                     showAiGeneratingDialog();
                 } else {
@@ -2648,7 +2769,7 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
                 }
                 createNewFileAsync(uri, extension, () -> {
                     dismissAiGeneratingDialog();
-                    open(uri, autoOpenAi, autoAiPrompt, true, autoUserDescription, requestCode, impressOptions);
+                    open(uri, autoOpenAi, autoAiPrompt, true, autoUserDescription, requestCode);
                 });
                 pendingAutoOpenAiAfterCreate = false;
                 pendingAutoAiPrompt = "";
@@ -2667,8 +2788,14 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         }
     }
 
+    private android.view.OrientationEventListener homeOrientationListener;
+
     @Override
     protected void onPause() {
+        if (homeOrientationListener != null) {
+            homeOrientationListener.disable();
+            homeOrientationListener = null;
+        }
         super.onPause();
         logHomeLifecycle("onPause", null);
         ExitDiagHelper.logHomeLifecycleAfterDocExit("onPause");
@@ -2677,6 +2804,7 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
     @Override
     protected void onResume() {
         super.onResume();
+        homeOrientationListener = SystemUiHelper.watchHomePortrait(this);
         logHomeLifecycle("onResume_enter", null);
         getWindow().setBackgroundDrawable(null);
         final long resumeStart = System.currentTimeMillis();
@@ -2731,6 +2859,7 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
 
     @Override
     protected void onDestroy() {
+        if (homePresentation != null) homePresentation.dismissImpressOutlineDialog();
         hideWelcomeOverlay();
         logHomeLifecycle("onDestroy", null);
         ExitDiagHelper.logHomeLifecycleAfterDocExit("onDestroy");

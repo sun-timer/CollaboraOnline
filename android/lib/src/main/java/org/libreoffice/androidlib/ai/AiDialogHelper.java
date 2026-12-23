@@ -12,6 +12,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.TextView;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
@@ -28,6 +29,38 @@ import androidx.constraintlayout.widget.ConstraintLayout;
  * 尺寸规范（设计稿 Hug）：宽 min(670dp, 可用宽-48dp)，输入态高上限 637dp，内容/结果态上限 748dp。
  */
 public final class AiDialogHelper {
+
+    public static void applyAiGradientText(TextView textView) {
+        if (textView == null) {
+            return;
+        }
+        textView.post(() -> {
+            CharSequence text = textView.getText();
+            if (text == null || text.length() == 0) {
+                return;
+            }
+            float width = textView.getPaint().measureText(text.toString());
+            if (width <= 0f) {
+                width = textView.getWidth() > 0 ? textView.getWidth() : dpToPx(textView.getResources(), 80);
+            }
+            android.graphics.LinearGradient gradient = new android.graphics.LinearGradient(
+                    0f, 0f, width, textView.getTextSize(),
+                    new int[]{0xFF1DA8FF, 0xFFDD00CE},
+                    null,
+                    android.graphics.Shader.TileMode.CLAMP);
+            textView.getPaint().setShader(gradient);
+            textView.invalidate();
+        });
+    }
+
+    public static void clearTextGradient(TextView textView) {
+        if (textView == null) {
+            return;
+        }
+        textView.getPaint().setShader(null);
+        textView.invalidate();
+    }
+
 
     /** 设计稿弹窗宽度上限。 */
     public static final int WIDTH_DP = 670;
@@ -705,10 +738,7 @@ public final class AiDialogHelper {
         return session;
     }
 
-    /**
-     * 小型 Hug 弹窗：竖屏走 BottomSheet（贴底 + {@link BottomSheetAnchorHelper}），
-     * 横屏走居中 AlertDialog，避免 BottomSheet 在短屏横屏下只露一条。
-     */
+    /** Shared bottom sheet with a scrollable height cap on short windows. */
     public static CompactPanelSession showCompactPanel(Context context, View panel, String logTag) {
         if (context == null || panel == null) {
             return new CompactPanelSession(null, null);
@@ -716,29 +746,6 @@ public final class AiDialogHelper {
         if (panel.getParent() instanceof android.view.ViewGroup) {
             ((android.view.ViewGroup) panel.getParent()).removeView(panel);
         }
-        if (BottomSheetAnchorHelper.isLandscape(context)) {
-            AlertDialog dialog = new AlertDialog.Builder(context).create();
-            dialog.setView(panel);
-            applyCloseOnlyDismiss(dialog);
-            applyTransparentWindow(dialog);
-            dialog.show();
-            if (dialog.getWindow() != null) {
-                dialog.getWindow().setSoftInputMode(
-                        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-                                | WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED);
-                WindowManager.LayoutParams params = dialog.getWindow().getAttributes();
-                params.gravity = Gravity.CENTER;
-                dialog.getWindow().setAttributes(params);
-            }
-            Resources res = context.getResources();
-            applyFlexibleWidth(panel, dialog,
-                    computeTargetWidthPx(res), computeMaxHeightHugPx(res));
-            CompactPanelSession session = new CompactPanelSession(dialog, null);
-            dialog.setOnDismissListener(d -> untrackCompactPanel(session));
-            trackCompactPanel(session);
-            return session;
-        }
-
         BottomSheetDialog dialog = new BottomSheetDialog(context);
         dialog.setContentView(panel);
         applyCloseOnlyDismiss(dialog);

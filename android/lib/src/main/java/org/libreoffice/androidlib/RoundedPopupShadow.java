@@ -35,19 +35,24 @@ public final class RoundedPopupShadow extends Drawable {
 
     @Override
     protected void onBoundsChange(Rect bounds) {
+        if (image != null && image.getWidth() == bounds.width() && image.getHeight() == bounds.height()) return;
         image = null;
         if (bounds.width() <= gutter * 2 || bounds.height() <= gutter * 2) return;
         image = Bitmap.createBitmap(bounds.width(), bounds.height(), Bitmap.Config.ARGB_8888);
         Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
         shadow.setColor(0xFFFFFFFF);
         shadow.setShadowLayer(blur, 0, 0, 0x4D000000);
-        new Canvas(image).drawRoundRect(new RectF(gutter, gutter,
-                bounds.width() - gutter, bounds.height() - gutter), radius, radius, shadow);
+        android.graphics.Path outline = new android.graphics.Path();
+        float bottom = shadowOnly ? 0 : radius;
+        outline.addRoundRect(new RectF(gutter, gutter, bounds.width() - gutter, bounds.height() - gutter),
+                new float[]{radius, radius, radius, radius, bottom, bottom, bottom, bottom},
+                android.graphics.Path.Direction.CW);
+        Canvas bitmap = new Canvas(image);
+        bitmap.drawPath(outline, shadow);
         if (shadowOnly) {
             Paint clear = new Paint(Paint.ANTI_ALIAS_FLAG);
             clear.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
-            new Canvas(image).drawRoundRect(new RectF(gutter, gutter,
-                    bounds.width() - gutter, bounds.height() - gutter), radius, radius, clear);
+            bitmap.drawPath(outline, clear);
         }
     }
 

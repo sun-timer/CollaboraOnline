@@ -1,6 +1,5 @@
 package org.libreoffice.androidlib.ai;
 
-import org.libreoffice.androidlib.DocumentLandscapePanel;
 
 import android.content.Context;
 import android.content.res.Configuration;
@@ -91,7 +90,7 @@ public class AiPanelController {
         int ratioHeight = Math.round(screenHeight * targetRatio);
         Resources res = contentRoot != null ? contentRoot.getResources() : bottomSheet.getResources();
         Context context = contentRoot != null ? contentRoot.getContext() : bottomSheet.getContext();
-        int minHeight = computeMinPanelHeightPx(res);
+        int minHeight = isLandscape ? dpToPxRes(res, 216) : computeMinPanelHeightPx(res);
         int navBarHeight = resolveInitialBottomInset(context, contentRoot);
         int targetHeight = Math.max(ratioHeight, minHeight);
         lastTargetHeight = targetHeight;
@@ -108,14 +107,13 @@ public class AiPanelController {
                 ((ViewGroup) contentRoot).setClipToPadding(false);
             }
             applyContentBottomPadding(contentRoot,
-                    SystemUiHelper.bottomContentSafePaddingPx(context));
+                    lastNavBarHeight);
         }
 
         behavior.setFitToContents(false);
         behavior.setSkipCollapsed(true);
         behavior.setHideable(false);
         behavior.setDraggable(false);
-        DocumentLandscapePanel.setPortraitDraggable(bottomSheet, false);
         installSheetInsets(dialog, contentRoot);
 
         bottomSheet.post(() -> postSheetAnchorWithImeSettle(() -> {
@@ -154,7 +152,7 @@ public class AiPanelController {
         View contentRoot = bottomSheet.getChildCount() > 0 ? bottomSheet.getChildAt(0) : null;
         if (contentRoot != null) {
             applyContentBottomPadding(contentRoot,
-                    SystemUiHelper.bottomContentSafePaddingPx(contentRoot.getContext()));
+                    lastImeVisible ? 0 : lastNavBarHeight);
         }
         logLayoutMetrics("ai_sheet_sync", bottomSheet, contentRoot);
     }
@@ -165,13 +163,20 @@ public class AiPanelController {
         if (parent != null && parent.getHeight() > 0) {
             coordinatorHeight = parent.getHeight();
         }
-        // 可见区域以 screen 为准；parent 可能比 screen 更高（日志 sheetBottom=3858 > screen 2880）
-        int visibleBottom = Math.min(coordinatorHeight, lastScreenHeight);
+        int visibleBottom = coordinatorHeight;
         int effectiveAnchor = SystemUiHelper.resolveSheetAnchorAboveBottomPx(
                 lastAnchorAboveBottomPx, lastImeVisible, lastImeBottom);
         int bottomInset = SystemUiHelper.resolveSheetAnchorBottomInset(
-                lastImeVisible, lastImeBottom, lastNavBarHeight, effectiveAnchor);
-        baseExpandedOffset = Math.max(0, visibleBottom - lastTargetHeight - bottomInset
+                lastImeVisible, lastImeBottom, 0, effectiveAnchor);
+        // Keep the sheet surface flush with the window. Only the content avoids navigation.
+        int top = Math.max(0, SystemUiHelper.readSafeAreaInsets(bottomSheet).top
+                - Math.max(0, lastScreenHeight - coordinatorHeight));
+        int height = Math.max(1, Math.min(lastTargetHeight,
+                visibleBottom - bottomInset - effectiveAnchor - top));
+        if (bottomSheet.getLayoutParams().height != height) {
+            applyBottomSheetLayout(bottomSheet, bottomSheet.getLayoutParams(), height);
+        }
+        baseExpandedOffset = Math.max(0, visibleBottom - height - bottomInset
                 - effectiveAnchor);
         if (anchoredBehavior != null) {
             anchoredBehavior.setExpandedOffset(baseExpandedOffset);
@@ -195,7 +200,7 @@ public class AiPanelController {
             return;
         }
         behavior.setFitToContents(false);
-        behavior.setPeekHeight(lastTargetHeight, false);
+        behavior.setPeekHeight(bottomSheet.getLayoutParams().height, false);
         behavior.setExpandedOffset(baseExpandedOffset);
         if (allowExpandState && !sheetExpandedOnce) {
             behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
@@ -216,6 +221,7 @@ public class AiPanelController {
         if (layoutParams == null) {
             return;
         }
+        BottomSheetBehavior.from(bottomSheet).setMaxWidth(-1);
         layoutParams.width = ViewGroup.LayoutParams.MATCH_PARENT;
         layoutParams.height = targetHeight;
         if (layoutParams instanceof CoordinatorLayout.LayoutParams) {
@@ -233,7 +239,6 @@ public class AiPanelController {
             marginParams.bottomMargin = 0;
         }
         bottomSheet.setLayoutParams(layoutParams);
-        DocumentLandscapePanel.install(bottomSheet);
     }
 
     public void configureBottomSheetFitContent(BottomSheetDialog dialog, View contentRoot,
@@ -270,7 +275,6 @@ public class AiPanelController {
         behavior.setSkipCollapsed(true);
         behavior.setHideable(false);
         behavior.setDraggable(false);
-        DocumentLandscapePanel.setPortraitDraggable(bottomSheet, false);
         installSheetInsets(dialog, contentRoot);
 
         bottomSheet.post(() -> postSheetAnchorWithImeSettle(() -> applyFitContentAnchor(
@@ -305,7 +309,7 @@ public class AiPanelController {
         lastNavBarHeight = resolveInitialBottomInset(context, contentRoot);
         ensureBottomSheetContentMatchParent(contentRoot);
         applyBottomSheetLayout(bottomSheet, bottomSheet.getLayoutParams(), targetHeight);
-        applyContentBottomPadding(contentRoot, SystemUiHelper.bottomContentSafePaddingPx(context));
+        applyContentBottomPadding(contentRoot, lastNavBarHeight);
 
         refreshExpandedOffset(bottomSheet, reason);
         applySheetAnchor(bottomSheet, behavior, "ai_sheet_" + reason, allowExpandState);
@@ -319,7 +323,7 @@ public class AiPanelController {
         }
         WindowCompat.setDecorFitsSystemWindows(dialog.getWindow(), false);
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
-        dialog.getWindow().setLayout(screenWidth, screenHeight);
+        dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         Context context = contentRoot != null ? contentRoot.getContext() : dialog.getContext();
         SystemUiHelper.applyBottomSheetChrome(context, dialog.getWindow());
     }
@@ -369,7 +373,7 @@ public class AiPanelController {
             if (insetContentRoot != null) {
                 applyContentBottomPadding(insetContentRoot, lastImeVisible
                         ? 0
-                        : SystemUiHelper.bottomContentSafePaddingPx(context));
+                        : lastNavBarHeight);
             }
             Log.i(TAG, "ai_sheet_insets imeVisible=" + lastImeVisible
                     + " imeBottom=" + lastImeBottom

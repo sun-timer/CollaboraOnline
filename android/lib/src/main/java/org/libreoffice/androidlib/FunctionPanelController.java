@@ -380,7 +380,7 @@ public class FunctionPanelController {
             bottomSheet.setElevation(host.dpToPx(28));
         }
         BottomSheetAnchorHelper.Options options =
-                BottomSheetAnchorHelper.overlayDocumentSheetOptions(host.getContext(), TAG);
+                BottomSheetAnchorHelper.functionOptions(host.getContext(), TAG);
         options.logTag = TAG;
         if (commentPickerVisible) {
             options.applyNavBarPadding = true;
@@ -2113,6 +2113,7 @@ public class FunctionPanelController {
             {"Text Body Indent", "正文缩进"},
             {"Appendix", "附录"},
             {"Figure Index Heading", "插图索引标题"},
+            {"Figure Index 1", "插图索引 1"},
             {"Figure Index1", "插图索引 1"},
             {"Header and Footer", "页眉和页脚"},
             {"Figure", "插图"},
