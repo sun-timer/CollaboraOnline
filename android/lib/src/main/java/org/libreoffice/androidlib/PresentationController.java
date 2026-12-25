@@ -127,7 +127,45 @@ public abstract class PresentationController {
     private LinearLayout impressOutlineGeneratingGroup;
     private TextView impressOutlineGeneratingQuery;
     private TextView impressOutlineGeneratingStatus;
-    private ProgressBar impressOutlineGeneratingSpinner;
+    private ImageView impressOutlineGeneratingSpinner;
+    private final StringBuilder previewBuffer = new StringBuilder();
+    private static final java.util.regex.Pattern SLIDE_TITLE = java.util.regex.Pattern.compile(
+            "\"title\"\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.)*\")");
+
+    // Consume only complete JSON title strings, even when a token is split across deltas.
+    public void previewOutlineDelta(String id, String delta) {
+        if (delta == null || delta.isEmpty()) return;
+        activity.runOnUiThread(() -> {
+            if (!id.equals(impressOutlineActiveRequestId)
+                    || impressOutlineDialogState != IMPRESS_OUTLINE_STATE_GENERATING) return;
+            previewBuffer.append(delta);
+            if (previewBuffer.length() > 8192) previewBuffer.delete(0, previewBuffer.length() - 8192);
+            if (delta.indexOf('"') < 0) return;
+            java.util.regex.Matcher match = SLIDE_TITLE.matcher(previewBuffer);
+            int consumed = 0;
+            while (match.find()) {
+                consumed = match.end();
+                try {
+                    String title = new JSONArray("[" + match.group(1) + "]").getString(0).trim();
+                    if (title.isEmpty()) continue;
+                    TextView previous = impressOutlinePanel.findViewById(R.id.impress_outline_generating_previous);
+                    TextView latest = impressOutlinePanel.findViewById(R.id.impress_outline_generating_latest);
+                    if (latest.getVisibility() != View.VISIBLE) {
+                        impressOutlineGeneratingQuery.setText(title);
+                        continue;
+                    }
+                    if (latest.length() == 0) {
+                        latest.setText(title);
+                        continue;
+                    }
+                    previous.setText(impressOutlineGeneratingQuery.getText());
+                    impressOutlineGeneratingQuery.setText(latest.getText());
+                    latest.setText(title);
+                } catch (JSONException ignored) { /* Wait for the final response parser. */ }
+            }
+            previewBuffer.delete(0, Math.max(consumed, previewBuffer.length() - 1024));
+        });
+    }
     private View impressOutlineStopGroup;
     private LinearLayout impressOutlineCompletedGroup;
     private LinearLayout impressOutlineCardContainer;
@@ -621,20 +659,34 @@ public abstract class PresentationController {
             impressOutlineGeneratingGroup.setVisibility(
                     state == IMPRESS_OUTLINE_STATE_GENERATING ? View.VISIBLE : View.GONE);
         }
-        if (impressOutlineGeneratingSpinner != null) {
-            impressOutlineGeneratingSpinner.setVisibility(
-                    state == IMPRESS_OUTLINE_STATE_GENERATING ? View.VISIBLE : View.GONE);
-        }
-        if (impressOutlineGeneratingStatus != null) {
-            if (state == IMPRESS_OUTLINE_STATE_GENERATING) {
-                impressOutlineGeneratingStatus.setText(R.string.impress_ppt_generating_outline_status);
-                AiDialogHelper.applyAiGradientText(impressOutlineGeneratingStatus);
-            } else {
-                AiDialogHelper.clearTextGradient(impressOutlineGeneratingStatus);
-            }
-        }
-        if (impressOutlineGeneratingQuery != null && state == IMPRESS_OUTLINE_STATE_GENERATING) {
-            impressOutlineGeneratingQuery.setText(impressOutlineLastInput);
+        boolean generating = state == IMPRESS_OUTLINE_STATE_GENERATING;
+        int gutter = AiDialogHelper.applyOverlayShadow(impressOutlinePanel);
+        impressOutlinePanel.setPadding(impressOutlinePanel.getPaddingLeft(), gutter + dpToPx(generating ? 6 : 20),
+                impressOutlinePanel.getPaddingRight(), gutter + dpToPx(generating ? 18 : 24));
+        impressOutlineGeneratingSpinner.clearAnimation();
+        if (generating) {
+            previewBuffer.setLength(0);
+            TextView previous = impressOutlinePanel.findViewById(R.id.impress_outline_generating_previous);
+            TextView latest = impressOutlinePanel.findViewById(R.id.impress_outline_generating_latest);
+            previous.setText("");
+            latest.setText("");
+            impressOutlineGeneratingQuery.setText("document".equals(impressOutlineInputType)
+                    ? impressOutlineDocDisplayName : impressOutlineLastInput);
+            android.view.animation.RotateAnimation spin = new android.view.animation.RotateAnimation(
+                    0, 360, android.view.animation.Animation.RELATIVE_TO_SELF, .5f,
+                    android.view.animation.Animation.RELATIVE_TO_SELF, .5f);
+            spin.setDuration(900);
+            spin.setRepeatCount(android.view.animation.Animation.INFINITE);
+            spin.setInterpolator(new android.view.animation.LinearInterpolator());
+            impressOutlineGeneratingSpinner.startAnimation(spin);
+            TextView status = impressOutlineGeneratingStatus;
+            status.post(() -> {
+                if (impressOutlineDialogState != IMPRESS_OUTLINE_STATE_GENERATING) return;
+                status.getPaint().setShader(new android.graphics.LinearGradient(0, 0,
+                        status.getPaint().measureText(status.getText().toString()), status.getTextSize(),
+                        0xffdd00ce, 0xff1da8ff, android.graphics.Shader.TileMode.CLAMP));
+                status.invalidate();
+            });
         }
         impressOutlineCompletedGroup.setVisibility(state == IMPRESS_OUTLINE_STATE_COMPLETED ? View.VISIBLE : View.GONE);
         impressOutlineErrorGroup.setVisibility(state == IMPRESS_OUTLINE_STATE_ERROR ? View.VISIBLE : View.GONE);
@@ -701,6 +753,8 @@ public abstract class PresentationController {
                 targetHeight = dpToPx(240);
                 break;
             case IMPRESS_OUTLINE_STATE_GENERATING:
+                targetHeight = dpToPx(379) + 2 * shadowGutter;
+                break;
             default:
                 targetHeight = ViewGroup.LayoutParams.WRAP_CONTENT;
                 break;
@@ -729,6 +783,18 @@ public abstract class PresentationController {
             lp.width = targetWidth;
             lp.height = targetHeight;
             lp.startToStart = lp.endToEnd = lp.topToTop = lp.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
+        }
+        if (impressOutlineDialogState == IMPRESS_OUTLINE_STATE_GENERATING) {
+            int height = targetHeight - 2 * shadowGutter;
+            boolean compact = height < dpToPx(335);
+            ((ViewGroup.MarginLayoutParams) impressOutlineStopGroup.getLayoutParams()).topMargin =
+                    dpToPx(compact ? 8 : 34);
+            impressOutlinePanel.findViewById(R.id.impress_outline_preview)
+                    .setVisibility(height < dpToPx(240) ? View.GONE : View.VISIBLE);
+            impressOutlinePanel.findViewById(R.id.impress_outline_generating_previous)
+                    .setVisibility(compact ? View.GONE : View.VISIBLE);
+            impressOutlinePanel.findViewById(R.id.impress_outline_generating_latest)
+                    .setVisibility(compact ? View.GONE : View.VISIBLE);
         }
         impressOutlinePanel.setLayoutParams(lp);
         updateImpressOutlineScrollMaxHeights();
@@ -781,6 +847,7 @@ public abstract class PresentationController {
     }
 
     public void dismissImpressOutlineDialog() {
+        if (impressOutlineGeneratingSpinner != null) impressOutlineGeneratingSpinner.clearAnimation();
         impressCreationTitle = "";
         if (!impressOutlineActiveRequestId.isEmpty()) {
             cancelAiRequest(impressOutlineActiveRequestId);

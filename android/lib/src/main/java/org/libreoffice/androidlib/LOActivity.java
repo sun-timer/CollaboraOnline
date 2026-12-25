@@ -4725,6 +4725,8 @@ public class LOActivity extends AppCompatActivity {
 
                         @Override
                         public void onStreamDelta(String callbackRequestId, String delta) throws JSONException {
+                            if (callbackRequestId.startsWith("impress-outline-"))
+                                presentation.previewOutlineDelta(callbackRequestId, delta);
                             enqueueAiStreamDelta(callbackRequestId, delta);
                         }
 
