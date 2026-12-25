@@ -205,6 +205,11 @@ window.L.DomUtil = {
 	},
 
 	isPortrait: function() {
+		// The keyboard shrinks WKWebView without rotating the document window.
+		if (window.ThisIsTheiOSApp && typeof window.__coolDocumentWindowLandscape === 'boolean' &&
+		    window.app && window.app.map && window.app.map.getDocType && window.app.map.getDocType() === 'presentation')
+			return !window.__coolDocumentWindowLandscape;
+
 		return window.matchMedia && window.matchMedia('(orientation: portrait)').matches;
 	},
 

@@ -181,3 +181,28 @@ test('opening the common panel reuses the quick bar snapshot and keeps both surf
 		assert.deepEqual(h.active(), [true, false, false, false]);
 	} finally { quick.close(); h.close(); }
 });
+
+for (const text of [false, true]) {
+	test('PPT color stays numeric during refresh for ' + (text ? 'text' : 'shape'), () => {
+		const h = harness('common');
+		try {
+			h.selection.text = text;
+			h.bar.open();
+			const request = h.request();
+			h.reply(request);
+			for (const color of [0xff7700, 0]) {
+				h.window.ImpressCharacterStateBridge.onFormatResult({
+					...request, selectionId: text ? '' : request.selectionId,
+					command: '.uno:Color', success: true, enabled: true, color,
+				});
+				assert.equal(h.window.Controller.impressShapeState('.uno:Color'), String(color));
+				assert.equal(h.active()[0], true);
+				h.window.ImpressCharacterStateBridge.onFormatResult({
+					...request, selectionId: text ? '' : request.selectionId,
+					command: '.uno:Italic', success: true, enabled: false,
+				});
+				assert.equal(h.window.Controller.impressShapeState('.uno:Color'), String(color));
+			}
+		} finally { h.close(); }
+	});
+}

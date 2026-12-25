@@ -71,6 +71,8 @@ static UIImage *AIDrawerRender(NSString *cacheKey, CGFloat size, void (^draw)(CG
 @implementation AISettingsDrawerIcons
 
 + (UIImage *)iconNamed:(NSString *)name size:(CGFloat)size {
+    if ([name isEqualToString:@"model-base"]) return [UIImage imageNamed:@"DrawerBaseModel"];
+    if ([name isEqualToString:@"model-vision"]) return [UIImage imageNamed:@"DrawerVisionModel"];
     UIImage *shared = [AppIcons iconNamed:name size:size];
     if (shared != nil) {
         return shared;
@@ -112,47 +114,26 @@ static UIImage *AIDrawerRender(NSString *cacheKey, CGFloat size, void (^draw)(CG
             AIDrawerStrokePath(path, AIDrawerIconColor(@"#e6000000"), 2.0 * scale);
         });
     }
+    if ([name isEqualToString:@"ai-connection"]) {
+        return [UIImage imageNamed:@"ModelConnection"];
+    }
+    if ([name isEqualToString:@"ai-params"]) {
+        return [UIImage imageNamed:@"ModelParameters"];
+    }
     if ([name isEqualToString:@"profile-edit"]) {
-        // 设计 417:22741 的原始矢量（plumb_assets 导出），14pt、描边 2 design px
+        // 设计 417:22741：方框内斜笔，展示 20pt 并按请求尺寸缩放
         UIImage *compose = [UIImage imageNamed:@"DrawerCompose"];
         if (compose != nil) {
-            return [compose imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+            compose = [compose imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+            if (size <= 0 || fabs(compose.size.width - size) < 0.5) {
+                return compose;
+            }
+            UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(size, size)];
+            return [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+                [compose drawInRect:CGRectMake(0, 0, size, size)];
+            }];
         }
         return nil;
-    }
-    if ([name isEqualToString:@"model-vision"]) {
-        // 设计 417:22741：方框（取景框）是正方形，四角 5.5 单位、线宽 2 单位，内部一只眼睛
-        return AIDrawerRender(name, size, ^(CGRect rect, CGFloat scale) {
-            UIColor *gray = AIDrawerIconColor(@"#6a6a6a");
-            void (^corner)(CGFloat, CGFloat, CGFloat, CGFloat) = ^(CGFloat x1, CGFloat y1, CGFloat x2, CGFloat y2) {
-                UIBezierPath *path = [UIBezierPath bezierPath];
-                [path moveToPoint:CGPointMake(x1 * scale, y1 * scale)];
-                [path addLineToPoint:CGPointMake(x2 * scale, y2 * scale)];
-                AIDrawerStrokePath(path, gray, 2.0 * scale);
-            };
-            corner(10.0, 3.0, 3.0, 3.0);
-            corner(3.0, 3.0, 3.0, 10.0);
-            corner(14.0, 3.0, 21.0, 3.0);
-            corner(21.0, 3.0, 21.0, 10.0);
-            corner(10.0, 21.0, 3.0, 21.0);
-            corner(3.0, 21.0, 3.0, 14.0);
-            corner(14.0, 21.0, 21.0, 21.0);
-            corner(21.0, 21.0, 21.0, 14.0);
-            UIBezierPath *eye = [UIBezierPath bezierPath];
-            [eye moveToPoint:CGPointMake(5.6 * scale, 12.0 * scale)];
-            [eye addQuadCurveToPoint:CGPointMake(18.4 * scale, 12.0 * scale)
-                        controlPoint:CGPointMake(12.0 * scale, 16.6 * scale)];
-            [eye addQuadCurveToPoint:CGPointMake(5.6 * scale, 12.0 * scale)
-                        controlPoint:CGPointMake(12.0 * scale, 7.4 * scale)];
-            AIDrawerStrokePath(eye, gray, 2.0 * scale);
-            UIBezierPath *pupil = [UIBezierPath bezierPathWithArcCenter:CGPointMake(12.0 * scale, 12.0 * scale)
-                                                                 radius:2.0 * scale
-                                                             startAngle:0
-                                                               endAngle:(CGFloat)(2 * M_PI)
-                                                              clockwise:YES];
-            [gray setFill];
-            [pupil fill];
-        });
     }
     if ([name isEqualToString:@"model-local-inference"]) {
         return AIDrawerRender(name, size, ^(CGRect rect, CGFloat scale) {

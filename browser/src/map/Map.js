@@ -556,7 +556,9 @@ window.L.Map = window.L.Evented.extend({
 			this.fire('showbusy', {label: label});
 			return;
 		}
-		this._progressBar.delayedStart(this, label, bar);
+		// The iOS shell already owns the initial document loading indicator.
+		if (!window.ThisIsTheiOSApp)
+			this._progressBar.delayedStart(this, label, bar);
 	},
 
 	hideBusy: function () {

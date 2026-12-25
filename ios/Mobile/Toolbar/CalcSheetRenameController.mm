@@ -7,6 +7,7 @@
 
 #import "CalcSheetRenameController.h"
 #import "../KeyboardAccessory.h"
+#import "../Settings/AppChromeHelper.h"
 
 static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
     return [UIColor colorWithRed:red / 255.0 green:green / 255.0 blue:blue / 255.0 alpha:1.0];
@@ -54,7 +55,7 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
     self.cardView = [[UIView alloc] init];
     self.cardView.translatesAutoresizingMaskIntoConstraints = NO;
     self.cardView.backgroundColor = UIColor.whiteColor;
-    self.cardView.layer.cornerRadius = 18.0;
+    self.cardView.layer.cornerRadius = 12.0;
     self.cardView.clipsToBounds = YES;
     [self.view addSubview:self.cardView];
 
@@ -66,12 +67,7 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
     titleLabel.textAlignment = NSTextAlignmentCenter;
     [self.cardView addSubview:titleLabel];
 
-    UIButton *closeButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    closeButton.translatesAutoresizingMaskIntoConstraints = NO;
-    [closeButton setImage:[UIImage systemImageNamed:@"xmark"] forState:UIControlStateNormal];
-    closeButton.tintColor = CalcSheetRenameColor(0x1F, 0x1F, 0x1F);
-    closeButton.accessibilityLabel = @"关闭";
-    [closeButton addTarget:self action:@selector(cancelTapped) forControlEvents:UIControlEventTouchUpInside];
+    UIButton *closeButton = [AppChromeHelper dialogCloseButtonWithTarget:self action:@selector(cancelTapped)];
     [self.cardView addSubview:closeButton];
 
     self.nameField = [[UITextField alloc] init];
@@ -80,16 +76,16 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
     self.nameField.font = [UIFont systemFontOfSize:16];
     self.nameField.textColor = CalcSheetRenameColor(0x1F, 0x1F, 0x1F);
     self.nameField.borderStyle = UITextBorderStyleNone;
-    self.nameField.layer.cornerRadius = 8.0;
-    self.nameField.layer.borderWidth = 1.0;
-    self.nameField.layer.borderColor = CalcSheetRenameColor(0xA2, 0xA9, 0xB2).CGColor;
+    self.nameField.layer.cornerRadius = 12.0;
+    self.nameField.layer.borderWidth = 0.5;
+    self.nameField.layer.borderColor = CalcSheetRenameColor(0xCB, 0xD1, 0xD7).CGColor;
     self.nameField.clearButtonMode = UITextFieldViewModeWhileEditing;
     self.nameField.returnKeyType = UIReturnKeyDone;
     self.nameField.delegate = self;
     self.nameField.accessibilityIdentifier = @"calcSheetRename.name";
-    self.nameField.leftView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 12, 1)];
+    self.nameField.leftView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 1)];
     self.nameField.leftViewMode = UITextFieldViewModeAlways;
-    self.nameField.rightView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 12, 1)];
+    self.nameField.rightView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 1)];
     self.nameField.rightViewMode = UITextFieldViewModeAlways;
     [KeyboardAccessory installOnInput:self.nameField];
     [self.nameField addTarget:self action:@selector(nameChanged) forControlEvents:UIControlEventEditingChanged];
@@ -130,33 +126,34 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
         [self.cardView.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
         self.cardCenterY,
 
-        [titleLabel.topAnchor constraintEqualToAnchor:self.cardView.topAnchor constant:20],
+        [titleLabel.topAnchor constraintEqualToAnchor:self.cardView.topAnchor constant:18],
         [titleLabel.leadingAnchor constraintEqualToAnchor:self.cardView.leadingAnchor constant:44],
         [titleLabel.trailingAnchor constraintEqualToAnchor:self.cardView.trailingAnchor constant:-44],
         [titleLabel.heightAnchor constraintEqualToConstant:24],
         [closeButton.centerYAnchor constraintEqualToAnchor:titleLabel.centerYAnchor],
-        [closeButton.trailingAnchor constraintEqualToAnchor:self.cardView.trailingAnchor constant:-8],
-        [closeButton.widthAnchor constraintEqualToConstant:36],
-        [closeButton.heightAnchor constraintEqualToConstant:36],
+        [closeButton.trailingAnchor constraintEqualToAnchor:self.cardView.trailingAnchor constant:-16],
+        [closeButton.widthAnchor constraintEqualToConstant:40],
+        [closeButton.heightAnchor constraintEqualToConstant:40],
 
-        [self.nameField.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:16],
+        [self.nameField.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:30],
         [self.nameField.leadingAnchor constraintEqualToAnchor:self.cardView.leadingAnchor constant:12],
         [self.nameField.trailingAnchor constraintEqualToAnchor:self.cardView.trailingAnchor constant:-12],
-        [self.nameField.heightAnchor constraintEqualToConstant:44],
+        [self.nameField.heightAnchor constraintEqualToConstant:43],
 
         [self.validationLabel.topAnchor constraintEqualToAnchor:self.nameField.bottomAnchor constant:4],
         [self.validationLabel.leadingAnchor constraintEqualToAnchor:self.nameField.leadingAnchor],
         [self.validationLabel.trailingAnchor constraintEqualToAnchor:self.nameField.trailingAnchor],
         self.validationHeight,
 
-        [cancelButton.topAnchor constraintEqualToAnchor:self.validationLabel.bottomAnchor constant:16],
-        [cancelButton.leadingAnchor constraintEqualToAnchor:self.nameField.leadingAnchor],
-        [confirmButton.leadingAnchor constraintEqualToAnchor:cancelButton.trailingAnchor constant:12],
-        [confirmButton.trailingAnchor constraintEqualToAnchor:self.nameField.trailingAnchor],
+        [cancelButton.topAnchor constraintEqualToAnchor:self.validationLabel.bottomAnchor constant:20],
+        [cancelButton.leadingAnchor constraintEqualToAnchor:self.cardView.leadingAnchor constant:20],
+        [confirmButton.leadingAnchor constraintEqualToAnchor:cancelButton.trailingAnchor constant:28],
+        [confirmButton.trailingAnchor constraintEqualToAnchor:self.cardView.trailingAnchor constant:-20],
         [confirmButton.widthAnchor constraintEqualToAnchor:cancelButton.widthAnchor],
-        [cancelButton.heightAnchor constraintEqualToConstant:36],
-        [confirmButton.heightAnchor constraintEqualToConstant:36],
-        [cancelButton.bottomAnchor constraintEqualToAnchor:self.cardView.bottomAnchor constant:-20],
+        [confirmButton.centerYAnchor constraintEqualToAnchor:cancelButton.centerYAnchor],
+        [cancelButton.heightAnchor constraintEqualToConstant:35],
+        [confirmButton.heightAnchor constraintEqualToConstant:35],
+        [cancelButton.bottomAnchor constraintEqualToAnchor:self.cardView.bottomAnchor constant:-24],
     ]];
 }
 
@@ -172,7 +169,7 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     button.translatesAutoresizingMaskIntoConstraints = NO;
     button.backgroundColor = background;
-    button.layer.cornerRadius = 18.0;
+    button.layer.cornerRadius = 17.5;
     button.titleLabel.font = [UIFont systemFontOfSize:16];
     [button setTitle:title forState:UIControlStateNormal];
     [button setTitleColor:titleColor forState:UIControlStateNormal];
@@ -189,7 +186,7 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
     if (!self.validationLabel.hidden) {
         self.validationLabel.hidden = YES;
         self.validationHeight.constant = 0;
-        self.nameField.layer.borderColor = CalcSheetRenameColor(0xA2, 0xA9, 0xB2).CGColor;
+        self.nameField.layer.borderColor = CalcSheetRenameColor(0xCB, 0xD1, 0xD7).CGColor;
         [UIView animateWithDuration:0.2 animations:^{ [self.cardView layoutIfNeeded]; } completion:^(BOOL finished) {
             [self updateCardPositionForKeyboard];
             [UIView animateWithDuration:0.2 animations:^{ [self.view layoutIfNeeded]; }];

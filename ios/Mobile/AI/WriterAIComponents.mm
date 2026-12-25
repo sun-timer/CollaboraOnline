@@ -12,6 +12,7 @@
  */
 
 #import "WriterAIComponents.h"
+#import "../Settings/AppChromeHelper.h"
 
 static UIColor *WriterAIColorTextPrimary(void) {
     return [UIColor colorWithWhite:0.08 alpha:1];
@@ -560,14 +561,12 @@ static UIColor *WriterAIColorAccent(void) {
 
 + (instancetype)closeButtonWithTarget:(id)target action:(SEL)action
 {
+    UIButton *base = [AppChromeHelper dialogCloseButtonWithTarget:target action:action];
     WriterAICloseButton *close = [self buttonWithType:UIButtonTypeSystem];
     close.translatesAutoresizingMaskIntoConstraints = NO;
-    UIImage *icon = [UIImage writerIconNamed:@"close"];
-    if (icon != nil) {
-        [close setImage:icon forState:UIControlStateNormal];
-    }
-    close.tintColor = [UIColor colorWithWhite:0.35 alpha:1];
-    close.accessibilityLabel = @"关闭";
+    [close setImage:[base imageForState:UIControlStateNormal] forState:UIControlStateNormal];
+    close.tintColor = base.tintColor;
+    close.accessibilityLabel = base.accessibilityLabel;
     [close addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
     [close.widthAnchor constraintEqualToConstant:40].active = YES;
     [close.heightAnchor constraintEqualToConstant:40].active = YES;

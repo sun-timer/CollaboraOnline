@@ -204,9 +204,18 @@ class MobileAiOperationSheet {
 		button.setAttribute('aria-label', label);
 		const icon = document.createElement('span');
 		icon.className = 'mobile-ai-operation-card__icon';
-		icon.innerHTML = this.getDocumentType() === 'presentation'
-			? MobileAiOperationIcons.impressSvgFor(entry.taskType)
-			: MobileAiOperationIcons.svgFor(entry.taskType);
+		if ((window as any).ThisIsTheiOSApp && this.getDocumentType() === 'spreadsheet' &&
+			/^calc_(formula|cond_format|data_analysis|data_process|chart)$/.test(entry.taskType)) {
+			const image = document.createElement('img');
+			image.alt = '';
+			image.width = image.height = 24;
+			image.src = 'images/ios-calc-' + entry.taskType.slice(5) + '.svg';
+			icon.appendChild(image);
+		} else {
+			icon.innerHTML = this.getDocumentType() === 'presentation'
+				? MobileAiOperationIcons.impressSvgFor(entry.taskType)
+				: MobileAiOperationIcons.svgFor(entry.taskType);
+		}
 		button.appendChild(icon);
 		const text = document.createElement('span');
 		text.className = 'mobile-ai-operation-card__label';

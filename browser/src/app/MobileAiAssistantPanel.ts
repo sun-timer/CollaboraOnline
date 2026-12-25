@@ -39,6 +39,8 @@ class MobileAiAssistantPanel {
 				this.controller.cancel();
 			},
 		});
+		this.sheet.root.classList.add('mobile-ai-assistant-root');
+		this.sheet.panel.classList.add('mobile-ai-assistant-panel');
 		this.content = document.createElement('div');
 		this.content.style.cssText = 'display:flex;flex-direction:column;gap:12px;min-height:300px;';
 		this.contextArea = document.createElement('div');
@@ -256,13 +258,15 @@ class MobileAiAssistantPanel {
 		this.tabChat.disabled = false;
 
 		this.messages.replaceChildren();
+		const iosAssistant = !!(window as any).ThisIsTheiOSApp;
 		state.messages.forEach((message) => {
 			const bubble = document.createElement('div');
-			bubble.style.cssText =
-				'padding:10px 12px;border-radius:10px;line-height:1.5;' +
-				(message.role === 'user'
-					? 'align-self:flex-end;background:#e4f0ff;'
-					: 'align-self:flex-start;background:#f1f3f4;');
+			const isUser = message.role === 'user';
+			bubble.style.cssText = isUser
+				? 'padding:10px 16px;border-radius:12px;line-height:1.5;align-self:flex-end;background:#eaf2ff;color:#1f1f1f;'
+				: iosAssistant
+					? 'align-self:stretch;padding:0;background:#fff;color:#1f1f1f;line-height:1.5;'
+					: 'padding:10px 12px;border-radius:10px;line-height:1.5;align-self:flex-start;background:#f1f3f4;';
 			if (message.role === 'assistant' && message.content) {
 				MobileAiResultRenderer.renderInto(bubble, message.content);
 			} else {

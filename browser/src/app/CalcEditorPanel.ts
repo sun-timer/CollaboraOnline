@@ -31,6 +31,7 @@ class CalcEditorPanel {
 	private colorOverrides: { [command: string]: number } = {};
 	private colorOverrideTimers: { [command: string]: number } = {};
 	private rotationOverride: number | null = null;
+	private gridPendingUntil = 0;
 	private stackOverride: boolean | null = null;
 	private formatOverrideTimer: number | null = null;
 	private stateMap: any = null;
@@ -38,6 +39,7 @@ class CalcEditorPanel {
 	private readonly onDocumentState = (event: any) => {
 		if (!CalcEditorFormat.isActive()) return;
 		if (event?.commandName || event?.command || event?.success !== undefined) this.requestReadback();
+		if (event?.command === '.uno:ToggleSheetGrid' && event.success === false) this.gridPendingUntil = 0;
 		if (event?.command && event.success === false) CalcEditorFormat.notify('格式操作未能完成，请检查选区是否可编辑');
 		if (event?.commandName === '.uno:NumberFormat' && this.numberFormatPending) {
 			this.finishNumberFormatWrite();
@@ -252,6 +254,7 @@ class CalcEditorPanel {
 		this.colorOverrides = {};
 		this.clearFormatOverride('rotation');
 		this.clearFormatOverride('stack');
+		this.gridPendingUntil = 0;
 		this.unsubscribeDocumentState();
 		const chooser = this.mergeChooser;
 		this.mergeChooser = null;
@@ -1092,8 +1095,9 @@ class CalcEditorPanel {
 		sync();
 		row.appendChild(indicator);
 		row.onclick = () => {
-			this.calcToggleState['grid-lines'] =
-				!this.calcToggleState['grid-lines'];
+			this.calcToggleState['grid-lines'] = !this.calcToggleState['grid-lines'];
+			// Ignore stale state from unrelated format events until UNO confirms.
+			if ((window as any).ThisIsTheiOSApp) this.gridPendingUntil = Date.now() + 800;
 			sync();
 			if (feature.unocmd) {
 				this.sendUno(feature.unocmd);
@@ -1584,7 +1588,10 @@ class CalcEditorPanel {
 			this.numberFormat = CalcEditorFormat.numberFormat();
 		this.rotation = this.rotationOverride !== null ? this.rotationOverride :
 			CalcEditorFormat.number('.uno:AlignmentRotation');
-		this.calcToggleState['grid-lines'] = CalcEditorFormat.checked('.uno:ToggleSheetGrid');
+		const grid = CalcEditorFormat.checked('.uno:ToggleSheetGrid');
+		if (grid === this.calcToggleState['grid-lines']) this.gridPendingUntil = 0;
+		if (!(window as any).ThisIsTheiOSApp || (grid !== undefined && Date.now() >= this.gridPendingUntil))
+			this.calcToggleState['grid-lines'] = grid;
 		this.calcToggleState['negative-red'] = this.numberFormat?.negativeRed;
 		this.calcToggleState['thousands-sep'] = this.numberFormat?.thousands;
 		this.calcToggleState['vertical-stack'] = this.stackOverride !== null ? this.stackOverride :

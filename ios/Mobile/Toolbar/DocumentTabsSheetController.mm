@@ -76,7 +76,7 @@
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
     self.tableView.rowHeight = 64.0;
-    self.tableView.separatorInset = UIEdgeInsetsMake(0, 72, 0, 16);
+    self.tableView.separatorInset = UIEdgeInsetsMake(0, 58, 0, 16);
     self.tableView.backgroundColor = UIColor.whiteColor;
     self.tableView.separatorColor = [UIColor colorWithWhite:0 alpha:0.08];
 
@@ -137,7 +137,7 @@
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.tag = tag;
     button.layer.cornerRadius = 8.0;
-    button.titleLabel.font = [UIFont systemFontOfSize:12];
+    button.titleLabel.font = [UIFont systemFontOfSize:16];
     [button setTitle:title forState:UIControlStateNormal];
     [button addTarget:self action:@selector(tabTapped:) forControlEvents:UIControlEventTouchUpInside];
     return button;
@@ -173,17 +173,28 @@
     [self.tableView reloadData];
 }
 
+- (UIImage *)scaledFileIcon:(UIImage *)image
+{
+    if (image == nil) {
+        return nil;
+    }
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(34, 34)];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [image drawInRect:CGRectMake(0, 0, 34, 34)];
+    }];
+}
+
 - (UIImage *)iconForItem:(RecentDocumentItem *)item
 {
     NSString *ext = item.pathExtension.lowercaseString;
     if ([ext isEqualToString:@"ods"] || [ext isEqualToString:@"xlsx"] || [ext isEqualToString:@"xls"]
         || [ext isEqualToString:@"csv"]) {
-        return [UIImage imageNamed:@"HomeFileCalc"];
+        return [self scaledFileIcon:[UIImage imageNamed:@"HomeFileCalc"]];
     }
     if ([ext isEqualToString:@"odp"] || [ext isEqualToString:@"pptx"] || [ext isEqualToString:@"ppt"]) {
-        return [UIImage imageNamed:@"HomeFileImpress"];
+        return [self scaledFileIcon:[UIImage imageNamed:@"HomeFileImpress"]];
     }
-    return [UIImage imageNamed:@"HomeFileWriter"];
+    return [self scaledFileIcon:[UIImage imageNamed:@"HomeFileWriter"]];
 }
 
 - (BOOL)isCurrentItem:(RecentDocumentItem *)item
@@ -230,20 +241,35 @@
     cell.textLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
     cell.textLabel.textColor = [UIColor colorWithRed:0x1F / 255.0 green:0x23 / 255.0 blue:0x29 / 255.0 alpha:1];
     NSMutableAttributedString *title = [[NSMutableAttributedString alloc] initWithString:item.displayTitle];
-    if (current) [title appendAttributedString:[[NSAttributedString alloc] initWithString:@"  当前 " attributes:@{
-        NSFontAttributeName: [UIFont systemFontOfSize:12],
-        NSForegroundColorAttributeName: [UIColor colorWithWhite:0.2 alpha:1],
-        NSBackgroundColorAttributeName: [UIColor colorWithWhite:0.95 alpha:1]
-    }]];
+    if (current) {
+        UILabel *badge = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 36, 18)];
+        badge.text = @"当前";
+        badge.font = [UIFont systemFontOfSize:12];
+        badge.textAlignment = NSTextAlignmentCenter;
+        badge.textColor = [UIColor colorWithWhite:0.2 alpha:1];
+        badge.backgroundColor = [UIColor colorWithWhite:0.95 alpha:1];
+        badge.layer.cornerRadius = 4;
+        badge.clipsToBounds = YES;
+        UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:badge.bounds.size];
+        NSTextAttachment *attachment = [[NSTextAttachment alloc] init];
+        attachment.image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+            [badge.layer renderInContext:context.CGContext];
+        }];
+        attachment.bounds = CGRectMake(0, -3, 36, 18);
+        [title appendAttributedString:[[NSAttributedString alloc] initWithString:@"  "]];
+        [title appendAttributedString:[NSAttributedString attributedStringWithAttachment:attachment]];
+    }
     cell.textLabel.attributedText = title;
     cell.textLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
     cell.detailTextLabel.text = item.displaySubtitle;
     cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.45 alpha:1];
     cell.accessoryType = UITableViewCellAccessoryNone;
 
-    if (self.showingOpened && ![self isCurrentItem:item]) {
+    if (self.showingOpened) {
         UIButton *remove = [UIButton buttonWithType:UIButtonTypeSystem];
-        [remove setTitle:@"✕" forState:UIControlStateNormal];
+        [remove setImage:[[UIImage imageNamed:@"DocumentTabClose"] imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal]
+                forState:UIControlStateNormal];
+        remove.accessibilityLabel = current ? @"关闭当前文档" : @"关闭文档";
         remove.titleLabel.font = [UIFont systemFontOfSize:16];
         remove.frame = CGRectMake(0, 0, 32, 32);
         remove.tag = indexPath.row;
@@ -262,6 +288,12 @@
         return;
     }
     RecentDocumentItem *item = self.visibleItems[(NSUInteger)sender.tag];
+    if ([self isCurrentItem:item]) {
+        [self dismissViewControllerAnimated:YES completion:^{
+            [self.actionDelegate documentTabsSheetDidRequestCloseCurrent];
+        }];
+        return;
+    }
     [self.store removeSessionItem:item];
     [self reloadData];
     [self.actionDelegate documentTabsSheetDidChangeDocumentList];

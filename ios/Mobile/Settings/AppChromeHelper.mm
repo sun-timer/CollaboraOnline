@@ -46,6 +46,17 @@
     return [UIColor colorWithWhite:0.0 alpha:0.9];
 }
 
++ (UIButton *)dialogCloseButtonWithTarget:(id)target action:(SEL)action {
+    UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
+    close.translatesAutoresizingMaskIntoConstraints = NO;
+    UIImage *icon = [[UIImage imageNamed:@"CardCloseX"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+    [close setImage:icon forState:UIControlStateNormal];
+    close.tintColor = [UIColor colorWithRed:0x1F / 255.0 green:0x1F / 255.0 blue:0x1F / 255.0 alpha:1];
+    close.accessibilityLabel = @"关闭";
+    [close addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
+    return close;
+}
+
 + (UIButton *)secondaryBackButtonWithTarget:(id)target action:(SEL)action {
     UIButton *back = [UIButton buttonWithType:UIButtonTypeSystem];
     back.translatesAutoresizingMaskIntoConstraints = NO;

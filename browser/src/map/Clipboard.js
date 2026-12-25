@@ -600,6 +600,13 @@ window.L.Clipboard = window.L.Class.extend({
 	},
 
 	_isAnyInputFieldSelected: function(forCopy = false) {
+		// Keep native editing and paste inside iOS sheet fields. The document
+		// clipboard otherwise redirects the selection during beforepaste.
+		if (window.ThisIsTheiOSApp && document.activeElement &&
+		    document.activeElement.matches('input, textarea, [contenteditable="true"]') &&
+		    document.activeElement.closest('.mobile-ai-sheet-root, .writer-function-sheet, .writer-find-sheet'))
+			return true;
+
 		if ($('#search-input').is(':focus'))
 			return true;
 

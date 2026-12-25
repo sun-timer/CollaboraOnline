@@ -510,11 +510,7 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
             highlight.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
             [row insertSubview:highlight atIndex:0];
         } else if (isSelected && !modeStyle) {
-            UIImageView *check = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"checkmark"
-                withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold]]];
-            check.tintColor = orangeCheck
-                ? ImpressOrange()
-                : [UIColor colorWithRed:0x12 / 255.0 green:0x78 / 255.0 blue:0xD9 / 255.0 alpha:1];
+            UIImageView *check = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"ImpressOptionCheck"]];
             check.contentMode = UIViewContentModeScaleAspectFit;
             check.userInteractionEnabled = NO;
             check.translatesAutoresizingMaskIntoConstraints = NO;
@@ -1379,7 +1375,7 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
     }
     BOOL pptGenerating = state == ImpressOutlineStateGeneratingPpt;
     self.headerView.hidden = pptGenerating;
-    self.headerTop.constant = pptGenerating ? 0 : 20;
+    self.headerTop.constant = pptGenerating ? 0 : (state == ImpressOutlineStateTemplateSelect ? 6 : 20);
     self.headerHeight.constant = pptGenerating ? 0 : 48;
     self.bodyTop.constant = pptGenerating ? 0 : 4;
     self.bodyBottom.constant = pptGenerating ? 0 : -24;
@@ -2098,11 +2094,7 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.translatesAutoresizingMaskIntoConstraints = NO;
     button.accessibilityLabel = @"复制";
-    UIImageView *icon = [[UIImageView alloc] initWithImage:
-        [[UIImage systemImageNamed:@"doc.on.doc"
-            withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightRegular]]
-            imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
-    icon.tintColor = ImpressFieldInkColor();
+    UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"ImpressOutlineCopy"]];
     icon.contentMode = UIViewContentModeScaleAspectFit;
     icon.translatesAutoresizingMaskIntoConstraints = NO;
     [icon.widthAnchor constraintEqualToConstant:18].active = YES;
@@ -2177,7 +2169,7 @@ static __weak ImpressDropdownPopup *gImpressDropdownCurrent = nil;
         [col.topAnchor constraintEqualToAnchor:card.topAnchor],
         [col.leadingAnchor constraintEqualToAnchor:card.leadingAnchor],
         [col.trailingAnchor constraintEqualToAnchor:card.trailingAnchor],
-        [col.bottomAnchor constraintEqualToAnchor:card.bottomAnchor],
+        [col.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-6],
     ]];
     objc_setAssociatedObject(card, @selector(selectTemplateCard:), info.templateId, OBJC_ASSOCIATION_COPY_NONATOMIC);
     return card;

@@ -318,19 +318,28 @@
 	display: grid;
 }
 
-.writer-function-inline-subpage__frame:has(.writer-function-calc-validation) .writer-function-sheet__title,
-.writer-function-inline-subpage__frame:has(.writer-function-calc-hyperlink-form) .writer-function-sheet__title,
-.writer-function-inline-subpage__frame:has(.writer-function-calc-macro) .writer-function-sheet__title {
+.writer-function-sheet--overlay-sub .writer-function-sheet__grabber {
+	display: none;
+}
+
+[data-ios-editor] .writer-function-sheet__header--subpage {
+	grid-template-columns: 32px minmax(0, 1fr) 32px;
+	min-height: 42px;
+	padding: 0 8px;
+	border-bottom: 1px solid #a2a9b2;
+}
+
+[data-ios-editor] .writer-function-sheet__header--subpage .writer-function-sheet__title {
 	text-align: left;
 	font-size: 16px;
 	font-weight: 400;
+	line-height: 22px;
 	color: #333333;
 }
 
-.writer-function-inline-subpage__frame:has(.writer-function-calc-validation) .writer-function-sheet__header--subpage,
-.writer-function-inline-subpage__frame:has(.writer-function-calc-hyperlink-form) .writer-function-sheet__header--subpage,
-.writer-function-inline-subpage__frame:has(.writer-function-calc-macro) .writer-function-sheet__header--subpage {
-	border-bottom: 1px solid #a2a9b2;
+[data-ios-editor] .writer-function-sheet__header--subpage .writer-function-sheet__back {
+	width: 32px;
+	height: 42px;
 }
 
 .writer-function-inline-subpage__body:has(.writer-function-calc-validation),
@@ -613,6 +622,7 @@
 
 .writer-function-tab-divider {
 	flex-shrink: 0;
+	align-self: center;
 	width: 1px;
 	height: 26.5px;
 	margin: 0 4px;
@@ -1913,6 +1923,24 @@
 	color: #80868b;
 }
 
+[data-mobile-doc-theme='calc'] .writer-function-calc-macro__scope-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 20px;
+	margin-right: 8px;
+}
+
+[data-mobile-doc-theme='calc'] .writer-function-calc-macro__scope-row--child .writer-function-calc-macro__scope-icon {
+	margin-right: 10px;
+}
+
+[data-mobile-doc-theme='calc'] .writer-function-calc-macro__scope + .writer-function-calc-macro__section {
+	margin-top: 8px;
+	padding-top: 16px;
+	border-top: 1px solid #e6e6e6;
+}
+
 [data-mobile-doc-theme='calc'] .writer-function-calc-macro__tree {
 	display: flex;
 	flex-direction: column;
@@ -2638,6 +2666,19 @@
 .writer-comment-author__avatar svg {
 	width: 24px;
 	height: 24px;
+}
+
+[data-ios-editor] .writer-comment-author__avatar img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	border-radius: 50%;
+}
+
+[data-ios-editor] .writer-comment-sheet,
+[data-ios-editor][data-mobile-doc-theme='calc'] .mobile-ai-sheet-root:has(.mobile-ai-op-root),
+[data-ios-ai-task] {
+	font-family: -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .writer-comment-author__meta {
@@ -3399,6 +3440,21 @@
 	height: 24px;
 }
 
+[data-ios-editor] .writer-function-sheet__close {
+	color: #1f1f1f;
+}
+
+[data-ios-editor] .writer-function-sheet__close svg,
+[data-ios-editor] .writer-find-sheet__icon-btn--close svg,
+[data-ios-editor] .mobile-ai-sheet-header--writer .mobile-ai-sheet-close svg {
+	width: 16px;
+	height: 16px;
+}
+
+[data-ios-editor] .mobile-ai-sheet-header--writer .mobile-ai-sheet-close {
+	padding: 0;
+}
+
 .writer-find-sheet__title {
 	margin: 0;
 	text-align: center;
@@ -3509,7 +3565,17 @@
 }
 
 .writer-find-sheet__settings {
-	padding: 0 16px 8px;
+	padding: 0 0 8px;
+}
+
+.writer-find-sheet__settings .writer-find-sheet__header {
+	grid-template-columns: 32px minmax(0, 1fr) 32px;
+	padding: 0 8px;
+}
+
+.writer-find-sheet__settings .writer-find-sheet__icon-btn {
+	width: 32px;
+	height: 40px;
 }
 
 .writer-find-sheet__settings-list {
@@ -3517,6 +3583,7 @@
 	flex-direction: column;
 	gap: 4px;
 	margin-top: 8px;
+	padding: 0 16px;
 }
 
 .writer-find-sheet__settings-row {
@@ -4573,8 +4640,6 @@ body[data-native-shell='ios'] .calc-merge-confirm,
 .calc-merge-confirm__result { border: 1px solid #333; padding: 3px; color: #3b8040; }
 .calc-merge-confirm__apply { width: 100%; height: 35px; padding: 0; border: 0; border-radius: 17.5px; background: #3b8040; color: #fff; font-size: 17px; }
 /* The merge page is a secondary page: same left-aligned title bar as Calc validation/hyperlink. */
-.writer-function-sheet__panel:has(.calc-merge-confirm) .writer-function-sheet__header--subpage { border-bottom: 1px solid #a2a9b2; }
-.writer-function-sheet__panel:has(.calc-merge-confirm) .writer-function-sheet__title { text-align: left; font-size: 16px; font-weight: 400; color: #333333; }
 
 /* iOS editor controls. Keep native checkbox events and command readback. */
 [data-ios-editor] .writer-function-toggle-row__input,
@@ -4777,6 +4842,141 @@ button[data-ios-ai-picker] {
 		linear-gradient(135deg, #1da8ff, #dd00ce) border-box;
 }
 
+[data-ios-language-picker] .mobile-ai-wai-dropdown-panel,
+.mobile-ai-wai-dropdown-panel[data-ios-language-picker] {
+	box-sizing: border-box;
+	padding: 8px 16px;
+	border: none;
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+[data-ios-language-picker] .mobile-ai-wai-dropdown-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	box-sizing: border-box;
+	min-height: 48px;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	font-size: 16px;
+	color: #1f1f1f;
+}
+
+[data-ios-language-picker] .mobile-ai-wai-dropdown-row--selected {
+	color: #1f1f1f;
+	font-weight: 400;
+	background: transparent;
+}
+
+[data-ios-language-picker] .mobile-ai-wai-dropdown-row__check {
+	display: none;
+	flex: 0 0 20px;
+	width: 20px;
+	height: 20px;
+}
+
+[data-ios-language-picker] .mobile-ai-wai-dropdown-row--selected .mobile-ai-wai-dropdown-row__check {
+	display: block;
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.5 8 14.5 16 5.5' fill='none' stroke='%231278d9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 20px 20px no-repeat;
+}
+
+.mobile-ai-assistant-panel {
+	background: #fff;
+	border-radius: 24px 24px 0 0;
+}
+
+.mobile-ai-assistant-root .mobile-ai-sheet-header {
+	background: linear-gradient(180deg, #f7e6ff 0%, #e1f3ff 55%, #ffffff 100%);
+}
+
+.mobile-ai-assistant-root .mobile-ai-sheet-body {
+	background: #fff;
+}
+
+[data-ios-ai-task='translate'] .mobile-ai-task-dialog__lang-row {
+	display: flex;
+	align-items: center;
+	gap: 0;
+	justify-content: space-between;
+	margin: 0;
+}
+
+[data-ios-ai-task='translate'] .mobile-ai-task-dialog__lang-select {
+	display: flex;
+	flex: 0 1 120px;
+	align-items: center;
+	justify-content: space-between;
+	min-width: 0;
+	min-height: 32px;
+	padding: 0 8px;
+	border: 1px solid #cbd1d7;
+	border-radius: 4px;
+	background: #fff;
+	font: inherit;
+	font-size: 14px;
+	color: #1f1f1f;
+	height: 32px;
+}
+
+[data-ios-ai-task='translate'] .mobile-ai-task-dialog__lang-select--target .mobile-ai-task-dialog__lang-value {
+	color: #1278d9;
+}
+
+[data-ios-ai-task='translate'] .mobile-ai-task-dialog__lang-value {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+[data-ios-ai-task='translate'] .mobile-ai-task-dialog__lang-chevron {
+	flex: 0 0 auto;
+	width: 16px;
+	height: 16px;
+	border: none;
+	transform: none;
+	margin: 0;
+	background: url("images/ios-ai-language-chevron.svg") center / contain no-repeat;
+}
+
+[data-ios-ai-task='translate'] .mobile-ai-task-dialog__lang-swap {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 28px;
+	width: 28px;
+	min-width: 28px;
+	min-height: 34px;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: url("images/ios-ai-swap.svg") center / 20px no-repeat;
+	box-shadow: none;
+}
+
+[data-ios-ai-task='translate'] .mobile-ai-task-dialog__textarea {
+	height: 143px;
+}
+
+[data-ios-ai-task='translate'] .mobile-ai-task-dialog__result-placeholder {
+	box-sizing: border-box;
+	min-height: 165px;
+	padding: 10px;
+	border: 1px solid #cbd1d7;
+	border-radius: 12px;
+	background: #fff;
+	font-size: 16px;
+	color: #b3b3b3;
+}
+
+[data-ios-ai-task='translate'] .mobile-ai-task-dialog__result-placeholder[hidden] {
+	display: none;
+}
+
 :is([data-ios-ai-task='outline'], [data-ios-ai-task='translate'], [data-ios-ai-task='calc_formula']) .mobile-ai-task-dialog__result-bar {
 	align-items: center;
 	padding: 0 8px;
@@ -4820,9 +5020,24 @@ button[data-ios-ai-picker] {
 	font-weight: 400;
 }
 
-[data-ios-ai-task='polish'] .mobile-ai-task-dialog__generate::before {
-	content: '✦';
-	font-size: 20px;
+[data-ios-ai-task='polish'] .mobile-ai-task-dialog__generate::before,
+[data-ios-ai-task='calc_formula'] .mobile-ai-task-dialog__generate::before {
+	content: '';
+	flex: 0 0 18px;
+	width: 18px;
+	height: 18px;
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M11 2c0 5-3 8-8 8v2c5 0 8 3 8 8h2c0-5 3-8 8-8v-2c-5 0-8-3-8-8zM20 0c0 2-1 3-3 3v1c2 0 3 1 3 3h1c0-2 1-3 3-3V3c-2 0-3-1-3-3z'/%3E%3C/svg%3E") center / 18px 18px no-repeat;
+}
+
+[data-ios-ai-task='calc_formula'] .mobile-ai-task-dialog__generate {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	height: 35px;
+	min-height: 35px;
+	border-radius: 18px;
+	font-weight: 400;
 }
 
 [data-ios-ai-task='calc_formula'] .mobile-ai-task-dialog__stop {
@@ -4841,7 +5056,7 @@ button[data-ios-ai-picker] {
 
 /* Word article form, 326:23571. */
 [data-ios-ai-task='article_generate'] .mobile-ai-article-dialog__form-scroll {
-	margin-top: 12px;
+	margin-top: 2px;
 }
 
 [data-ios-ai-task='article_generate'] .mobile-ai-article-dialog__field-label {
@@ -4856,7 +5071,7 @@ button[data-ios-ai-picker] {
 }
 
 [data-ios-ai-task='article_generate'] .mobile-ai-article-dialog__cta-bar {
-	padding: 24px 0 0;
+	padding: 48px 0 0;
 	min-height: 35px;
 	box-sizing: content-box;
 }
@@ -4875,4 +5090,544 @@ button[data-ios-ai-picker] {
 
 [data-ios-ai-task='article_generate'] .mobile-ai-sheet-body--writer:has(.mobile-ai-article-dialog__cta-bar:not([hidden])) {
 	padding-bottom: 24px;
+}
+
+
+/* iOS AI task generating stage: red round stop control, no redundant status line. */
+[data-ios-ai-task]:not([data-ios-ai-task='calc_formula']) .mobile-ai-task-dialog--generating .mobile-ai-task-dialog__status {
+	display: none;
+}
+[data-ios-ai-task] .mobile-ai-sheet-body--writer:has(.mobile-ai-task-dialog--generating) {
+	padding-bottom: 0;
+}
+[data-ios-ai-task]:not([data-ios-ai-task='calc_formula']) .mobile-ai-task-dialog__cta-bar {
+	min-height: 59px;
+	padding: 0;
+}
+[data-ios-ai-task]:not([data-ios-ai-task='calc_formula']) .mobile-ai-task-dialog__stop {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 13px;
+	box-sizing: border-box;
+	width: 100%;
+	height: 35px;
+	min-height: 35px;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	color: #1f1f1f;
+	font-size: 16px;
+	font-weight: 400;
+}
+[data-ios-ai-task]:not([data-ios-ai-task='calc_formula']) .mobile-ai-task-dialog__stop::before {
+	content: '';
+	flex-shrink: 0;
+	width: 35px;
+	height: 35px;
+	border-radius: 50%;
+	background: #fe3a3a
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Crect width='12' height='12' rx='3' fill='white'/%3E%3C/svg%3E")
+		center / 12px 12px no-repeat;
+}
+
+/* Writer review uses the standard rounded panel. */
+[data-ios-editor] .writer-function-panel:has(.writer-function-toggle-row) .writer-function-tab-bar {
+	border-bottom-color: transparent;
+}
+
+[data-ios-editor] .writer-function-panel:has(.writer-function-toggle-row) .writer-function-content {
+	padding-top: 16px;
+}
+
+[data-ios-editor] .writer-function-panel:has(.writer-function-toggle-row) .writer-function-action-row[aria-label='接收修订'],
+[data-ios-editor] .writer-function-panel:has(.writer-function-toggle-row) .writer-function-action-row[aria-label='拒绝修订'] {
+	margin: 0;
+	min-height: 56px;
+	padding: 0 16px;
+	border-radius: 0;
+	background: #fff;
+}
+
+[data-ios-editor] .writer-function-panel:has(.writer-function-toggle-row) .writer-function-action-row[aria-label='接收修订'] .writer-function-action-row__icon,
+[data-ios-editor] .writer-function-panel:has(.writer-function-toggle-row) .writer-function-action-row[aria-label='拒绝修订'] .writer-function-action-row__icon {
+	display: none;
+}
+
+[data-ios-editor] .writer-function-panel:has(.writer-function-toggle-row) .writer-function-action-row[aria-label='接收修订'] .writer-function-action-row__label,
+[data-ios-editor] .writer-function-panel:has(.writer-function-toggle-row) .writer-function-action-row[aria-label='拒绝修订'] .writer-function-action-row__label {
+	margin-left: 0;
+}
+
+[data-ios-editor] .writer-function-panel:has(.writer-function-toggle-row) .writer-function-action-row[aria-label='接收修订']::after {
+	content: '';
+	width: 22px;
+	height: 22px;
+	margin-left: auto;
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cpath d='M4.5 11.5 9 16 17.5 6' fill='none' stroke='%231278d9' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 22px 22px no-repeat;
+}
+
+[data-ios-editor] .writer-function-panel:has(.writer-function-toggle-row) .writer-function-action-group__divider {
+	margin: 0 16px;
+	background: #f2f3f5;
+}
+
+/* Impress file tab: white list without extra card background (183:13014). */
+[data-mobile-doc-theme='impress'] .writer-function-stack--impress-file .writer-function-action-group {
+	border-radius: 0;
+	background: #fff;
+}
+
+[data-mobile-doc-theme='impress'] .writer-function-stack--impress-file .writer-function-action-row--grouped {
+	min-height: 64px;
+	padding: 16px;
+	border-radius: 0;
+	background: #fff;
+}
+
+[data-mobile-doc-theme='impress'] .writer-function-stack--impress-file .writer-function-action-group__divider {
+	margin: 0 16px;
+	background: #f2f3f5;
+}
+
+/* Calc secondary panels: side padding and green selected check (6993:58508). */
+[data-mobile-doc-theme='calc'] .writer-function-inline-subpage .writer-editor-option-list {
+	padding: 0 16px;
+}
+
+
+/* Impress insert hyperlink full page (258:11898). */
+.impress-hyperlink {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	padding: 16px;
+}
+
+[data-ios-editor] .impress-hyperlink {
+	font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.impress-hyperlink__tabs {
+	display: flex;
+	gap: 4px;
+	padding: 4px;
+	border-radius: 8px;
+	background: #f2f3f5;
+}
+
+.impress-hyperlink__tab {
+	flex: 1;
+	min-height: 36px;
+	border: none;
+	border-radius: 8px;
+	background: transparent;
+	font: inherit;
+	font-size: 16px;
+	color: #6a6a6a;
+}
+
+.impress-hyperlink__tab--active {
+	background: #fff;
+	color: #101010;
+	font-weight: 500;
+}
+
+.impress-hyperlink__field {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.impress-hyperlink__label {
+	font-size: 16px;
+	line-height: 22px;
+	color: #101010;
+}
+
+.impress-hyperlink__input {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 44px;
+	padding: 10px 12px;
+	border: 1px solid #e3e3e3;
+	border-radius: 8px;
+	background: #fff;
+	font: inherit;
+	font-size: 16px;
+	color: #101010;
+}
+
+.impress-hyperlink__input::placeholder {
+	color: #b3b3b3;
+}
+
+.impress-hyperlink__submit {
+	width: 100%;
+	min-height: 44px;
+	margin-top: 4px;
+	border: none;
+	border-radius: 22px;
+	background: #fa6800;
+	color: #fff;
+	font: inherit;
+	font-size: 17px;
+}
+
+[data-mobile-doc-theme='impress'] .writer-function-inline-subpage__body:has(.impress-hyperlink) {
+	background: #fff;
+}
+
+/* Use the same AI sparkle as the design on the iOS Calc operation menu. */
+[data-ios-editor][data-mobile-doc-theme='calc'] .mobile-ai-sheet-root:has(.mobile-ai-op-root) .mobile-ai-sheet-logo {
+	width: 32px;
+	height: 32px;
+	background: url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHZpZXdCb3g9IjAgMCA2NCA2NCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwXzgyNF8zMDM3NSkiPgo8cGF0aCBkPSJNMzQuNTc5NyAxMi41ODQ0QzM0LjcyNTIgMTguMDY1MSAzNi45Njk1IDIzLjI4NTEgNDAuODUgMjcuMTY1NkM0NC44NjggMzEuMTg0IDUwLjMxNzQgMzMuNDQxNyA1NiAzMy40NDIyVjM4LjU3MTlINTUuOTg1OVYzOC41ODkxQzUwLjI5ODggMzguNTg5MSA0NC44NTA1IDQwLjg1MTQgNDAuODM1OSA0NC44NjU2QzM2LjgzNzQgNDguODY0MSAzNC41NzUyIDU0LjMxMjkgMzQuNTc1IDYwSDI5LjQyNjZDMjkuNDI2NiA1NC4zMTI2IDI3LjE2NDYgNDguODYzIDIzLjE1IDQ0Ljg0ODRDMTkuMTQ2OCA0MC44NDUgMTMuNzIyMyAzOC41ODg5IDguMDYyNSAzOC41NzE5QzguMDQ2ODggMzguNTcxOSA4LjAzMTI1IDM4LjU3MzQgOC4wMTU2MiAzOC41NzM0QzguMDEwNDIgMzguNTczNCA4LjAwNTIxIDM4LjU3MTkgOCAzOC41NzE5VjMzLjQyNjZDOC4wMDUyMSAzMy40MjY2IDguMDEwNDIgMzMuNDI2NiA4LjAxNTYyIDMzLjQyNjZDMTMuNzAzIDMzLjQyNjYgMTkuMTUxIDMxLjE2NDYgMjMuMTY1NiAyNy4xNUMyNy4wNDg0IDIzLjI2NzcgMjkuMjg1NSAxOC4wNDkxIDI5LjQzMjggMTIuNTc1QzI5LjQyOSAxMi4zODkgMjkuNDI2NiAxMi4yMDI1IDI5LjQyNjYgMTIuMDE1NkgyOS40NDIyQzI5LjQ0MjIgMTIuMDEwNCAyOS40NDIyIDEyLjAwNTIgMjkuNDQyMiAxMkgzNC41ODkxQzM0LjU4ODkgMTIuMTk1MyAzNC41ODQxIDEyLjM5MDEgMzQuNTc5NyAxMi41ODQ0WiIgZmlsbD0idXJsKCNwYWludDBfbGluZWFyXzgyNF8zMDM3NSkiLz4KPHBhdGggZD0iTTUzLjI4OTEgMC4xMzIxMDJDNTMuMzIxOCAyLjkzMDQ0IDU0LjQ0NzYgNS42MDUyNiA1Ni40MjU0IDcuNTgzMUM1OC40MzQzIDkuNTkxODcgNjEuMTU5MSAxMC43MjEyIDY0IDEwLjcyMTZWMTMuMjg0OEg2My45OTE1VjEzLjI5MzNDNjEuMTQ4MiAxMy4yOTM0IDU4LjQyNDEgMTQuNDI1IDU2LjQxNjkgMTYuNDMxOEM1NC40MTc1IDE4LjQzMTIgNTMuMjg2OSAyMS4xNTYzIDUzLjI4NjkgMjRINTAuNzEzMUw1MC43MDAzIDIzLjQ2NzNDNTAuNTY4NiAyMC44MTc2IDQ5LjQ1NjQgMTguMzA1MSA0Ny41NzQ2IDE2LjQyMzNDNDUuNTc1NyAxNC40MjQ1IDQyLjg2ODMgMTMuMjk2MyA0MC4wNDI2IDEzLjI4NDhDNDAuMDMxMyAxMy4yODQ4IDQwLjAxOTkgMTMuMjg2OSA0MC4wMDg1IDEzLjI4NjlDNDAuMDA1NyAxMy4yODY5IDQwLjAwMjggMTMuMjg0OCA0MCAxMy4yODQ4VjEwLjcxMzFDNDAuMDAyOCAxMC43MTMxIDQwLjAwNTcgMTAuNzEzMSA0MC4wMDg1IDEwLjcxMzFMNDAuNTM5MSAxMC43MDAzQzQzLjE4ODkgMTAuNTY4NyA0NS43MDEyIDkuNDU2NDYgNDcuNTgzMSA3LjU3NDU3QzQ5LjU1MDMgNS42MDczMyA1MC42NjkxIDIuOTUzOTUgNTAuNzE1MiAwLjE3Njg0N0M1MC43MTQ1IDAuMTIwMjQ1IDUwLjcxMzEgMC4wNjMxNjI3IDUwLjcxMzEgMC4wMDYzOTIwNUg1MC43MjE2VjBINTMuMjkzM0M1My4yOTMzIDAuMDQ0MTAwMSA1My4yODk1IDAuMDg4MTA0MiA1My4yODkxIDAuMTMyMTAyWiIgZmlsbD0idXJsKCNwYWludDFfbGluZWFyXzgyNF8zMDM3NSkiLz4KPC9nPgo8ZGVmcz4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDBfbGluZWFyXzgyNF8zMDM3NSIgeDE9IjE0LjQiIHkxPSIyNi40IiB4Mj0iNTIuOCIgeTI9IjUxLjIiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KPHN0b3Agc3RvcC1jb2xvcj0iI0ZGNjJGNSIvPgo8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0MUIwRkYiLz4KPC9saW5lYXJHcmFkaWVudD4KPGxpbmVhckdyYWRpZW50IGlkPSJwYWludDFfbGluZWFyXzgyNF8zMDM3NSIgeDE9IjQzLjIiIHkxPSI3LjIiIHgyPSI2Mi40IiB5Mj0iMTkuNiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjRkY2MkY1Ii8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzQxQjBGRiIvPgo8L2xpbmVhckdyYWRpZW50Pgo8Y2xpcFBhdGggaWQ9ImNsaXAwXzgyNF8zMDM3NSI+CjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0id2hpdGUiLz4KPC9jbGlwUGF0aD4KPC9kZWZzPgo8L3N2Zz4K') center / contain no-repeat;
+}
+
+[data-ios-editor][data-mobile-doc-theme='calc'] .mobile-ai-sheet-root:has(.mobile-ai-op-root) .mobile-ai-sheet-logo > svg {
+	visibility: hidden;
+}
+
+[data-ios-editor] .writer-function-panel button {
+	-webkit-tap-highlight-color: transparent;
+}
+
+[data-ios-editor] :is(.mobile-ai-sheet-root, .writer-function-sheet, .writer-find-sheet) :is(input, textarea, [contenteditable="true"]):focus {
+	outline: none !important;
+	box-shadow: none !important;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+[data-ios-editor] .mobile-ai-assistant-root :is(.mobile-ai-sheet-body, [aria-live="polite"]) {
+	min-width: 0;
+	overflow-x: hidden !important;
+	overflow-wrap: anywhere;
+}
+
+[data-ios-editor] .mobile-ai-assistant-root [aria-live="polite"] > * {
+	flex-shrink: 0;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+[data-ios-editor] .mobile-ai-task-dialog__status:empty {
+	display: none;
+}
+
+/* iOS design exports at 2x. Keep controls at their full touch size. */
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-calc-validation__picker-chevron,
+[data-ios-editor] .calc-merge-confirm__arrow {
+	display: block;
+	justify-self: center;
+	width: 16px;
+	height: 16px;
+	font-size: 0;
+	background: url("data:image/svg+xml,%3Csvg%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cpath%20d%3D%22M12.4965%203.56478L12.5607%203.6253L22.4602%2013.5248C23.7985%2014.8632%2023.8264%2017.0157%2022.5438%2018.388L22.4602%2018.4745L12.5607%2028.374C12.3029%2028.6318%2011.9747%2028.7761%2011.638%2028.8071L11.5461%2028.8127H11.4539C11.0856%2028.8014%2010.7205%2028.6552%2010.4393%2028.374C9.87447%2027.8092%209.8543%2026.9059%2010.3788%2026.3168L10.4393%2026.2527L19.6317%2017.0603C20.1966%2016.4955%2020.2168%2015.5922%2019.6922%2015.0031L19.6317%2014.939L10.4393%205.74662C9.85355%205.16084%209.85355%204.21109%2010.4393%203.6253C10.7218%203.34287%2011.0888%203.19661%2011.4589%203.18652L11.5514%203.18684C11.8906%203.1984%2012.2266%203.32438%2012.4965%203.56478Z%22%20fill%3D%22black%22%20fill-opacity%3D%220.4%22%2F%3E%0A%3C%2Fsvg%3E%0A") center / contain no-repeat;
+}
+
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-calc-validation__check--on {
+	border: none;
+	background: url("data:image/svg+xml,%3Csvg%20width%3D%2240%22%20height%3D%2240%22%20viewBox%3D%220%200%2040%2040%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cg%20clip-path%3D%22url(%23clip0_5279_57820)%22%3E%0A%3Ccircle%20cx%3D%2220%22%20cy%3D%2220%22%20r%3D%2218.75%22%20fill%3D%22%233B8040%22%2F%3E%0A%3Cpath%20d%3D%22M11.25%2019.9434L17.4753%2026.1687L28.669%2014.9751%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke%3D%22white%22%2F%3E%0A%3C%2Fg%3E%0A%3Cdefs%3E%0A%3CclipPath%20id%3D%22clip0_5279_57820%22%3E%0A%3Crect%20width%3D%2240%22%20height%3D%2240%22%20fill%3D%22white%22%2F%3E%0A%3C%2FclipPath%3E%0A%3C%2Fdefs%3E%0A%3C%2Fsvg%3E%0A") center / contain no-repeat;
+}
+
+[data-ios-editor] .writer-function-calc-validation__check::after {
+	content: none;
+}
+
+[data-ios-editor] .writer-function-sheet__panel:has(.calc-merge-confirm) {
+	max-width: 100%;
+	border-radius: 0;
+}
+
+[data-ios-editor] .writer-find-sheet__settings .writer-find-sheet__icon-btn svg {
+	width: 24px;
+	height: 24px;
+}
+
+[data-ios-editor] .mobile-ai-sheet-root--ios-keyboard:not(.mobile-ai-assistant-root) .mobile-ai-sheet-body {
+	overflow-y: auto !important;
+	overscroll-behavior: contain;
+}
+
+[data-ios-editor] .mobile-ai-sheet-root--ios-keyboard .mobile-ai-sheet-body > :is(.mobile-ai-article-dialog, .mobile-ai-task-dialog),
+[data-ios-editor] .mobile-ai-sheet-root--ios-keyboard .mobile-ai-task-dialog__input {
+	flex: none;
+	max-height: none;
+	overflow: visible;
+}
+
+[data-ios-editor] .mobile-ai-assistant-root [aria-live="polite"] table {
+	table-layout: fixed;
+	overflow-wrap: anywhere;
+}
+
+[data-ios-editor] .mobile-ai-assistant-root [aria-live="polite"] pre {
+	white-space: pre-wrap;
+}
+
+[data-ios-editor] .writer-function-layout-preview__icon img {
+	width: 100px;
+	height: 56px;
+	object-fit: contain;
+}
+
+/* Restore the operations sheet on dismissal without losing its selection. */
+[data-ios-editor][data-mobile-doc-theme='writer'] body:has(> :is([data-ios-ai-task='outline'], [data-ios-ai-task='translate'], [data-ios-ai-task='image_generate'])) > .mobile-ai-sheet-root:has(.mobile-ai-op-root) {
+	display: none;
+}
+
+/* iOS AI panels, Figma 326:21338, 326:30248 and 330:34334. */
+:is([data-ios-ai-task='outline'], [data-ios-ai-task='translate']) .mobile-ai-task-dialog__input {
+	gap: 12px;
+}
+:is([data-ios-ai-task='outline'], [data-ios-ai-task='translate']) .mobile-ai-task-dialog {
+	gap: 0;
+}
+:is([data-ios-ai-task='outline'], [data-ios-ai-task='translate']) .mobile-ai-sheet-body--writer {
+	padding-bottom: 0;
+}
+:is([data-ios-ai-task='outline'], [data-ios-ai-task='translate']) .mobile-ai-task-dialog__generate,
+.mobile-ai-ppt-batch .mobile-ai-task-dialog__btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	font-weight: 400;
+	height: 35px;
+}
+:is([data-ios-ai-task='outline'], [data-ios-ai-task='translate']) .mobile-ai-task-dialog__generate::before,
+.mobile-ai-ppt-batch .mobile-ai-task-dialog__btn::before {
+	content: '';
+	flex: 0 0 20px;
+	height: 20px;
+	background: url("images/ios-ai-generate.svg") center / contain no-repeat;
+}
+[data-ios-ai-task='outline'] .mobile-ai-task-dialog__textarea {
+	height: 138px;
+}
+[data-ios-ai-task='outline'] .mobile-ai-task-dialog__picker-card-chevron {
+	width: 16px;
+	height: 16px;
+	background: url("images/ios-ai-outline-chevron.svg") center / contain no-repeat;
+	transform: none;
+}
+[data-ios-ai-task='outline'] button[data-ios-ai-picker] .mobile-ai-task-dialog__picker-card-chevron::after {
+	content: none;
+}
+[data-ios-ai-task='translate'] .mobile-ai-task-dialog__lang-swap svg,
+[data-ios-ai-task='image_generate'] .mobile-ai-sheet-close svg,
+[data-ios-ai-task='format_batch']:has(.mobile-ai-ppt-batch) .mobile-ai-sheet-close svg {
+	display: none;
+}
+:is([data-ios-ai-task='image_generate'], [data-ios-ai-task='format_batch']:has(.mobile-ai-ppt-batch)) .mobile-ai-sheet-close {
+	right: 16px;
+	background: url("images/ios-ai-close.svg") center / 40px no-repeat;
+}
+[data-ios-ai-task='image_generate'] .mobile-ai-sheet-panel {
+	max-width: 335px;
+}
+[data-ios-ai-task='image_generate'] .mobile-ai-sheet-body {
+	padding: 12px 12px 24px;
+}
+[data-ios-ai-task='image_generate'] .mobile-ai-image-card {
+	gap: 2px;
+	border: 1px solid #cbd1d7;
+}
+[data-ios-ai-task='image_generate'] .mobile-ai-image-prompt {
+	padding: 0;
+}
+[data-ios-ai-task='image_generate'] .mobile-ai-image-ratio {
+	box-sizing: border-box;
+	width: 120px;
+	height: 32px;
+	min-height: 32px;
+	justify-content: space-between;
+	gap: 0;
+	padding: 0 6px;
+	border: 0;
+	border-radius: 4px;
+	font: inherit;
+	font-size: 14px;
+	color: #333;
+	margin: 0;
+}
+[data-ios-ai-task='image_generate'] .mobile-ai-image-ratio span {
+	margin-left: auto;
+}
+[data-ios-ai-task='image_generate'] .mobile-ai-image-ratio::after {
+	content: '';
+	width: 16px;
+	height: 16px;
+	background: url("images/ios-ai-ratio-chevron.svg") center / contain no-repeat;
+}
+.mobile-ai-wai-dropdown-panel[data-ios-ratio] {
+	padding: 8px;
+	border: none;
+	border-radius: 8px;
+	box-sizing: border-box;
+}
+[data-ios-ratio] .mobile-ai-wai-dropdown-row {
+	display: flex;
+	align-items: center;
+	height: 48px;
+	gap: 8px;
+	padding: 0;
+	margin: 0;
+	background: white;
+	color: #101010;
+	font-weight: 400;
+}
+[data-ios-ratio] .mobile-ai-wai-dropdown-row::before,
+[data-ios-ratio] .mobile-ai-wai-dropdown-row--selected .mobile-ai-wai-dropdown-row__check {
+	content: '';
+	flex: none;
+	width: 24px;
+	height: 24px;
+	background: center / contain no-repeat;
+}
+[data-ios-ratio] .mobile-ai-wai-dropdown-row:nth-child(1)::before { background-image: url("images/ios-ai-portrait.svg"); }
+[data-ios-ratio] .mobile-ai-wai-dropdown-row:nth-child(2)::before { background-image: url("images/ios-ai-square.svg"); }
+[data-ios-ratio] .mobile-ai-wai-dropdown-row:nth-child(3)::before { background-image: url("images/ios-ai-landscape.svg"); }
+[data-ios-ratio] .mobile-ai-wai-dropdown-row--selected .mobile-ai-wai-dropdown-row__check {
+	margin-left: auto;
+	background-image: url("images/ios-ai-check.svg");
+}
+
+/* PPT format batch, Figma 517:23713. */
+.mobile-ai-sheet-body--writer > .mobile-ai-ppt-batch {
+	gap: 0;
+	padding-top: 12px;
+	padding-bottom: 12px;
+}
+.mobile-ai-ppt-batch .mobile-ai-task-dialog__rule-row {
+	flex-direction: row-reverse;
+	justify-content: space-between;
+	padding: 0 8px 0 20px;
+	border: 0;
+	font-size: 16px;
+}
+.mobile-ai-ppt-batch .mobile-ai-task-dialog__rule-row input {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 28px;
+	height: 28px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: url("images/ios-ai-batch-empty.svg") center / contain no-repeat;
+}
+.mobile-ai-ppt-batch .mobile-ai-task-dialog__rule-row input:checked {
+	background-image: url("images/ios-ai-batch-checked.svg");
+}
+.mobile-ai-ppt-batch .mobile-ai-task-dialog__btn {
+	margin-top: 24px;
+}
+.mobile-ai-ppt-batch .mobile-ai-task-dialog__status:empty {
+	display: none;
+}
+
+[data-ios-editor] .writer-editor-option-row--selected .writer-editor-option-row__check svg {
+	width: 24px;
+	height: 24px;
+}
+[data-ios-editor] .writer-editor-option-row--selected .writer-editor-option-row__check svg path {
+	fill: var(--writer-function-accent);
+}
+
+[data-ios-editor][data-mobile-doc-theme='impress'] .writer-function-char-tools__btn,
+[data-ios-editor][data-mobile-doc-theme='impress'] .writer-function-split-picker-row__cell {
+	-webkit-appearance: none;
+	-webkit-tap-highlight-color: transparent;
+	transition: none;
+	color: #333;
+}
+[data-ios-editor][data-mobile-doc-theme='impress'] .writer-function-char-tools__btn * {
+	pointer-events: none;
+}
+[data-ios-editor][data-mobile-doc-theme='impress'] .writer-function-impress-layout-grid {
+	width: 100%;
+	box-sizing: border-box;
+	gap: 20px;
+}
+[data-ios-editor][data-mobile-doc-theme='impress'] .writer-function-impress-layout-grid__row {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	flex-shrink: 0;
+}
+[data-ios-editor][data-mobile-doc-theme='impress'] .writer-function-impress-layout-cell {
+	box-sizing: border-box;
+	width: 100%;
+	height: auto;
+	min-width: 0;
+	min-height: 0;
+	padding: 4px;
+	border-radius: 6px;
+}
+[data-ios-editor] .writer-function-impress-layout-cell__icon {
+	width: 100%;
+	height: auto;
+	aspect-ratio: 199 / 112;
+	flex: none;
+	overflow: hidden;
+}
+[data-ios-editor] .writer-function-impress-layout-cell__icon img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+[data-ios-editor] .writer-function-transition-cell__icon img,
+[data-ios-editor] .writer-function-impress-apply-all-row__icon img {
+	width: 32px;
+	height: 32px;
+}
+[data-ios-editor][data-mobile-doc-theme='impress'] .writer-function-transition-grid__row--six .writer-function-transition-cell {
+	min-width: 0;
+	min-height: 60px;
+	padding: 4px 0;
+	border-radius: 4px;
+}
+[data-ios-editor][data-mobile-doc-theme='impress'] .writer-function-transition-grid__row--six .writer-function-transition-cell__label {
+	font-size: 12px;
+	margin-top: 2px;
+}
+[data-ios-editor][data-mobile-doc-theme='impress'] .writer-function-transition-cell--active {
+	box-shadow: inset 0 0 0 1px var(--writer-function-accent);
+}
+
+[data-ios-editor][data-mobile-doc-theme='writer'] .writer-function-value-box {
+	box-sizing: border-box;
+	width: 100px;
+	min-height: 25px;
+	padding: 3px 6px;
+	justify-content: space-between;
+	border-radius: 4px;
+	background: transparent;
+}
+[data-ios-editor][data-mobile-doc-theme='writer'] .writer-function-value-box__arrow {
+	width: 16px;
+	height: 16px;
+	font-size: 0;
+	background: url("data:image/svg+xml,%3Csvg%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cpath%20d%3D%22M28.4342%2012.4965L28.3737%2012.5607L18.4742%2022.4602C17.1359%2023.7985%2014.9833%2023.8264%2013.611%2022.5438L13.5245%2022.4602L3.62498%2012.5607C3.36724%2012.3029%203.2229%2011.9747%203.19197%2011.638L3.18635%2011.5461L3.18635%2011.4539C3.1976%2011.0856%203.34381%2010.7205%203.62498%2010.4393C4.18985%209.87447%205.09314%209.8543%205.68218%2010.3788L5.7463%2010.4393L14.9387%2019.6317C15.5036%2020.1966%2016.4069%2020.2168%2016.9959%2019.6923L17.06%2019.6317L26.2524%2010.4393C26.8382%209.85355%2027.7879%209.85355%2028.3737%2010.4393C28.6562%2010.7218%2028.8024%2011.0888%2028.8125%2011.4589L28.8122%2011.5514C28.8006%2011.8906%2028.6746%2012.2266%2028.4342%2012.4965Z%22%20fill%3D%22%23333333%22%2F%3E%0A%3C%2Fsvg%3E%0A") center / contain no-repeat;
+}
+
+[data-ios-editor][data-mobile-doc-theme='impress'] .writer-function-sheet__panel--edit:has(.writer-comment-sheet) {
+	height: min(340px, 88dvh);
+}
+[data-ios-editor] .writer-function-subpage-host--active:has(.writer-comment-sheet) {
+	min-height: 0;
+}
+[data-ios-editor] .writer-function-inline-subpage__body:has(.writer-comment-sheet) {
+	padding-top: 12px;
+	overflow-y: auto;
+}
+
+[data-ios-editor] .fabric-selection-menu__icon img {
+	width: 20px;
+	height: 20px;
+}
+[data-ios-editor][data-mobile-doc-theme='calc'] .mobile-ai-operation-card__icon {
+	align-items: center;
+	justify-content: center;
 }

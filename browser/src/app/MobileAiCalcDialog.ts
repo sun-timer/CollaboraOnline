@@ -19,7 +19,9 @@ class MobileAiCalcDialog {
 		const entry = MobileAiUiCatalog.getEntry(taskType);
 		const task = CalcAiCatalog.getTask(taskType);
 		this.resultMode = task?.resultMode || 'conversation';
-		this.layout = MobileAiTaskDialogLayout.create({ generateLabel: '生成' });
+		this.layout = MobileAiTaskDialogLayout.create({
+			generateLabel: taskType === 'calc_formula' ? '开始生成' : '生成',
+		});
 		if (this.resultMode === 'insertFormula') {
 			this.layout.applyButton.textContent = '插入单元格';
 		} else if (this.resultMode === 'mutateConfirm') {

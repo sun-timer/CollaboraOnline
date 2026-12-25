@@ -77,7 +77,9 @@ class WriterEditorSheet {
 		} else {
 			this.closeButton.className = 'writer-function-sheet__close';
 			this.closeButton.setAttribute('aria-label', '关闭功能面板');
-			const closeIcon = WriterEditorIcons.get('close');
+			const closeIcon = (window as any).ThisIsTheiOSApp
+				? WRITER_EDITOR_SHEET_IOS_CLOSE_ICON
+				: WriterEditorIcons.get('close');
 			if (closeIcon) {
 				this.closeButton.innerHTML = closeIcon;
 			}
@@ -157,3 +159,9 @@ class WriterEditorSheet {
 		}
 	}
 }
+
+/** iOS dialog close icon: 16pt, 2.2pt round stroke, matching CardCloseX. */
+const WRITER_EDITOR_SHEET_IOS_CLOSE_ICON =
+	'<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">' +
+	'<path d="M1.6 1.6L14.4 14.4M14.4 1.6L1.6 14.4" fill="none" stroke="#1f1f1f" stroke-width="2.2" stroke-linecap="round"/>' +
+	'</svg>';

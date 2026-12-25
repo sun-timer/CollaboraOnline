@@ -166,7 +166,7 @@ typedef NS_ENUM(NSInteger, ClearCacheUiState) {
     [self.contentStack setCustomSpacing:16 afterView:usedTitle];
     [self.contentStack setCustomSpacing:27 afterView:self.usedSpaceValueLabel];
     [self.contentStack setCustomSpacing:4 afterView:primaryCard];
-    [self.contentStack setCustomSpacing:20 afterView:secondaryCard];
+    [self.contentStack setCustomSpacing:12 afterView:secondaryCard];
 
     self.actionButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.actionButton.translatesAutoresizingMaskIntoConstraints = NO;

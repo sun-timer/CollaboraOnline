@@ -8,6 +8,7 @@
 
 #import "CreateFileBottomSheetController.h"
 #import "../KeyboardAccessory.h"
+#import "AppChromeHelper.h"
 #import "../AI/ImpressDropdownPopup.h"
 #import "../Typeset/TypesetService.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -103,6 +104,10 @@ static NSString *ImpressTrimmed(NSString *text) {
 @property (copy, nonatomic) void (^completion)(NSString *, BOOL, NSString *, NSDictionary *);
 @property (strong, nonatomic) UITextField *fileNameField;
 @property (strong, nonatomic) UITextField *aiPromptField;
+@property (strong, nonatomic) UITextView *writerPrompt;
+@property (strong, nonatomic) UILabel *writerPromptHint;
+@property (strong, nonatomic) NSLayoutConstraint *writerRowHeight;
+@property (strong, nonatomic) NSLayoutConstraint *writerMinHeight;
 @property (assign, nonatomic) BOOL aiSwitchOn;
 @property (strong, nonatomic) UIButton *aiSwitchTrack;
 @property (strong, nonatomic) UIView *aiSwitchThumb;
@@ -235,12 +240,7 @@ static NSString *ImpressTrimmed(NSString *text) {
     card.clipsToBounds = YES;
     [self.view addSubview:card];
 
-    UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
-    close.translatesAutoresizingMaskIntoConstraints = NO;
-    [close setTitle:@"✕" forState:UIControlStateNormal];
-    [close setTitleColor:[UIColor colorWithWhite:0.25 alpha:1] forState:UIControlStateNormal];
-    close.titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightMedium];
-    [close addTarget:self action:@selector(dismissSheet) forControlEvents:UIControlEventTouchUpInside];
+    UIButton *close = [AppChromeHelper dialogCloseButtonWithTarget:self action:@selector(dismissSheet)];
 
     UILabel *title = [[UILabel alloc] init];
     title.translatesAutoresizingMaskIntoConstraints = NO;
@@ -276,10 +276,58 @@ static NSString *ImpressTrimmed(NSString *text) {
 
     [self buildAiSwitch];
 
-    self.aiPromptField = [self borderedFieldWithPlaceholder:@"描述你想生成的文档内容..."];
-    self.aiPromptField.delegate = self;
-    self.aiPromptField.returnKeyType = UIReturnKeyDone;
-    self.aiPromptField.hidden = YES;
+    BOOL writer = self.docKind == CreateFileDocKindWriter;
+    if (writer) {
+        // Figma 71:1943 and 89:4377. Keep the prompt inside the AI card.
+        aiRow.backgroundColor = [UIColor colorWithRed:242/255.0 green:243/255.0 blue:245/255.0 alpha:1];
+        aiLabel.font = [UIFont systemFontOfSize:14];
+        UITextView *prompt = [[UITextView alloc] init];
+        self.writerPrompt = prompt;
+        prompt.translatesAutoresizingMaskIntoConstraints = NO;
+        prompt.accessibilityIdentifier = @"createWord.prompt";
+        prompt.font = [UIFont systemFontOfSize:14];
+        prompt.textColor = [UIColor colorWithWhite:0.2 alpha:1];
+        prompt.textContainerInset = UIEdgeInsetsMake(12, 12, 12, 12);
+        prompt.textContainer.lineFragmentPadding = 0;
+        prompt.layer.cornerRadius = 8;
+        prompt.layer.borderWidth = 0.5;
+        prompt.delegate = self;
+        [KeyboardAccessory installOnInput:prompt];
+        [aiRow addSubview:prompt];
+        UILabel *hint = [[UILabel alloc] init];
+        self.writerPromptHint = hint;
+        hint.translatesAutoresizingMaskIntoConstraints = NO;
+        hint.text = @"描述你想要创建的内容（例如：“素食者的每周餐计划”、“Q3预算报告”）";
+        hint.textColor = [UIColor colorWithWhite:0.8 alpha:1];
+        hint.font = prompt.font;
+        hint.numberOfLines = 0;
+        [prompt addSubview:hint];
+        self.writerRowHeight = [aiRow.heightAnchor constraintEqualToAnchor:prompt.heightAnchor constant:45];
+        NSLayoutConstraint *topLimit = [card.topAnchor constraintGreaterThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor];
+        topLimit.priority = 900;
+        topLimit.active = YES;
+        self.writerMinHeight = [prompt.heightAnchor constraintGreaterThanOrEqualToConstant:0];
+        self.writerMinHeight.active = YES;
+        self.aiPromptHeight = [prompt.heightAnchor constraintEqualToConstant:0];
+        self.aiPromptHeight.priority = 749;
+        self.aiPromptHeight.active = YES;
+        [NSLayoutConstraint activateConstraints:@[
+            self.writerRowHeight,
+            [prompt.topAnchor constraintEqualToAnchor:aiRow.topAnchor constant:47],
+            [prompt.leadingAnchor constraintEqualToAnchor:aiRow.leadingAnchor constant:12],
+            [prompt.trailingAnchor constraintEqualToAnchor:aiRow.trailingAnchor constant:-12],
+
+            [hint.topAnchor constraintEqualToAnchor:prompt.topAnchor constant:12],
+            [hint.leadingAnchor constraintEqualToAnchor:prompt.leadingAnchor constant:12],
+            [hint.widthAnchor constraintEqualToAnchor:prompt.widthAnchor constant:-24],
+        ]];
+    } else {
+        self.aiPromptField = [self borderedFieldWithPlaceholder:@"描述你想生成的表格内容"];
+        self.aiPromptField.delegate = self;
+        self.aiPromptField.returnKeyType = UIReturnKeyDone;
+        self.aiPromptField.hidden = YES;
+        [card addSubview:self.aiPromptField];
+    }
 
     self.createButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.createButton.translatesAutoresizingMaskIntoConstraints = NO;
@@ -297,7 +345,7 @@ static NSString *ImpressTrimmed(NSString *text) {
     }
 
     for (UIView *v in @[ card, close, title, nameLabel, self.fileNameField, aiRow, aiLabel,
-                         self.aiSwitchTrack, self.aiPromptField, self.createButton ]) {
+                         self.aiSwitchTrack, self.createButton ]) {
         if (v != card) {
             [card addSubview:v];
         }
@@ -334,19 +382,24 @@ static NSString *ImpressTrimmed(NSString *text) {
         [aiRow.topAnchor constraintEqualToAnchor:self.fileNameField.bottomAnchor constant:20],
         [aiRow.leadingAnchor constraintEqualToAnchor:self.fileNameField.leadingAnchor],
         [aiRow.trailingAnchor constraintEqualToAnchor:self.fileNameField.trailingAnchor],
-        [aiRow.heightAnchor constraintEqualToConstant:45],
-        [aiLabel.centerYAnchor constraintEqualToAnchor:aiRow.centerYAnchor],
         [self.aiSwitchTrack.trailingAnchor constraintEqualToAnchor:aiRow.trailingAnchor constant:-12],
-        [self.aiSwitchTrack.centerYAnchor constraintEqualToAnchor:aiRow.centerYAnchor],
-
-
-        [self.aiPromptField.topAnchor constraintEqualToAnchor:aiRow.bottomAnchor constant:12],
-        [self.aiPromptField.leadingAnchor constraintEqualToAnchor:self.fileNameField.leadingAnchor],
-        [self.aiPromptField.trailingAnchor constraintEqualToAnchor:self.fileNameField.trailingAnchor],
+        [self.aiSwitchTrack.centerYAnchor constraintEqualToAnchor:aiLabel.centerYAnchor],
     ]];
-    self.aiPromptHeight = [self.aiPromptField.heightAnchor constraintEqualToConstant:0];
-    self.aiPromptHeight.active = YES;
-    self.createButtonTopToPrompt = [self.createButton.topAnchor constraintEqualToAnchor:self.aiPromptField.bottomAnchor constant:20];
+    if (writer) {
+        [aiLabel.centerYAnchor constraintEqualToAnchor:aiRow.topAnchor constant:24.5].active = YES;
+        self.createButtonTopToPrompt = [self.createButton.topAnchor constraintEqualToAnchor:aiRow.bottomAnchor constant:20];
+    } else {
+        [NSLayoutConstraint activateConstraints:@[
+            [aiRow.heightAnchor constraintEqualToConstant:45],
+            [aiLabel.centerYAnchor constraintEqualToAnchor:aiRow.centerYAnchor],
+            [self.aiPromptField.topAnchor constraintEqualToAnchor:aiRow.bottomAnchor constant:12],
+            [self.aiPromptField.leadingAnchor constraintEqualToAnchor:self.fileNameField.leadingAnchor],
+            [self.aiPromptField.trailingAnchor constraintEqualToAnchor:self.fileNameField.trailingAnchor],
+        ]];
+        self.aiPromptHeight = [self.aiPromptField.heightAnchor constraintEqualToConstant:0];
+        self.aiPromptHeight.active = YES;
+        self.createButtonTopToPrompt = [self.createButton.topAnchor constraintEqualToAnchor:self.aiPromptField.bottomAnchor constant:20];
+    }
     self.createButtonTopToPrompt.active = YES;
     [NSLayoutConstraint activateConstraints:@[
         [self.createButton.leadingAnchor constraintEqualToAnchor:self.fileNameField.leadingAnchor],
@@ -445,9 +498,6 @@ static NSString *ImpressTrimmed(NSString *text) {
     if (self.aiSwitchOn && self.docKind == CreateFileDocKindCalc) {
         self.aiPromptField.attributedPlaceholder =
             CreateFilePlaceholderText(@"描述你想生成的表格内容，例如：2024年各季度销售数据表");
-    } else if (self.aiSwitchOn && self.docKind == CreateFileDocKindWriter) {
-        self.aiPromptField.attributedPlaceholder =
-            CreateFilePlaceholderText(@"描述你想生成的文档内容...");
     }
     if (!self.aiSwitchOn && self.docKind == CreateFileDocKindCalc) {
         [self.aiPromptField resignFirstResponder];
@@ -470,7 +520,13 @@ static NSString *ImpressTrimmed(NSString *text) {
         return;
     }
     self.aiPromptField.hidden = !self.aiSwitchOn;
-    self.aiPromptHeight.constant = self.aiSwitchOn ? 44 : 0;
+    if (self.writerPrompt) {
+        self.writerPrompt.hidden = !self.aiSwitchOn;
+        if (!self.aiSwitchOn) [self.writerPrompt resignFirstResponder];
+        [self updateWriterPrompt];
+    } else {
+        self.aiPromptHeight.constant = self.aiSwitchOn ? 44 : 0;
+    }
     if (self.docKind == CreateFileDocKindWriter || self.docKind == CreateFileDocKindCalc) {
         self.createGradient.hidden = !self.aiSwitchOn;
         self.createButton.backgroundColor = self.aiSwitchOn ? UIColor.clearColor : CreateFileButtonColorForKind(self.docKind);
@@ -495,7 +551,8 @@ static NSString *ImpressTrimmed(NSString *text) {
         [self createImpressPresentationWithName:name];
         return;
     }
-    NSString *desc = [self.aiPromptField.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] ?: @"";
+    NSString *promptText = self.writerPrompt ? self.writerPrompt.text : self.aiPromptField.text;
+    NSString *desc = [promptText stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] ?: @"";
     if (self.aiSwitchOn && self.docKind == CreateFileDocKindCalc && desc.length == 0) {
         self.aiPromptField.layer.borderColor = [UIColor colorWithRed:0xD9 / 255.0 green:0x30 / 255.0 blue:0x25 / 255.0 alpha:1].CGColor;
         return;
@@ -553,12 +610,7 @@ static NSString *ImpressTrimmed(NSString *text) {
     title.textColor = ImpressTextColor();
     title.textAlignment = NSTextAlignmentCenter;
 
-    UIButton *close = [UIButton buttonWithType:UIButtonTypeCustom];
-    close.translatesAutoresizingMaskIntoConstraints = NO;
-    [close setImage:[[UIImage systemImageNamed:@"xmark"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]
-           forState:UIControlStateNormal];
-    close.tintColor = ImpressTextColor();
-    [close addTarget:self action:closeAction forControlEvents:UIControlEventTouchUpInside];
+    UIButton *close = [AppChromeHelper dialogCloseButtonWithTarget:self action:closeAction];
 
     UIView *header = [[UIView alloc] init];
     header.translatesAutoresizingMaskIntoConstraints = NO;
@@ -827,6 +879,7 @@ static NSString *ImpressTrimmed(NSString *text) {
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    if (self.writerPrompt && self.aiSwitchOn) [self updateWriterPrompt];
     self.createGradient.frame = self.createButton.bounds;
     self.impressGradient.frame = self.impressCreateButton.bounds;
     if (self.impressDocBorder) {
@@ -930,7 +983,26 @@ static NSString *ImpressTrimmed(NSString *text) {
     [self.view layoutIfNeeded];
 }
 
+- (void)updateWriterPrompt {
+    UITextView *prompt = self.writerPrompt;
+    if (!prompt) return;
+    BOOL filled = prompt.text.length > 0;
+    self.writerPromptHint.hidden = filled;
+    prompt.backgroundColor = filled ? UIColor.whiteColor : UIColor.clearColor;
+    prompt.layer.borderColor = filled ? prompt.textColor.CGColor :
+        [UIColor colorWithRed:203/255.0 green:209/255.0 blue:215/255.0 alpha:1].CGColor;
+    CGFloat width = MAX(1, CGRectGetWidth(self.view.bounds) - 56);
+    CGFloat desired = ceil([prompt sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)].height);
+    self.writerMinHeight.constant = self.aiSwitchOn ? 80 : 0;
+    self.writerRowHeight.constant = self.aiSwitchOn ? 59 : 45;
+    self.aiPromptHeight.constant = self.aiSwitchOn ? MIN(361.5, MAX(80, desired)) : 0;
+}
+
 - (void)textViewDidChange:(UITextView *)textView {
+    if (textView == self.writerPrompt) {
+        [self updateWriterPrompt];
+        return;
+    }
     if (textView == self.impressPasteView) {
         self.impressPasteHint.hidden = textView.text.length > 0;
         self.impressPasteText = textView.text;

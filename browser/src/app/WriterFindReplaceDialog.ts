@@ -188,7 +188,9 @@ class WriterFindReplaceDialog {
 		closeBtn.className =
 			'writer-find-sheet__icon-btn writer-find-sheet__icon-btn--close';
 		closeBtn.setAttribute('aria-label', '关闭');
-		closeBtn.innerHTML = WRITER_FIND_SHEET_CLOSE_ICON;
+		closeBtn.innerHTML = (window as any).ThisIsTheiOSApp
+			? WRITER_IOS_DIALOG_CLOSE_ICON
+			: WRITER_FIND_SHEET_CLOSE_ICON;
 		closeBtn.onclick = () => this.close();
 		header.appendChild(closeBtn);
 
@@ -598,6 +600,11 @@ const WRITER_FIND_SETTINGS_ICON =
 const WRITER_FIND_SHEET_CLOSE_ICON =
 	'<svg viewBox="0 0 80 80" width="24" height="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">' +
 	'<path fill="rgba(0,0,0,0.9)" d="M55.56 26.56c.28-.32.42-.68.42-1.08 0-.4-.14-.747-.42-1.04-.293-.32-.647-.48-1.06-.48-.413 0-.767.16-1.06.48L40 37.88 26.56 24.44c-.293-.32-.647-.48-1.06-.48-.413 0-.767.16-1.06.48-.253.293-.38.64-.38 1.04 0 .4.127.747.38 1.04L37.88 40 24.4 53.4c-.253.32-.38.687-.38 1.1 0 .413.127.767.38 1.06.32.253.687.387 1.1.4.413.013.767-.12 1.06-.4L40 42.12 53.44 55.56c.293.32.647.48 1.06.48.413 0 .767-.16 1.06-.48.28-.293.42-.647.42-1.06 0-.413-.14-.767-.42-1.06L42.12 40 55.56 26.56Z"/>' +
+	'</svg>';
+
+const WRITER_IOS_DIALOG_CLOSE_ICON =
+	'<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">' +
+	'<path d="M1.6 1.6L14.4 14.4M14.4 1.6L1.6 14.4" fill="none" stroke="#1f1f1f" stroke-width="2.2" stroke-linecap="round"/>' +
 	'</svg>';
 
 const WRITER_FIND_BACK_ICON =

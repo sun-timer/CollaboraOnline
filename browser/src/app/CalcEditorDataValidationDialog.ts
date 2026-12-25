@@ -792,17 +792,17 @@ class CalcEditorMacroPicker {
 	private rebuildScope(): void {
 		this.scopeBox.replaceChildren();
 		this.scopeBox.appendChild(
-			this.scopeRow('我的宏', this.documentScope ? '▾' : '▸', false, () => {
+			this.scopeRow('我的宏', this.documentScope ? '▾' : '▸', false, 'person', () => {
 				this.documentScope = !this.documentScope;
 				this.rebuildScope();
 				this.rebuildTree();
 			}),
 		);
 		if (this.documentScope) {
-			this.scopeBox.appendChild(this.scopeRow('Standard', '', true, () => undefined));
+			this.scopeBox.appendChild(this.scopeRow('Standard', '', true, 'code', () => undefined));
 		}
 		this.scopeBox.appendChild(
-			this.scopeRow('应用程序的宏', '', false, () => {
+			this.scopeRow('应用程序的宏', '', false, 'apps', () => {
 				this.documentScope = false;
 				this.rebuildScope();
 				this.rebuildTree();
@@ -810,10 +810,37 @@ class CalcEditorMacroPicker {
 		);
 	}
 
+	private scopeIcon(kind: string): string {
+		if (kind === 'person') {
+			return (
+				'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">' +
+				'<circle cx="12" cy="8" r="3.2" stroke="#333" stroke-width="1.7"/>' +
+				'<path d="M5.5 19c.7-3.2 3.1-5 6.5-5s5.8 1.8 6.5 5" stroke="#333" stroke-width="1.7" stroke-linecap="round"/>' +
+				'</svg>'
+			);
+		}
+		if (kind === 'code') {
+			return (
+				'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">' +
+				'<path d="M8.5 7L4 12l4.5 5M15.5 7L20 12l-4.5 5M13.5 5l-3 14" stroke="#333" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' +
+				'</svg>'
+			);
+		}
+		return (
+			'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">' +
+			'<circle cx="7.5" cy="7.5" r="2.1" stroke="#333" stroke-width="1.6"/>' +
+			'<circle cx="16.5" cy="7.5" r="2.1" stroke="#333" stroke-width="1.6"/>' +
+			'<circle cx="7.5" cy="16.5" r="2.1" stroke="#333" stroke-width="1.6"/>' +
+			'<circle cx="16.5" cy="16.5" r="2.1" stroke="#333" stroke-width="1.6"/>' +
+			'</svg>'
+		);
+	}
+
 	private scopeRow(
 		label: string,
 		chevron: string,
 		child: boolean,
+		iconKind: string,
 		onClick: () => void,
 	): HTMLButtonElement {
 		const row = document.createElement('button');
@@ -828,6 +855,10 @@ class CalcEditorMacroPicker {
 			mark.textContent = chevron;
 			row.appendChild(mark);
 		}
+		const icon = document.createElement('span');
+		icon.className = 'writer-function-calc-macro__scope-icon';
+		icon.innerHTML = this.scopeIcon(iconKind);
+		row.appendChild(icon);
 		const text = document.createElement('span');
 		text.textContent = label;
 		row.appendChild(text);

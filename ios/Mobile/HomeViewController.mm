@@ -64,9 +64,10 @@ static NSString *const kHomeGridModeKey = @"HOME_RECENT_GRID_MODE";
 
         self.moreButton = [UIButton buttonWithType:UIButtonTypeSystem];
         self.moreButton.translatesAutoresizingMaskIntoConstraints = NO;
-        [self.moreButton setImage:[AppIcons iconNamed:@"more"] forState:UIControlStateNormal];
+        [self.moreButton setImage:[AppIcons iconNamed:@"more" size:28] forState:UIControlStateNormal];
         // 设计 111:3579：常态就是一个裸的三点，没有底板；只有按下/选中时才出现阴影
-        self.moreButton.tintColor = [UIColor colorWithRed:0xCC / 255.0 green:0xCC / 255.0 blue:0xCC / 255.0 alpha:1];
+        // HomeMoreDots 已带 25% 不透明度，黑色模板渲染后为设计稿的浅灰色。
+        self.moreButton.tintColor = UIColor.blackColor;
         [self.moreButton addTarget:self action:@selector(moreButtonTouchDown) forControlEvents:UIControlEventTouchDown];
         [self.moreButton addTarget:self action:@selector(moreButtonTouchUp) forControlEvents:UIControlEventTouchUpInside];
         [self.moreButton addTarget:self action:@selector(moreTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -897,7 +898,7 @@ static NSString *const kHomeGridModeKey = @"HOME_RECENT_GRID_MODE";
     self.actionsPopup = [[UIView alloc] init];
     self.actionsPopup.translatesAutoresizingMaskIntoConstraints = NO;
     self.actionsPopup.backgroundColor = [self homeActionsPopupColor];
-    self.actionsPopup.layer.cornerRadius = 24;
+    self.actionsPopup.layer.cornerRadius = 12;
     self.actionsPopup.layer.shadowColor = UIColor.blackColor.CGColor;
     self.actionsPopup.layer.shadowOpacity = 0.12;
     self.actionsPopup.layer.shadowRadius = 8;

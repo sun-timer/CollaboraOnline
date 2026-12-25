@@ -99,7 +99,10 @@ static UIButton *toolbarIconButton(NSString *iconName,
                                    UIEdgeInsets contentInsets)
 {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
-    configureIconButton(button, [UIImage writerIconNamed:iconName], contentInsets);
+    UIImage *icon = [iconName isEqualToString:@"open-docs"] ? [UIImage imageNamed:@"EditorDocuments"] :
+                    [iconName isEqualToString:@"search"] ? [UIImage imageNamed:@"EditorSearch"] :
+                    [UIImage writerIconNamed:iconName];
+    configureIconButton(button, icon, contentInsets);
     button.accessibilityLabel = accessibilityLabel;
     [button.widthAnchor constraintEqualToConstant:kTopToolbarIconButtonSize].active = YES;
     [button.heightAnchor constraintEqualToConstant:kTopToolbarIconButtonSize].active = YES;
@@ -110,7 +113,7 @@ static UIButton *toolbarCloseButton(NSString *accessibilityLabel)
 {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
     configureIconButton(button,
-                        [UIImage writerIconNamed:@"close"],
+                        [UIImage imageNamed:@"EditorClose"],
                         UIEdgeInsetsMake(8.0, 8.0, 8.0, 8.0));
     button.accessibilityLabel = accessibilityLabel;
     [button.widthAnchor constraintEqualToConstant:kTopToolbarCloseButtonSize].active = YES;
@@ -311,7 +314,16 @@ static UIView *toolbarSpacer(void)
                                                    constant:-kTopToolbarEditPaddingEnd],
         [closeButton.centerYAnchor constraintEqualToAnchor:_editRow.centerYAnchor],
         [leftSpacer.leadingAnchor constraintEqualToAnchor:_doneButton.trailingAnchor],
-        [rightSpacer.widthAnchor constraintEqualToAnchor:leftSpacer.widthAnchor],
+        [leftSpacer.trailingAnchor constraintEqualToAnchor:_undoButton.leadingAnchor],
+        [rightSpacer.leadingAnchor constraintEqualToAnchor:_redoButton.trailingAnchor],
+        [rightSpacer.trailingAnchor constraintEqualToAnchor:_editSearchButton.leadingAnchor],
+        [NSLayoutConstraint constraintWithItem:_undoButton
+                                     attribute:NSLayoutAttributeCenterX
+                                     relatedBy:NSLayoutRelationEqual
+                                        toItem:_editRow
+                                     attribute:NSLayoutAttributeCenterX
+                                    multiplier:1.0
+                                      constant:-24.0],
     ]];
 }
 
@@ -398,7 +410,7 @@ static UIView *toolbarSpacer(void)
         searchBtn.userInteractionEnabled = !hideSearch;
         for (NSLayoutConstraint *constraint in searchBtn.constraints) {
             if (constraint.firstAttribute == NSLayoutAttributeWidth) {
-                constraint.constant = hideSearch ? 0.0 : kTopToolbarIconButtonSize;
+                constraint.constant = hideSearch ? 0.0 : (searchBtn == self.editSearchButton ? 40.0 : kTopToolbarIconButtonSize);
             }
         }
     }

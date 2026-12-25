@@ -269,7 +269,9 @@ class ImpressEditorPanel {
 
 	private renderActionTab(tab: ImpressEditorTab): void {
 		const stack = document.createElement('div');
-		stack.className = 'writer-function-stack';
+		stack.className =
+			'writer-function-stack' +
+			(tab === 'file' ? ' writer-function-stack--impress-file' : '');
 		const group = document.createElement('div');
 		group.className = 'writer-function-action-group';
 		const features = ImpressEditorCatalog.getFeatures(tab).filter(
@@ -348,6 +350,18 @@ class ImpressEditorPanel {
 		this.grid.appendChild(grid);
 	}
 
+	private renderSlideIcon(host: HTMLElement, key: string, asset: string): void {
+		if (!(window as any).ThisIsTheiOSApp) {
+			host.innerHTML = WriterEditorIcons.get(key);
+			return;
+		}
+		const image = document.createElement('img');
+		image.alt = '';
+		image.onerror = () => { host.innerHTML = WriterEditorIcons.get(key); };
+		image.src = 'images/ios-impress-' + asset + '.png';
+		host.appendChild(image);
+	}
+
 	private renderTransitionTab(): void {
 		const stack = document.createElement('div');
 		stack.className = 'writer-function-impress-transition-tab';
@@ -358,10 +372,7 @@ class ImpressEditorPanel {
 		applyAll.setAttribute('aria-label', '应用到全部幻灯片');
 		const applyIcon = document.createElement('span');
 		applyIcon.className = 'writer-function-impress-apply-all-row__icon';
-		const applySvg = WriterEditorIcons.get('impress-apply-transition-all');
-		if (applySvg) {
-			applyIcon.innerHTML = applySvg;
-		}
+		this.renderSlideIcon(applyIcon, 'impress-apply-transition-all', 'transition-all');
 		applyAll.appendChild(applyIcon);
 		const applyLabel = document.createElement('span');
 		applyLabel.className = 'writer-function-impress-apply-all-row__label';
@@ -400,10 +411,7 @@ class ImpressEditorPanel {
 				}
 				const iconWrap = document.createElement('span');
 				iconWrap.className = 'writer-function-transition-cell__icon';
-				const icon = WriterEditorIcons.get(feature.icon);
-				if (icon) {
-					iconWrap.innerHTML = icon;
-				}
+				this.renderSlideIcon(iconWrap, feature.icon, 'transition-' + feature.iconViewIndex);
 				cell.appendChild(iconWrap);
 				const caption = document.createElement('span');
 				caption.className = 'writer-function-transition-cell__label';
@@ -445,10 +453,7 @@ class ImpressEditorPanel {
 				cell.setAttribute('aria-label', feature.label);
 				const iconWrap = document.createElement('span');
 				iconWrap.className = 'writer-function-impress-layout-cell__icon';
-				const icon = WriterEditorIcons.get(feature.icon);
-				if (icon) {
-					iconWrap.innerHTML = icon;
-				}
+				this.renderSlideIcon(iconWrap, feature.icon, 'layout-' + (i + 1));
 				cell.appendChild(iconWrap);
 				const caption = document.createElement('span');
 				caption.className = 'writer-function-impress-layout-cell__label';
@@ -745,16 +750,18 @@ class ImpressEditorPanel {
 	): HTMLDivElement {
 		const row = document.createElement('div');
 		row.className = 'writer-function-layout-preview';
-		features.forEach((feature) => {
+		features.forEach((feature, index) => {
 			const button = document.createElement('button');
 			button.type = 'button';
 			button.className = 'writer-function-layout-preview__item';
 			button.setAttribute('aria-label', feature.label);
-			const icon = WriterEditorIcons.get(feature.icon);
-			if (icon) {
+			const ios = (window as any).ThisIsTheiOSApp;
+			const icon = ios ? '' : WriterEditorIcons.get(feature.icon);
+			if (ios || icon) {
 				const iconWrap = document.createElement('span');
 				iconWrap.className = 'writer-function-layout-preview__icon';
-				iconWrap.innerHTML = icon;
+				if (ios) this.renderSlideIcon(iconWrap, feature.icon, 'layout-' + (index + 1));
+				else iconWrap.innerHTML = icon;
 				button.appendChild(iconWrap);
 			}
 			const tileLabel = document.createElement('span');
@@ -795,10 +802,13 @@ class ImpressEditorPanel {
 					),
 				);
 			} else if (feature.dialog === 'shape') {
+				if ((window as any).ThisIsTheiOSApp) this.releaseSheetFocus();
 				this.presentSub(
 					new WriterEditorShapeDialog(this.controller, this.subHost(), () => {
 						this.close();
-						(window as any).app?.map?.invalidateSize?.(false);
+						const map = (window as any).app?.map;
+						map?.invalidateSize?.(false);
+						if ((window as any).ThisIsTheiOSApp) map?.focus?.(false);
 					}),
 				);
 			} else if (feature.dialog === 'comment') {

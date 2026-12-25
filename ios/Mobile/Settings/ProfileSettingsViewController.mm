@@ -126,6 +126,10 @@ static NSString *const kAvatarFileName = @"ai_profile_avatar.jpg";
         name.font = [UIFont systemFontOfSize:14];
         name.textColor = [UIColor colorWithRed:0x6D / 255.0 green:0x72 / 255.0 blue:0x78 / 255.0 alpha:1];
         name.textAlignment = NSTextAlignmentRight;
+        name.lineBreakMode = NSLineBreakByTruncatingTail;
+        name.numberOfLines = 1;
+        [name setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
+                                               forAxis:UILayoutConstraintAxisHorizontal];
         value = name;
     }
 
