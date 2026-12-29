@@ -562,16 +562,20 @@ class WriterEditorController {
 	): WriterEditorRunResult {
 		const selection = GraphicSelection.extraInfo;
 		const handles = GraphicSelection.handlesSection;
-		if (!(window.ThisIsTheiOSApp || window.ThisIsTheAndroidApp) || app.map.getDocType() !== 'text' || !app.map.isEditMode() ||
-			!GraphicSelection.hasActiveSelection() || !selection?.isWriterGraphic || !handles || !GraphicSelection.rectangle ||
+		if (!(window.ThisIsTheiOSApp || window.ThisIsTheAndroidApp) || !app.map.isEditMode() ||
+			!GraphicSelection.hasActiveSelection() || !isEditableDocumentImage(selection) || !handles || !GraphicSelection.rectangle ||
 			!selection.handles?.kinds?.rectangle || String(selection.id) !== expectedSelectionId ||
 			app.map._docLayer._viewId !== expectedViewId || app.map.options.doc !== expectedDocument) {
 			return { dispatched: 'none', reason: 'image_selection_changed' };
 		}
+		// Android's JsonToPropertyValues accepts 'long' and the TransformDialog
+		// unit conversion reads signed 32-bit twips. Unknown types lose the size.
+		const dimensionType = window.ThisIsTheAndroidApp ? 'long' : 'unsigned long';
+		const maxDimension = window.ThisIsTheAndroidApp ? 0x7fffffff : 0xffffffff;
 		if (action === 'size' && (selection.isResizable === false || typeof widthTwips !== 'number' ||
 			typeof heightTwips !== 'number' || !Number.isInteger(widthTwips) ||
 			!Number.isInteger(heightTwips) || widthTwips <= 0 || heightTwips <= 0 ||
-			widthTwips > 0xffffffff || heightTwips > 0xffffffff)) {
+			widthTwips > maxDimension || heightTwips > maxDimension)) {
 			return { dispatched: 'none', reason: 'invalid_image_size' };
 		}
 		if ((action === 'rotateLeft' || action === 'rotateRight') && selection.isRotatable === false) {
@@ -583,8 +587,8 @@ class WriterEditorController {
 		let command = '.uno:Crop';
 		if (action === 'size') {
 			command = '.uno:TransformDialog ' + JSON.stringify({
-				TransformWidth: { type: 'unsigned long', value: widthTwips },
-				TransformHeight: { type: 'unsigned long', value: heightTwips },
+				TransformWidth: { type: dimensionType, value: widthTwips },
+				TransformHeight: { type: dimensionType, value: heightTwips },
 			});
 		} else if (action === 'rotateLeft' || action === 'rotateRight') {
 			const center = GraphicSelection.rectangle.center;

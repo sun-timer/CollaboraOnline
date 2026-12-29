@@ -50,8 +50,14 @@ public final class SystemUiHelper {
             requestOrientation(activity, ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
             return;
         }
-        // Some tablets letterbox portrait requests when held sideways. Keep either
-        // full-screen portrait rotation, or reset a landscape display to natural portrait.
+        // A fixed portrait request can be letterboxed on a sideways tablet. With
+        // auto-rotation enabled, NOSENSOR returns the display to natural portrait.
+        // A user-locked landscape display instead needs an explicit portrait request.
+        if (Settings.System.getInt(activity.getContentResolver(),
+                Settings.System.ACCELEROMETER_ROTATION, 1) == 0) {
+            requestOrientation(activity, ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+            return;
+        }
         int rotation = activity.getWindowManager().getDefaultDisplay().getRotation();
         requestOrientation(activity, rotation == Surface.ROTATION_180
                 ? ActivityInfo.SCREEN_ORIENTATION_LOCKED : ActivityInfo.SCREEN_ORIENTATION_NOSENSOR);
@@ -59,7 +65,7 @@ public final class SystemUiHelper {
 
     public static OrientationEventListener watchHomePortrait(Activity activity) {
         requestHomePortrait(activity);
-        if (!useTabletPortraitLock(activity)) return null;
+        if (activity.getRequestedOrientation() == ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT) return null;
         OrientationEventListener listener = new OrientationEventListener(activity,
                 android.hardware.SensorManager.SENSOR_DELAY_UI) {
             private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());

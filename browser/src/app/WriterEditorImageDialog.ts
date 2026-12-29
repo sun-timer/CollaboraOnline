@@ -177,6 +177,7 @@ class WriterEditorImageEditDialog {
 				return;
 			}
 			this.subpage.close();
+			if (window.ThisIsTheAndroidApp) window.postMobileMessage('GRAPHICSELECTION hide');
 		};
 		content.append(dimensions, validation, applySize);
 		const addAction = (label: string, action: 'rotateLeft' | 'rotateRight' | 'crop') => {
@@ -194,6 +195,7 @@ class WriterEditorImageEditDialog {
 					return;
 				}
 				this.subpage.close();
+				if (window.ThisIsTheAndroidApp) window.postMobileMessage('GRAPHICSELECTION hide');
 			};
 			content.appendChild(button);
 		};
@@ -201,10 +203,29 @@ class WriterEditorImageEditDialog {
 		addAction('向右旋转 90°', 'rotateRight');
 		addAction('裁剪', 'crop');
 		this.subpage = writerEditorMountSubpageDialog('图片编辑', content, host);
+		if (window.ThisIsTheAndroidApp) {
+			// Keep all actions above the native toolbar on short WebViews.
+			content.style.gap = '6px';
+			dimensions.style.gap = '6px';
+			for (const button of Array.from(content.querySelectorAll('button'))) {
+				button.style.minHeight = '42px';
+				button.style.height = '42px';
+				button.style.paddingBlock = '6px';
+			}
+			validation.style.minHeight = '0';
+			if (!validation.textContent) validation.style.margin = '0';
+		}
 	}
 
 	open(): void { this.subpage.open(); }
 	close(): void { this.subpage.close(); }
+}
+
+function isEditableDocumentImage(info: any): boolean {
+	const type = app.map.getDocType();
+	if (type === 'text') return !!info?.isWriterGraphic;
+	return !!window.ThisIsTheAndroidApp && (type === 'spreadsheet' || type === 'presentation') &&
+		Number(info?.type) === 22; // SdrObjKind::Graphic
 }
 
 // Android's native selection popup asks the browser to open the same image
@@ -216,8 +237,8 @@ if (typeof window !== 'undefined' && (window as any).ThisIsTheAndroidApp) {
 		const rectHandles = info.handles?.kinds?.rectangle;
 		const point = (kind: string) => rectHandles?.[kind]?.[0]?.point;
 		const points = ['2', '4', '5', '7'].map(point);
-		if (typeof app === 'undefined' || app.map.getDocType() !== 'text' || !app.map.isEditMode() ||
-			!GraphicSelection.hasActiveSelection() || !info.isWriterGraphic || !info.id ||
+		if (typeof app === 'undefined' || !app.map.isEditMode() ||
+			!GraphicSelection.hasActiveSelection() || !isEditableDocumentImage(info) || info.id == null ||
 			!rectHandles || !GraphicSelection.handlesSection ||
 			points.some(value => !value || !Number.isFinite(Number(value.x)) || !Number.isFinite(Number(value.y)))) {
 			return;

@@ -799,7 +799,11 @@ public class BottomToolbarController {
 
     private void executeQuickAction(QuickActionItem item) {
         if (item.type == QuickActionType.FONT_COLOR) {
-            showColorPicker("字体颜色", ".uno:FontColor", "FontColor.Color");
+            if (isCalcDocument || isImpressDocument) {
+                showColorPicker("字体颜色", ".uno:Color", "Color.Color");
+            } else {
+                showColorPicker("字体颜色", ".uno:FontColor", "FontColor.Color");
+            }
             return;
         }
         if (item.type == QuickActionType.HIGHLIGHT_COLOR) {
@@ -887,7 +891,7 @@ public class BottomToolbarController {
                         dismissColorPicker();
                     }
                 });
-        String emptyColorLabel = ".uno:FontColor".equals(unoCommand) ? "自动颜色"
+        String emptyColorLabel = (".uno:FontColor".equals(unoCommand) || ".uno:Color".equals(unoCommand)) ? "自动颜色"
                 : ".uno:BackgroundColor".equals(unoCommand) ? "无颜色" : null;
         View panel = picker.buildRootView(title, emptyColorLabel);
         colorPickerSession = AiDialogHelper.showCompactPanel(host.getContext(), panel, TAG + ":color");

@@ -353,7 +353,14 @@ public final class BottomSheetAnchorHelper {
             bottomSheet.invalidateOutline();
             if (bottomSheet.getChildCount() > 0) {
                 View content = bottomSheet.getChildAt(0);
-                if (side) content.setPadding(content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingRight(), 0);
+                if (side) {
+                    content.setPadding(content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingRight(), 0);
+                    ViewGroup.LayoutParams contentParams = content.getLayoutParams();
+                    if (contentParams != null && contentParams.height > targetHeight) {
+                        contentParams.height = targetHeight;
+                        content.setLayoutParams(contentParams);
+                    }
+                }
             }
         }
         applyBottomSheetLayout(bottomSheet, targetHeight);
