@@ -74,7 +74,11 @@ class MobilePhonePreview {
 	}
 
 	private static isNarrowViewport(iw: number): boolean {
-		return !!window.ThisIsTheAndroidApp || iw < MobilePhonePreview.NARROW_VIEWPORT_MAX;
+		return (
+			!!window.ThisIsTheAndroidApp ||
+			!!window.ThisIsTheiOSApp ||
+			iw < MobilePhonePreview.NARROW_VIEWPORT_MAX
+		);
 	}
 
 	private static computeFrame(

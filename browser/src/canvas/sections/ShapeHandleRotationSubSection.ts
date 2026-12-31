@@ -67,10 +67,13 @@ class ShapeHandleRotationSubSection extends CanvasSectionObject {
 	}
 
 	onDraw(frameCount?: number, elapsedTime?: number): void {
+		const isIos = !!(window as any).ThisIsTheiOSApp;
+		const radius = isIos ? Math.min(this.size[0], this.size[1], 12 * app.dpiScale) * 0.5 : this.size[0] * 0.5;
 		this.context.fillStyle = 'white';
 		this.context.strokeStyle = ShapeHandlesSection.getSelectionStrokeColor();
+		this.context.lineWidth = isIos ? Math.max(1.5, 1.5 * app.dpiScale) : 1;
 		this.context.beginPath();
-		this.context.arc(this.size[0] * 0.5, this.size[1] * 0.5, this.size[0] * 0.5, 0, Math.PI * 2);
+		this.context.arc(this.size[0] * 0.5, this.size[1] * 0.5, radius, 0, Math.PI * 2);
 		this.context.closePath();
 		this.context.fill();
 		this.context.stroke();
@@ -117,6 +120,7 @@ class ShapeHandleRotationSubSection extends CanvasSectionObject {
 
 				app.map.sendUnoCommand('.uno:TransformDialog ', commandParameters);
 			}
+			this.sectionProperties.parentHandlerSection.setIOSPreviewAngleDelta?.(null);
 			this.sectionProperties.parentHandlerSection.hideSVG();
 		}
 	}
@@ -124,13 +128,16 @@ class ShapeHandleRotationSubSection extends CanvasSectionObject {
 	onMouseMove(position: cool.SimplePoint, distance: number[]) {
 		if (this.containerObject.isDraggingSomething()) {
 			this.sectionProperties.lastDraggingDistance = distance;
+			const angleDifference = -this.getAngleDifference() / 100;
 
-			if (this.containerObject.isDraggingSomething() && this.sectionProperties.parentHandlerSection.sectionProperties.svg) {
+			if (this.sectionProperties.parentHandlerSection.sectionProperties.svg) {
 				this.sectionProperties.parentHandlerSection.sectionProperties.svg.style.opacity = 0.5;
-				const angleDifference = -this.getAngleDifference() / 100;
 				this.sectionProperties.parentHandlerSection.sectionProperties.svg.style.transform = 'rotate(' + angleDifference + 'deg)';
 				this.containerObject.requestReDraw();
 				this.sectionProperties.parentHandlerSection.showSVG();
+			} else if ((window as any).ThisIsTheiOSApp) {
+				this.sectionProperties.parentHandlerSection.setIOSPreviewAngleDelta?.(angleDifference);
+				this.containerObject.requestReDraw();
 			}
 		}
 	}

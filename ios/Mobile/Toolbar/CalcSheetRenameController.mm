@@ -18,11 +18,15 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
 @property (copy, nonatomic) NSArray<NSString *> *existingNames;
 @property (copy, nonatomic) CalcSheetRenameHandler onConfirm;
 @property (strong, nonatomic) UIView *cardView;
+@property (strong, nonatomic) UILabel *titleLabel;
+@property (strong, nonatomic) UIButton *closeButton;
 @property (strong, nonatomic) UITextField *nameField;
 @property (strong, nonatomic) UILabel *validationLabel;
+@property (strong, nonatomic) UIButton *cancelButton;
+@property (strong, nonatomic) UIButton *confirmButton;
 @property (strong, nonatomic) NSLayoutConstraint *validationHeight;
-@property (strong, nonatomic) NSLayoutConstraint *cardCenterY;
-@property (assign, nonatomic) CGFloat keyboardTopInView;
+@property (strong, nonatomic) NSArray<NSLayoutConstraint *> *portraitConstraints;
+@property (strong, nonatomic) NSArray<NSLayoutConstraint *> *landscapeConstraints;
 @property (assign, nonatomic) BOOL finishing;
 @end
 
@@ -36,7 +40,6 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
         _currentName = [currentName copy] ?: @"";
         _existingNames = [existingNames copy] ?: @[];
         _onConfirm = [onConfirm copy];
-        _keyboardTopInView = CGFLOAT_MAX;
         self.modalPresentationStyle = UIModalPresentationOverFullScreen;
         self.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
     }
@@ -46,11 +49,6 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
-
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(keyboardWillChangeFrame:)
-                                                 name:UIKeyboardWillChangeFrameNotification
-                                               object:nil];
 
     self.cardView = [[UIView alloc] init];
     self.cardView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -65,9 +63,11 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
     titleLabel.font = [UIFont systemFontOfSize:20 weight:UIFontWeightMedium];
     titleLabel.textColor = CalcSheetRenameColor(0x1F, 0x1F, 0x1F);
     titleLabel.textAlignment = NSTextAlignmentCenter;
+    self.titleLabel = titleLabel;
     [self.cardView addSubview:titleLabel];
 
     UIButton *closeButton = [AppChromeHelper dialogCloseButtonWithTarget:self action:@selector(cancelTapped)];
+    self.closeButton = closeButton;
     [self.cardView addSubview:closeButton];
 
     self.nameField = [[UITextField alloc] init];
@@ -104,6 +104,7 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
                                          titleColor:CalcSheetRenameColor(0x1F, 0x1F, 0x1F)
                                            action:@selector(cancelTapped)];
     cancelButton.accessibilityIdentifier = @"calcSheetRename.cancel";
+    self.cancelButton = cancelButton;
     [self.cardView addSubview:cancelButton];
 
     UIButton *confirmButton = [self buttonWithTitle:@"确定"
@@ -111,20 +112,67 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
                                            titleColor:UIColor.whiteColor
                                              action:@selector(confirmTapped)];
     confirmButton.accessibilityIdentifier = @"calcSheetRename.confirm";
+    self.confirmButton = confirmButton;
     [self.cardView addSubview:confirmButton];
 
     self.validationHeight = [self.validationLabel.heightAnchor constraintEqualToConstant:0];
-    self.cardCenterY = [self.cardView.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor];
-    NSLayoutConstraint *preferredCardWidth = [self.cardView.widthAnchor constraintEqualToConstant:335];
-    preferredCardWidth.priority = UILayoutPriorityDefaultHigh;
+    // Let UIKit track the keyboard and its accessory through rotation and input-mode changes.
+    UILayoutGuide *visibleArea = [[UILayoutGuide alloc] init];
+    [self.view addLayoutGuide:visibleArea];
+    NSLayoutConstraint *aboveKeyboard = [self.cardView.bottomAnchor constraintLessThanOrEqualToAnchor:visibleArea.bottomAnchor constant:-12];
+    aboveKeyboard.priority = 999;
+    NSLayoutConstraint *portraitCenter = [self.cardView.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor];
+    portraitCenter.priority = UILayoutPriorityDefaultHigh;
+    NSLayoutConstraint *landscapeCenter = [self.cardView.centerYAnchor constraintEqualToAnchor:visibleArea.centerYAnchor];
+    landscapeCenter.priority = UILayoutPriorityDefaultHigh;
+
+    NSLayoutConstraint *portraitWidth = [self.cardView.widthAnchor constraintEqualToConstant:335];
+    portraitWidth.priority = UILayoutPriorityDefaultHigh;
+    self.portraitConstraints = @[
+        [self.cardView.widthAnchor constraintLessThanOrEqualToConstant:335],
+        portraitWidth,
+        portraitCenter,
+        [self.nameField.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:30],
+        [self.nameField.leadingAnchor constraintEqualToAnchor:self.cardView.leadingAnchor constant:12],
+        [self.nameField.trailingAnchor constraintEqualToAnchor:self.cardView.trailingAnchor constant:-12],
+        [cancelButton.topAnchor constraintEqualToAnchor:self.validationLabel.bottomAnchor constant:20],
+        [cancelButton.leadingAnchor constraintEqualToAnchor:self.cardView.leadingAnchor constant:20],
+        [confirmButton.leadingAnchor constraintEqualToAnchor:cancelButton.trailingAnchor constant:28],
+        [confirmButton.trailingAnchor constraintEqualToAnchor:self.cardView.trailingAnchor constant:-20],
+        [confirmButton.widthAnchor constraintEqualToAnchor:cancelButton.widthAnchor],
+        [confirmButton.centerYAnchor constraintEqualToAnchor:cancelButton.centerYAnchor],
+        [cancelButton.bottomAnchor constraintEqualToAnchor:self.cardView.bottomAnchor constant:-24],
+    ];
+
+    // Figma 7118:64730: landscape compact 540pt horizontal row [input] [取消 88pt] [确定 88pt].
+    NSLayoutConstraint *landscapeWidth = [self.cardView.widthAnchor constraintEqualToConstant:540];
+    landscapeWidth.priority = UILayoutPriorityDefaultHigh;
+    self.landscapeConstraints = @[
+        [self.cardView.widthAnchor constraintLessThanOrEqualToConstant:540],
+        landscapeWidth,
+        landscapeCenter,
+        [self.nameField.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:16],
+        [self.nameField.leadingAnchor constraintEqualToAnchor:self.cardView.leadingAnchor constant:20],
+        [cancelButton.leadingAnchor constraintEqualToAnchor:self.nameField.trailingAnchor constant:16],
+        [cancelButton.centerYAnchor constraintEqualToAnchor:self.nameField.centerYAnchor],
+        [cancelButton.widthAnchor constraintEqualToConstant:88],
+        [confirmButton.leadingAnchor constraintEqualToAnchor:cancelButton.trailingAnchor constant:8],
+        [confirmButton.trailingAnchor constraintEqualToAnchor:self.cardView.trailingAnchor constant:-20],
+        [confirmButton.centerYAnchor constraintEqualToAnchor:self.nameField.centerYAnchor],
+        [confirmButton.widthAnchor constraintEqualToConstant:88],
+        [self.validationLabel.bottomAnchor constraintEqualToAnchor:self.cardView.bottomAnchor constant:-12],
+    ];
 
     [NSLayoutConstraint activateConstraints:@[
-        [self.cardView.widthAnchor constraintLessThanOrEqualToConstant:335],
-        preferredCardWidth,
-        [self.cardView.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.view.leadingAnchor constant:16],
-        [self.cardView.trailingAnchor constraintLessThanOrEqualToAnchor:self.view.trailingAnchor constant:-16],
+        [self.cardView.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:16],
+        [self.cardView.trailingAnchor constraintLessThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-16],
+        [self.cardView.topAnchor constraintGreaterThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:12],
         [self.cardView.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-        self.cardCenterY,
+        [visibleArea.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
+        [visibleArea.bottomAnchor constraintEqualToAnchor:self.view.keyboardLayoutGuide.topAnchor],
+        [visibleArea.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [visibleArea.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        aboveKeyboard,
 
         [titleLabel.topAnchor constraintEqualToAnchor:self.cardView.topAnchor constant:18],
         [titleLabel.leadingAnchor constraintEqualToAnchor:self.cardView.leadingAnchor constant:44],
@@ -135,9 +183,6 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
         [closeButton.widthAnchor constraintEqualToConstant:40],
         [closeButton.heightAnchor constraintEqualToConstant:40],
 
-        [self.nameField.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:30],
-        [self.nameField.leadingAnchor constraintEqualToAnchor:self.cardView.leadingAnchor constant:12],
-        [self.nameField.trailingAnchor constraintEqualToAnchor:self.cardView.trailingAnchor constant:-12],
         [self.nameField.heightAnchor constraintEqualToConstant:43],
 
         [self.validationLabel.topAnchor constraintEqualToAnchor:self.nameField.bottomAnchor constant:4],
@@ -145,16 +190,28 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
         [self.validationLabel.trailingAnchor constraintEqualToAnchor:self.nameField.trailingAnchor],
         self.validationHeight,
 
-        [cancelButton.topAnchor constraintEqualToAnchor:self.validationLabel.bottomAnchor constant:20],
-        [cancelButton.leadingAnchor constraintEqualToAnchor:self.cardView.leadingAnchor constant:20],
-        [confirmButton.leadingAnchor constraintEqualToAnchor:cancelButton.trailingAnchor constant:28],
-        [confirmButton.trailingAnchor constraintEqualToAnchor:self.cardView.trailingAnchor constant:-20],
-        [confirmButton.widthAnchor constraintEqualToAnchor:cancelButton.widthAnchor],
-        [confirmButton.centerYAnchor constraintEqualToAnchor:cancelButton.centerYAnchor],
         [cancelButton.heightAnchor constraintEqualToConstant:35],
         [confirmButton.heightAnchor constraintEqualToConstant:35],
-        [cancelButton.bottomAnchor constraintEqualToAnchor:self.cardView.bottomAnchor constant:-24],
     ]];
+    [self updateOrientationForSize:self.view.bounds.size];
+}
+
+- (void)viewWillLayoutSubviews {
+    [super viewWillLayoutSubviews];
+    [self updateOrientationForSize:self.view.bounds.size];
+}
+
+- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
+    [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
+    [self updateOrientationForSize:size];
+}
+
+- (void)updateOrientationForSize:(CGSize)size {
+    BOOL landscape = size.width > size.height;
+    NSArray<NSLayoutConstraint *> *next = landscape ? self.landscapeConstraints : self.portraitConstraints;
+    if (!next.count || next.firstObject.active) return;
+    [NSLayoutConstraint deactivateConstraints:landscape ? self.portraitConstraints : self.landscapeConstraints];
+    [NSLayoutConstraint activateConstraints:next];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
@@ -187,10 +244,7 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
         self.validationLabel.hidden = YES;
         self.validationHeight.constant = 0;
         self.nameField.layer.borderColor = CalcSheetRenameColor(0xCB, 0xD1, 0xD7).CGColor;
-        [UIView animateWithDuration:0.2 animations:^{ [self.cardView layoutIfNeeded]; } completion:^(BOOL finished) {
-            [self updateCardPositionForKeyboard];
-            [UIView animateWithDuration:0.2 animations:^{ [self.view layoutIfNeeded]; }];
-        }];
+        [UIView animateWithDuration:0.2 animations:^{ [self.view layoutIfNeeded]; }];
     }
 }
 
@@ -220,12 +274,7 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
     self.validationHeight.constant = 16;
     self.nameField.layer.borderColor = CalcSheetRenameColor(0xD9, 0x30, 0x25).CGColor;
     UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, message);
-    [UIView animateWithDuration:0.2 animations:^{
-        [self.cardView layoutIfNeeded];
-    } completion:^(BOOL finished) {
-        [self updateCardPositionForKeyboard];
-        [UIView animateWithDuration:0.2 animations:^{ [self.view layoutIfNeeded]; }];
-    }];
+    [UIView animateWithDuration:0.2 animations:^{ [self.view layoutIfNeeded]; }];
     // Keep editing active so the user can correct the name without reopening the keyboard.
 }
 
@@ -266,34 +315,6 @@ static UIColor *CalcSheetRenameColor(CGFloat red, CGFloat green, CGFloat blue) {
             handler(newName);
         }
     }];
-}
-
-- (void)keyboardWillChangeFrame:(NSNotification *)notification {
-    CGRect keyboardFrame = [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    CGRect localKeyboardFrame = [self.view convertRect:keyboardFrame fromView:nil];
-    self.keyboardTopInView = CGRectGetMinY(localKeyboardFrame) < CGRectGetMaxY(self.view.bounds)
-        ? CGRectGetMinY(localKeyboardFrame)
-        : CGFLOAT_MAX;
-    NSTimeInterval duration = [notification.userInfo[UIKeyboardAnimationDurationUserInfoKey] doubleValue];
-    UIViewAnimationOptions options =
-        ([notification.userInfo[UIKeyboardAnimationCurveUserInfoKey] integerValue] << 16)
-        | UIViewAnimationOptionBeginFromCurrentState;
-    [self updateCardPositionForKeyboard];
-    [UIView animateWithDuration:duration delay:0 options:options animations:^{
-        [self.view layoutIfNeeded];
-    } completion:nil];
-}
-
-- (void)updateCardPositionForKeyboard {
-    CGFloat cardBottom = CGRectGetMidY(self.view.bounds) + CGRectGetHeight(self.cardView.bounds) / 2.0;
-    CGFloat shift = self.keyboardTopInView < CGFLOAT_MAX
-        ? MAX(0, cardBottom + 16.0 - self.keyboardTopInView)
-        : 0;
-    self.cardCenterY.constant = -shift;
-}
-
-- (void)dealloc {
-    [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 @end

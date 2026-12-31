@@ -124,6 +124,8 @@ public:
     BOOL keyboardVisibleForCanvas;
     BOOL assistantVisible;
     BOOL editorPanelVisible;
+    BOOL overlaySheetVisible;
+    BOOL keyboardOverlayPanelVisible;
     BOOL assistantChromeHidden;
     BOOL keyboardTransitionActive;
     NSInteger keyboardTransitionDepth;
@@ -134,7 +136,6 @@ public:
     NSLayoutConstraint *webViewTopConstraint;
     NSLayoutConstraint *webViewBottomConstraint;
     NSLayoutConstraint *bottomToolbarBottomConstraint;
-    NSLayoutConstraint *bottomToolbarHeightConstraint;
     BOOL nativeEditMode;
     NSString *nativeDocumentType;
     AISettingsDrawerController *aiDrawer;
@@ -167,6 +168,8 @@ public:
     BOOL documentUiCloseStarted;
     BOOL replacingDocument;
     int documentOpenGeneration;
+    NSNumber *writerCutPasteboardChange;
+    int writerCutGeneration;
     int documentOpenStartedGeneration;
     void (^pendingCloseCompletion)(void);
     CGSize lastWebViewLayoutSize;
@@ -469,9 +472,7 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     bottomToolbarBottomConstraint = [bottomToolbarContainer.bottomAnchor
         constraintEqualToAnchor:self.view.keyboardLayoutGuide.topAnchor];
     bottomToolbarBottomConstraint.active = YES;
-    bottomToolbarHeightConstraint = [bottomToolbarContainer.heightAnchor
-        constraintEqualToConstant:bottomToolbarController.preferredHeight];
-    bottomToolbarHeightConstraint.active = YES;
+    [bottomToolbarContainer.heightAnchor constraintEqualToConstant:bottomToolbarController.preferredHeight].active = YES;
 
     [self ensureKeyboardFrameObserver];
     // Posted by refreshIOSUserName() (ios.mm) after the Settings nickname is saved.
@@ -992,22 +993,29 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
 }
 
 - (void)updateAssistantChrome {
-    BOOL hidden = assistantVisible && self.view.bounds.size.width > self.view.bounds.size.height;
-    BOOL hideToolbar = hidden || editorPanelVisible;
+    BOOL landscape = self.view.bounds.size.width > self.view.bounds.size.height;
+    BOOL overlayKeyboard = keyboardOverlayPanelVisible && landscape;
+    // On short landscape screens the 64pt document accessory would cover the comment input.
+    BOOL hidden = (assistantVisible || overlaySheetVisible || keyboardOverlayPanelVisible) && landscape;
+    // Hide the document actions for every software keyboard. Keep the input
+    // accessory independent and give the freed space back to the WebView.
+    BOOL hideToolbar = keyboardVisibleForCanvas || hidden || editorPanelVisible;
     bottomToolbarContainer.hidden = hideToolbar;
     // The replacement web sheet supplies its own safe-area padding.
-    self.view.keyboardLayoutGuide.usesBottomSafeArea = !editorPanelVisible;
-    // Hidden views retain their Auto Layout space. Let the WebView extend to
-    // the keyboard guide while a function sheet replaces the native toolbar.
-    id bottomItem = hideToolbar ? (id)self.view.keyboardLayoutGuide : bottomToolbarContainer;
+    self.view.keyboardLayoutGuide.usesBottomSafeArea = !(editorPanelVisible || hidden);
+    // Landscape comments and AI tasks keep their full panel height behind the keyboard.
+    // Other sheets, including chat and search, still end at the keyboard guide.
+    id bottomItem = overlayKeyboard ? (id)self.view :
+        (hideToolbar ? (id)self.view.keyboardLayoutGuide : bottomToolbarContainer);
     BOOL anchorChanged = self.webView && webViewBottomConstraint && webViewBottomConstraint.secondItem != bottomItem;
     BOOL assistantChanged = hidden != assistantChromeHidden;
     if (!anchorChanged && !assistantChanged) return;
     assistantChromeHidden = hidden;
     if (anchorChanged) {
         webViewBottomConstraint.active = NO;
-        webViewBottomConstraint = [self.webView.bottomAnchor constraintEqualToAnchor:
-            (hideToolbar ? self.view.keyboardLayoutGuide.topAnchor : bottomToolbarContainer.topAnchor)];
+        NSLayoutYAxisAnchor *bottom = overlayKeyboard ? self.view.bottomAnchor :
+            (hideToolbar ? self.view.keyboardLayoutGuide.topAnchor : bottomToolbarContainer.topAnchor);
+        webViewBottomConstraint = [self.webView.bottomAnchor constraintEqualToAnchor:bottom];
         webViewBottomConstraint.active = YES;
     }
     UIView *contentView = self.webView ? FindSubviewWithClassName(self.webView, @"WKContentView") : nil;
@@ -1031,11 +1039,13 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
     NSString *editorChromeScript =
         @"(function(){let previous;function sync(){"
          "const visible=!!document.querySelector('.writer-function-sheet');"
+         "const overlay=!!document.querySelector('.writer-find-sheet, .mobile-ai-sheet-root');"
+         "const overlayKeyboard=!!document.querySelector('.writer-function-sheet .writer-comment-sheet, .mobile-ai-sheet-root:not(.mobile-ai-assistant-root)');"
          "const quick=document.querySelector('.writer-quick-action-bar');"
          "const active=visible?'功能':(quick&&quick.dataset.toolbarEntry)||'';"
-         "const state=JSON.stringify({panel:visible,active:active});"
-         "if(state!==previous){previous=state;"
-         "window.webkit.messageHandlers.editorChrome.postMessage({panel:visible,active:active});}}"
+         "const state={panel:visible,overlay:overlay,overlayKeyboard:overlayKeyboard,active:active};"
+         "const key=JSON.stringify(state);if(key!==previous){previous=key;"
+         "window.webkit.messageHandlers.editorChrome.postMessage(state);}}"
          "new MutationObserver(sync).observe(document.documentElement,{childList:true,subtree:true});"
          "sync();})();";
     [userContentController addUserScript:[[WKUserScript alloc] initWithSource:editorChromeScript
@@ -1603,6 +1613,8 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
 - (void)tearDownWebView {
     assistantVisible = NO;
     editorPanelVisible = NO;
+    overlaySheetVisible = NO;
+    keyboardOverlayPanelVisible = NO;
     [self updateAssistantChrome];
     [(AppDelegate *)UIApplication.sharedApplication.delegate setOrientationPolicy:MobileOrientationPolicyHome forWindow:(self.viewIfLoaded.window ?: orientationWindow)];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:UISceneDidActivateNotification object:nil];
@@ -2541,10 +2553,17 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
         if ([message.body isEqualToString:@"read"]) {
             UIPasteboard * pasteboard = [UIPasteboard generalPasteboard];
             
-            BOOL hasContent = [self setClipboardContent:pasteboard];
+            // Reimporting exported flavors replaces Writer's original graphic transfer.
+            // Keep it only for an unchanged clipboard in this document session.
+            BOOL localGraphic = writerCutPasteboardChange && documentReady && self.document &&
+                writerCutGeneration == documentOpenGeneration &&
+                writerCutPasteboardChange.integerValue == pasteboard.changeCount;
+            if (!localGraphic) writerCutPasteboardChange = nil;
+            BOOL hasContent = localGraphic || [self setClipboardContent:pasteboard];
             replyHandler(hasContent ? @"(internal)" : nil,
                          hasContent ? nil : @"Clipboard contains no supported data");
-        } else if ([message.body isEqualToString:@"write"]) {
+        } else if ([message.body isEqualToString:@"write"] || [message.body isEqualToString:@"writeGraphicCut"]) {
+            writerCutPasteboardChange = nil;
             NSMutableDictionary * pasteboardItem = [NSMutableDictionary dictionaryWithCapacity:2];
             bool success = [self getClipboardContent:pasteboardItem];
             
@@ -2556,9 +2575,14 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
             UIPasteboard * pasteboard = [UIPasteboard generalPasteboard];
 
             [pasteboard setItems:[NSArray arrayWithObject:pasteboardItem]];
+            if ([message.body isEqualToString:@"writeGraphicCut"]) {
+                writerCutPasteboardChange = @(pasteboard.changeCount);
+                writerCutGeneration = documentOpenGeneration;
+            }
             
             replyHandler(nil, nil);
         } else if ([message.body hasPrefix:@"sendToInternal "]) {
+            writerCutPasteboardChange = nil;
             ClipboardData data;
             NSString * content = [message.body substringFromIndex:[@"sendToInternal " length]];
             std::vector<char> html;
@@ -2619,6 +2643,8 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
             NSDictionary *state = message.body;
             if ([state[@"panel"] isKindOfClass:NSNumber.class] && [state[@"active"] isKindOfClass:NSString.class]) {
                 editorPanelVisible = [state[@"panel"] boolValue];
+                overlaySheetVisible = [state[@"overlay"] isKindOfClass:NSNumber.class] && [state[@"overlay"] boolValue];
+                keyboardOverlayPanelVisible = [state[@"overlayKeyboard"] isEqual:@YES];
                 [bottomToolbarController setActiveAction:state[@"active"]];
                 [self updateAssistantChrome];
             }
@@ -3449,28 +3475,35 @@ static const int kDocumentOpenKitIdleIntervalMs = 50;
 }
 
 
-// A hardware (external) keyboard reports an end frame only as tall as the input accessory bar.
-// Only an on-screen keyboard frame may compact the bottom toolbar.
-static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
+// A hardware keyboard can leave just the input accessory on screen. Hide the
+// document actions for that frame too, without reserving a software keyboard.
+- (BOOL)keyboardFrameCoversDocument:(CGRect)frame
+{
+    UIWindow *window = self.view.window;
+    CGRect local = window
+        ? [self.view convertRect:frame fromCoordinateSpace:window.screen.coordinateSpace]
+        : [self.view convertRect:frame fromView:nil];
+    return !CGRectIsEmpty(local) && CGRectIntersectsRect(self.view.bounds, local);
+}
 
-// Single place that changes the compact bottom toolbar state. Only call it on a real transition.
+// Keep toolbar visibility and selection state in sync across repeated keyboard notifications.
 - (void)applyKeyboardVisibleState:(BOOL)keyboardVisible
 {
-    // Equal state is a no-op. Skipping it avoids re-sending toolbar JS on repeated notifications.
-    if (keyboardVisibleForCanvas == keyboardVisible && bottomToolbarController.compact == keyboardVisible) {
+    if (keyboardVisibleForCanvas == keyboardVisible) {
         return;
     }
     keyboardVisibleForCanvas = keyboardVisible;
-    bottomToolbarController.compact = keyboardVisible;
+    [self updateAssistantChrome];
     [self sendToolbarJavaScript:keyboardVisible
         ? @"if(window.__coolMobileSelectionMenu&&__coolMobileSelectionMenu.setKeyboardVisible){__coolMobileSelectionMenu.setKeyboardVisible(true);}"
         : @"if(window.__coolMobileSelectionMenu&&__coolMobileSelectionMenu.setKeyboardVisible){__coolMobileSelectionMenu.setKeyboardVisible(false);}"];
-    bottomToolbarHeightConstraint.constant = bottomToolbarController.preferredHeight;
 }
 
-- (void)publishCalcKeyboardFrame:(NSNotification *)notification hiding:(BOOL)hiding
+- (void)publishPanelKeyboardFrame:(NSNotification *)notification hiding:(BOOL)hiding
 {
-    if (isClosing || ![nativeDocumentType isEqualToString:@"spreadsheet"] || !self.webView)
+    BOOL overlayKeyboard = keyboardOverlayPanelVisible && self.view.bounds.size.width > self.view.bounds.size.height;
+    if (isClosing || !self.webView ||
+        (!overlayKeyboard && ![nativeDocumentType isEqualToString:@"spreadsheet"]))
         return;
     CGRect endFrame = [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
     CGRect local = self.view.window
@@ -3479,7 +3512,7 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
     CGFloat webHeight = CGRectGetHeight(self.webView.bounds);
     // Measure within the WebView, not the screen: the toolbar/keyboard guide
     // may already have reduced the WebView's frame.
-    CGFloat overlap = !hiding && CGRectGetHeight(endFrame) >= kOnScreenKeyboardMinHeight
+    CGFloat overlap = !hiding && !CGRectIsEmpty(local)
         && CGRectIntersectsRect(self.webView.bounds, local)
         ? MAX(0, webHeight - MAX(0, CGRectGetMinY(local))) : 0;
     CGFloat visibleHeight = MAX(0, webHeight - overlap);
@@ -3528,13 +3561,12 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
     if ([nativeDocumentType isEqualToString:@"spreadsheet"])
         NSLog(@"calc_touch_diag native_keyboard_show height=%.1f", CGRectGetHeight(keyboardFrame));
 #endif
-    // An external keyboard shows a short frame; it must not compact the bottom toolbar.
-    if (CGRectGetHeight(keyboardFrame) >= kOnScreenKeyboardMinHeight) {
+    if ([self keyboardFrameCoversDocument:keyboardFrame]) {
         [self applyKeyboardVisibleState:YES];
     }
-    [self publishCalcKeyboardFrame:notification hiding:NO];
+    [self publishPanelKeyboardFrame:notification hiding:NO];
     [self animateKeyboardLayoutForNotification:notification completion:^{
-        [self publishCalcKeyboardFrame:notification hiding:NO];
+        [self publishPanelKeyboardFrame:notification hiding:NO];
     }];
 }
 
@@ -3543,47 +3575,38 @@ static const CGFloat kOnScreenKeyboardMinHeight = 120.0;
     BOOL keyboardWasVisible = keyboardVisibleForCanvas;
     if (keyboardWasVisible) [self sendToolbarJavaScript:@"window.__coolIOSKeyboardDismissed=true;"];
     [self applyKeyboardVisibleState:NO];
-    [self publishCalcKeyboardFrame:notification hiding:YES];
+    [self publishPanelKeyboardFrame:notification hiding:YES];
     [self animateKeyboardLayoutForNotification:notification completion:^{
-        [self publishCalcKeyboardFrame:notification hiding:YES];
+        [self publishPanelKeyboardFrame:notification hiding:YES];
         if (keyboardWasVisible) {
             [self recoverCalcCanvasAfterKeyboardHidden];
         }
     }];
 }
 
-// WillChange never clears the compact state. It only compacts when the end frame
-// clearly covers the view, so a show that delivers only WillChange still compacts.
+// Some keyboards only send WillChange. Hide the toolbar when their frame covers the view.
 - (void)keyboardWillChangeFrame:(NSNotification *)notification
 {
     CGRect keyboardFrame = [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    UIWindow *window = self.view.window;
-    CGRect localKeyboardFrame = window
-        ? [self.view convertRect:keyboardFrame fromCoordinateSpace:window.screen.coordinateSpace]
-        : [self.view convertRect:keyboardFrame fromView:nil];
-    BOOL onScreenKeyboard = CGRectGetHeight(keyboardFrame) >= kOnScreenKeyboardMinHeight;
-    BOOL keyboardCoversView = onScreenKeyboard
-        && CGRectIntersectsRect(self.view.bounds, localKeyboardFrame)
-        && CGRectGetMinY(localKeyboardFrame) < CGRectGetMaxY(self.view.bounds);
     // A second show often delivers a frame that misses the view. Laying out
     // against that frame lets keyboardLayoutGuide drop the toolbar. WillHide
     // owns a real dismiss.
-    if (!keyboardCoversView) {
+    if (![self keyboardFrameCoversDocument:keyboardFrame]) {
         // With no transition in flight, a missing frame means the keyboard is gone
         // (external keyboard, floating keyboard, or a dismiss without WillHide), so
-        // fall back to the expanded toolbar. An in-flight transition may report a
+        // restore the document toolbar. An in-flight transition may report a
         // transient miss, so leave it alone.
         if (!keyboardTransitionActive && keyboardVisibleForCanvas) {
             [self applyKeyboardVisibleState:NO];
         }
-        [self publishCalcKeyboardFrame:notification hiding:YES];
+        [self publishPanelKeyboardFrame:notification hiding:YES];
         return;
     }
     if (!keyboardVisibleForCanvas)
         [self applyKeyboardVisibleState:YES];
-    [self publishCalcKeyboardFrame:notification hiding:NO];
+    [self publishPanelKeyboardFrame:notification hiding:NO];
     [self animateKeyboardLayoutForNotification:notification completion:^{
-        [self publishCalcKeyboardFrame:notification hiding:NO];
+        [self publishPanelKeyboardFrame:notification hiding:NO];
     }];
 }
 

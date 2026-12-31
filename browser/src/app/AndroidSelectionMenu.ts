@@ -1406,8 +1406,9 @@ class AndroidSelectionMenu {
 		const right = Math.max(startRect.pX1, endRect.pX1, startRect.pX2, endRect.pX2);
 		const top = Math.min(startRect.pY1, endRect.pY1, startRect.pY2, endRect.pY2);
 		const bottom = Math.max(startRect.pY1, endRect.pY1, startRect.pY2, endRect.pY2);
-		// pX/pY are core pixels. Convert the twip threshold before comparing on Android.
-		const minSpan = AndroidSelectionMenu.isAndroid()
+		// pX/pY are core pixels. A single Impress character can be much smaller than 80 px.
+		const minSpan = AndroidSelectionMenu.isAndroid() ||
+			(AndroidSelectionMenu.isIOS() && AndroidSelectionMenu.isPresentation())
 			? AndroidSelectionMenu.minSelectionSpanTwips / app.pixelsToTwips
 			: AndroidSelectionMenu.minSelectionSpanTwips;
 		return right - left >= minSpan || bottom - top >= minSpan;
@@ -2524,6 +2525,9 @@ class AndroidSelectionMenu {
 			}
 			if (AndroidSelectionMenu.isPresentation() && target?.tagName === 'CANVAS' &&
 				target !== document.getElementById('document-canvas')) return;
+			// A new canvas gesture hands control back to the selection menu.
+			if (AndroidSelectionMenu.isPresentation())
+				(window as any).__coolWriterCharPanel?.close?.();
 			startX = touch.clientX;
 			startY = touch.clientY;
 			AndroidSelectionMenu.lastIosGestureCss = { x: startX, y: startY };
@@ -2927,6 +2931,16 @@ class AndroidSelectionMenu {
 	 * Broadcast the paste-only menu anchored at the press point instead; when the
 	 * press did select text, the native selection menu still wins.
 	 */
+	private static isNonDocumentUiTarget(target: EventTarget | null): boolean {
+		if (!(target instanceof Element)) return false;
+		if (target.closest('input, textarea, select, [contenteditable="true"]')) {
+			return !target.classList.contains('clipboard');
+		}
+		return !!target.closest(
+			'.mobile-ai-sheet-root, .writer-function-sheet, .writer-find-sheet, [data-cool-mobile-ai-ui]',
+		);
+	}
+
 	private static installIOSLongPressCaretMenuHook(): void {
 		if (AndroidSelectionMenu.iosLongPressCaretHookInstalled) {
 			return;
@@ -2941,6 +2955,10 @@ class AndroidSelectionMenu {
 			moved = false;
 		};
 		document.addEventListener('touchstart', (e: TouchEvent) => {
+			if (AndroidSelectionMenu.isNonDocumentUiTarget(e.target)) {
+				reset();
+				return;
+			}
 			const touch = e.touches[0];
 			if (!touch) return;
 			pressStart = Date.now();
@@ -2959,6 +2977,7 @@ class AndroidSelectionMenu {
 			const heldMs = pressStart ? Date.now() - pressStart : 0;
 			const touch = e.changedTouches[0];
 			reset();
+			if (AndroidSelectionMenu.isNonDocumentUiTarget(e.target)) return;
 			if (!touch || moved || heldMs < 500) return;
 			if (!AndroidSelectionMenu.isWriterDoc() || !AndroidSelectionMenu.isEditMode()) return;
 			if (AndroidSelectionMenu.hasVisibleTextSelection()) return;
@@ -2968,6 +2987,9 @@ class AndroidSelectionMenu {
 	}
 
 	private static showIOSWriterCaretMenu(anchorCss?: { x: number; y: number }): void {
+		if (AndroidSelectionMenu.isNonDocumentUiTarget(document.activeElement)) {
+			return;
+		}
 		const caret = app.file?.textCursor?.rectangle;
 		const layout = app.activeDocument?.activeLayout;
 		if (AndroidSelectionMenu.hasVisibleTextSelection() || !app.sectionContainer) {

@@ -144,10 +144,7 @@ static UIView *toolbarSpacer(void)
     _view = [[UIView alloc] init];
     _view.translatesAutoresizingMaskIntoConstraints = NO;
     _view.backgroundColor = topToolbarChromeColor();
-    _view.layer.shadowColor = UIColor.blackColor.CGColor;
-    _view.layer.shadowOpacity = 0.08;
-    _view.layer.shadowRadius = 3.0;
-    _view.layer.shadowOffset = CGSizeMake(0.0, 1.0);
+    _view.layer.shadowOpacity = 0.0;
 
     _previewRow = [[UIView alloc] init];
     _previewRow.translatesAutoresizingMaskIntoConstraints = NO;

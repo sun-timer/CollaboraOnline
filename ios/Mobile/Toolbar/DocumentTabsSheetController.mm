@@ -269,6 +269,7 @@
         UIButton *remove = [UIButton buttonWithType:UIButtonTypeSystem];
         [remove setImage:[[UIImage imageNamed:@"DocumentTabClose"] imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal]
                 forState:UIControlStateNormal];
+        remove.imageView.contentMode = UIViewContentModeCenter;
         remove.accessibilityLabel = current ? @"关闭当前文档" : @"关闭文档";
         remove.titleLabel.font = [UIFont systemFontOfSize:16];
         remove.frame = CGRectMake(0, 0, 32, 32);

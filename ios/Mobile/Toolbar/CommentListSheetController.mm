@@ -142,10 +142,6 @@ static UIButton *WriterCommentBackButton(id target, SEL action) {
     BOOL presentation = [comment[@"isPresentation"] boolValue];
     for (UIButton *action in @[edit, deleteButton]) {
         UIImage *icon = [UIImage imageNamed:action == edit ? @"CommentInfoEdit" : @"CommentInfoDelete"];
-        if (!presentation) {
-            [action setImage:icon forState:UIControlStateNormal];
-            continue;
-        }
         // 3141:58200: two 16pt glyphs, 6pt apart, in separate 28x32 tap targets.
         UIImageView *glyph = [[UIImageView alloc] initWithImage:icon];
         glyph.translatesAutoresizingMaskIntoConstraints = NO;
@@ -154,7 +150,7 @@ static UIButton *WriterCommentBackButton(id target, SEL action) {
         [NSLayoutConstraint activateConstraints:@[
             [glyph.widthAnchor constraintEqualToConstant:16],
             [glyph.heightAnchor constraintEqualToConstant:16],
-            [glyph.centerXAnchor constraintEqualToAnchor:action.centerXAnchor constant:action == edit ? 6 : 0],
+            [glyph.centerXAnchor constraintEqualToAnchor:action.centerXAnchor constant:action == edit ? 4 : 0],
             [glyph.centerYAnchor constraintEqualToAnchor:action.centerYAnchor],
         ]];
     }

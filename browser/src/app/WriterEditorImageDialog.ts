@@ -129,6 +129,16 @@ class WriterEditorImageEditDialog {
 		height.type = 'number'; height.min = '0.01'; height.max = '100000'; height.step = '0.1';
 		height.setAttribute('aria-label', '高度（厘米）');
 		height.value = (initialHeight / 567).toFixed(1);
+		if (window.ThisIsTheiOSApp && ['spreadsheet', 'presentation'].includes(app.map.getDocType())) {
+			for (const field of [width, height]) {
+				field.inputMode = 'decimal';
+				field.step = 'any';
+				// Wait for WebKit to finish placing the caret on the first tap.
+				field.onfocus = () => window.requestAnimationFrame(() => {
+					if (document.activeElement === field) field.select();
+				});
+			}
+		}
 		const keepRatio = document.createElement('input');
 		keepRatio.type = 'checkbox'; keepRatio.checked = true;
 		keepRatio.setAttribute('aria-label', '锁定纵横比');

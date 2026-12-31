@@ -341,6 +341,10 @@ class MobileSelectionMenu {
 		if (!detail || typeof detail.anchorX !== 'number') {
 			return;
 		}
+		// Formatting can re-emit the old selection after the character bar opens.
+		if ((window as any).ThisIsTheiOSApp &&
+			(window as any).app?.map?.getDocType?.() === 'presentation' &&
+			(window as any).__coolWriterCharPanel?.isOpen?.()) return;
 		this.hide();
 		WriterQuickActionBar.closeAll();
 		this.closeFunctionSheets();
@@ -818,6 +822,11 @@ class MobileSelectionMenu {
 		const run = () => {
 			if (item.id === 'delete_table' && item.targetKey !== MobileSelectionMenu.tableTargetKey()) {
 				map.uiManager?.showSnackbar('表格选区已变化，请重新选择'); return;
+			}
+			if (item.id === 'image_edit' && (window as any).ThisIsTheiOSApp &&
+				['presentation', 'spreadsheet'].includes(map.getDocType?.())) {
+				window.dispatchEvent(new CustomEvent('fabric:image:edit'));
+				return;
 			}
 			map.sendUnoCommand(item.unoCommand as string);
 		};

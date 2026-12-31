@@ -77,20 +77,23 @@ class ShapeHandlesSection extends CanvasSectionObject {
 	documentObject: boolean = true;
 	showSection: boolean = false;
 	private iosCalcGesturePositions: { section: CanvasSectionObject; position: number[] }[] | null = null;
+	private iosPreviewRect: { center: cool.SimplePoint; width: number; height: number; angleRadian: number } | null = null;
+	private iosPreviewAngleDelta: number | null = null;
 
 	constructor (info: any) {
 		super(app.CSections.ShapeHandlesSection.name);
 
+		const isIos = !!(window as any).ThisIsTheiOSApp;
 		this.sectionProperties.info = null;
 		this.sectionProperties.handles = [];
 		this.sectionProperties.subSections = [];
 		this.sectionProperties.activeHandleIndex = null;
-		this.sectionProperties.handleWidth = 12 * app.dpiScale;
-		this.sectionProperties.handleHeight = 12 * app.dpiScale;
+		this.sectionProperties.handleWidth = (isIos ? 24 : 12) * app.dpiScale;
+		this.sectionProperties.handleHeight = (isIos ? 24 : 12) * app.dpiScale;
 		this.sectionProperties.anchorWidth = 20 * app.dpiScale;
 		this.sectionProperties.anchorHeight = 20 * app.dpiScale;
-		this.sectionProperties.rotationHandleWidth = 15 * app.dpiScale;
-		this.sectionProperties.rotationHandleHeight = 15 * app.dpiScale;
+		this.sectionProperties.rotationHandleWidth = (isIos ? 24 : 15) * app.dpiScale;
+		this.sectionProperties.rotationHandleHeight = (isIos ? 24 : 15) * app.dpiScale;
 		this.sectionProperties.gluePointRadius = 10 * app.dpiScale;
 		this.sectionProperties.subSectionPrefix = 'shape-handle-';
 		this.sectionProperties.svg = null; // This is for preview of modifications.
@@ -115,6 +118,8 @@ class ShapeHandlesSection extends CanvasSectionObject {
 	}
 
 	public refreshInfo(info: any) {
+		this.iosPreviewRect = null;
+		this.iosPreviewAngleDelta = null;
 		this.sectionProperties.info = info;
 		this.convertToTileTwipsIfNeeded();
 		this.getHandles();
@@ -353,7 +358,7 @@ class ShapeHandlesSection extends CanvasSectionObject {
 			if (customHandleList && customHandleList.length > 0) {
 				for (let i = 0; i < customHandleList.length; i++) {
 					const customHandler = customHandleList[i];
-					this.sectionProperties.handles.push({ info: customHandler, point: new cool.SimplePoint(customHandler.point.x - halfWidth, customHandler.point.y - halfHeight) });
+					this.sectionProperties.handles.push({ info: customHandler, point: new cool.SimplePoint(parseInt(customHandler.point.x) - halfWidth, parseInt(customHandler.point.y) - halfHeight) });
 				}
 			}
 		}
@@ -366,7 +371,7 @@ class ShapeHandlesSection extends CanvasSectionObject {
 
 				for (let i = 0; i < polyArray.length; i++) {
 					const poly = polyArray[i];
-					this.sectionProperties.handles.push({ info: poly, point: new cool.SimplePoint(poly.point.x - halfWidth, poly.point.y - halfHeight) });
+					this.sectionProperties.handles.push({ info: poly, point: new cool.SimplePoint(parseInt(poly.point.x) - halfWidth, parseInt(poly.point.y) - halfHeight) });
 				}
 			}
 		}
@@ -1070,8 +1075,18 @@ class ShapeHandlesSection extends CanvasSectionObject {
 		}
 	}
 
+	public setIOSPreviewRect(rect: { center: cool.SimplePoint; width: number; height: number; angleRadian: number } | null): void {
+		this.iosPreviewRect = rect;
+	}
+
+	public setIOSPreviewAngleDelta(degrees: number | null): void {
+		this.iosPreviewAngleDelta = degrees;
+	}
+
 	public beginIOSCalcGesture(): void {
 		if (!(window as any).ThisIsTheiOSApp || !['spreadsheet', 'presentation'].includes(app.map.getDocType())) return;
+		this.iosPreviewRect = null;
+		this.iosPreviewAngleDelta = null;
 		this.iosCalcGesturePositions = [this, ...this.sectionProperties.subSections].map(
 			(section: CanvasSectionObject) => ({ section, position: section.position.slice() }),
 		);
@@ -1079,6 +1094,8 @@ class ShapeHandlesSection extends CanvasSectionObject {
 
 	public finishIOSCalcGesture(cancelled: boolean): void {
 		if (!(window as any).ThisIsTheiOSApp || !['spreadsheet', 'presentation'].includes(app.map.getDocType())) return;
+		this.iosPreviewRect = null;
+		this.iosPreviewAngleDelta = null;
 		if (cancelled && this.iosCalcGesturePositions) {
 			for (const saved of this.iosCalcGesturePositions)
 				saved.section.setPosition(saved.position[0], saved.position[1]);
@@ -1135,6 +1152,9 @@ class ShapeHandlesSection extends CanvasSectionObject {
 			this.checkHelperLinesAndSnapPoints(this.size, this.position, dragDistance);
 
 			this.showSVG();
+			if (!this.sectionProperties.svg) {
+				this.containerObject.requestReDraw();
+			}
 
 			if (!this.containerObject.isMouseInside()) {
 				position.pX += this.myTopLeft[0];
@@ -1300,6 +1320,7 @@ class ShapeHandlesSection extends CanvasSectionObject {
 	}
 
 	private drawSelectionFrame() {
+		this.context.save();
 		this.context.beginPath();
 		const impressStyle = ShapeHandlesSection.usesImpressSelectionStyle();
 		this.context.strokeStyle = ShapeHandlesSection.getSelectionStrokeColor();
@@ -1310,15 +1331,46 @@ class ShapeHandlesSection extends CanvasSectionObject {
 			this.context.setLineDash([3, 3]);
 		}
 
-		if (this.containerObject.isDraggingSomething() && this.containerObject.targetSection === this.name)
+		const polyHandles = this.sectionProperties.subSections.filter(
+			(s: any) => s.sectionProperties?.ownInfo?.kind === '9',
+		);
+		if (
+			(window as any).ThisIsTheiOSApp &&
+			polyHandles.length === 2 &&
+			!this.sectionProperties.info?.handles?.kinds?.rectangle
+		) {
+			const x1 = polyHandles[0].position[0] + polyHandles[0].size[0] * 0.5 - this.position[0];
+			const y1 = polyHandles[0].position[1] + polyHandles[0].size[1] * 0.5 - this.position[1];
+			const x2 = polyHandles[1].position[0] + polyHandles[1].size[0] * 0.5 - this.position[0];
+			const y2 = polyHandles[1].position[1] + polyHandles[1].size[1] * 0.5 - this.position[1];
+			this.context.moveTo(x1, y1);
+			this.context.lineTo(x2, y2);
+			this.context.stroke();
+			this.context.restore();
+			return;
+		}
+
+		if (this.iosPreviewRect) {
+			const cx = this.iosPreviewRect.center.pX - this.position[0];
+			const cy = this.iosPreviewRect.center.pY - this.position[1];
+			this.context.translate(cx, cy);
+			this.context.rotate(-this.iosPreviewRect.angleRadian);
+			this.context.strokeRect(
+				-this.iosPreviewRect.width * 0.5,
+				-this.iosPreviewRect.height * 0.5,
+				this.iosPreviewRect.width,
+				this.iosPreviewRect.height,
+			);
+		} else if (this.iosPreviewAngleDelta !== null) {
+			this.context.translate(this.size[0] * 0.5, this.size[1] * 0.5);
+			this.context.rotate((this.iosPreviewAngleDelta * Math.PI) / 180);
+			this.context.strokeRect(-this.size[0] * 0.5, -this.size[1] * 0.5, this.size[0], this.size[1]);
+		} else if (this.containerObject.isDraggingSomething() && this.containerObject.targetSection === this.name)
 			this.context.strokeRect(this.sectionProperties.lastDragDistance[0], this.sectionProperties.lastDragDistance[1], this.size[0], this.size[1]);
 		else
 			this.context.strokeRect(0, 0, this.size[0], this.size[1]);
 
-		this.context.setLineDash([]);
-		if (impressStyle)
-			this.context.lineWidth = 1;
-		this.context.closePath();
+		this.context.restore();
 	}
 
 	public onDraw() {

@@ -64,6 +64,7 @@ class MobileAiArticleGenerateDialog {
 			title: '文案生成',
 			presentation: 'writer',
 			taskType: 'article_generate',
+			keyboardAvoidance: () => !!(window as any).ThisIsTheiOSApp,
 			onClose: () => this.dispose(),
 		});
 		this.root = document.createElement('div');

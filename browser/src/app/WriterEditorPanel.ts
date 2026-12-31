@@ -371,7 +371,11 @@ class WriterEditorPanel {
 	private renderReviewTab(): void {
 		const stack = this.createStack();
 		WriterEditorCatalog.getFeatures('review').forEach((feature) => {
-			if (feature.kind === 'toggle') {
+			if (feature.id === 'spell-check' && window.ThisIsTheiOSApp) {
+				stack.appendChild(this.createToggleRow({
+					...feature, kind: 'toggle', unocmd: '.uno:SpellOnline', defaultOn: false,
+				}));
+			} else if (feature.kind === 'toggle') {
 				stack.appendChild(this.createToggleRow(feature));
 			} else {
 				stack.appendChild(this.createActionRow(feature));
@@ -1054,7 +1058,10 @@ class WriterEditorPanel {
 	}
 
 	private openImageEditDialog(): void {
-		if (!GraphicSelection.hasActiveSelection() || app.map.getDocType() !== 'text') return;
+		if (!GraphicSelection.hasActiveSelection() || !WriterEditorController.isEditableImageSelection()) {
+			if (app.map.getDocType() !== 'text') app.map.uiManager?.showSnackbar('请先选择图片');
+			return;
+		}
 		const extraInfo = GraphicSelection.extraInfo || {};
 		const handles = GraphicSelection.handlesSection;
 		const rectangleHandles = extraInfo.handles?.kinds?.rectangle;
@@ -1063,7 +1070,7 @@ class WriterEditorPanel {
 		if (points.some((value) => !value || !Number.isFinite(Number(value.x)) || !Number.isFinite(Number(value.y)))) return;
 		const width = Math.hypot(Number(point('5').x) - Number(point('4').x), Number(point('5').y) - Number(point('4').y));
 		const height = Math.hypot(Number(point('7').x) - Number(point('2').x), Number(point('7').y) - Number(point('2').y));
-		if (!app.map.isEditMode() || !handles || !extraInfo.isWriterGraphic || !extraInfo.id ||
+		if (!app.map.isEditMode() || !handles || !extraInfo.id ||
 			extraInfo.isResizable === false || width <= 0 || height <= 0) return;
 		// The selection menu is available while the function sheet is closed.
 		// Use an independent sheet so it is visible and can close before crop handles appear.

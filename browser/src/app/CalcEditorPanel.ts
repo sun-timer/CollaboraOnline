@@ -487,11 +487,12 @@ class CalcEditorPanel {
 	}
 
 	private createFlatCalcActionRow(feature: CalcEditorFeature): HTMLButtonElement {
+		const isIos = !!(window as any).ThisIsTheiOSApp;
 		const row = document.createElement('button');
 		row.type = 'button';
 		row.className = 'writer-function-calc-flat-action-row';
 		row.setAttribute('aria-label', feature.label);
-		if (feature.icon) {
+		if (feature.icon && !isIos) {
 			const iconWrap = document.createElement('span');
 			iconWrap.className = 'writer-function-calc-flat-action-row__icon';
 			iconWrap.innerHTML = WriterEditorIcons.get(feature.icon);
@@ -501,6 +502,12 @@ class CalcEditorPanel {
 		label.className = 'writer-function-calc-flat-action-row__label';
 		label.textContent = feature.label;
 		row.appendChild(label);
+		if (isIos) {
+			const chevron = document.createElement('span');
+			chevron.className = 'writer-function-calc-flat-action-row__chevron';
+			chevron.innerHTML = WriterEditorIcons.get('calc-row-chevron');
+			row.appendChild(chevron);
+		}
 		row.dataset.calcState = '.uno:ToggleMergeCells';
 		row.onclick = () => this.onFeature(feature);
 		return row;
@@ -993,13 +1000,14 @@ class CalcEditorPanel {
 		rgb: number | null,
 		onPick: () => void,
 	): HTMLButtonElement {
+		const isIos = !!(window as any).ThisIsTheiOSApp;
 		const cell = document.createElement('button');
 		cell.type = 'button';
 		cell.className = 'writer-function-calc-color-half';
 		const swatch = document.createElement('span');
 		swatch.className = 'writer-function-calc-color-half__swatch';
 		swatch.dataset.calcColor = id === 'bg_color' ? 'background' : 'border';
-		if (WriterEditorIcons.has(iconKey)) {
+		if (!isIos && WriterEditorIcons.has(iconKey)) {
 			swatch.innerHTML = WriterEditorIcons.get(iconKey);
 		} else {
 			swatch.style.backgroundColor = CalcEditorFormat.colorCss(rgb);
@@ -1010,9 +1018,15 @@ class CalcEditorPanel {
 		const chevron = document.createElement('span');
 		chevron.className = 'writer-function-calc-color-half__chevron';
 		chevron.innerHTML = WriterEditorIcons.get('calc-row-chevron');
-		cell.appendChild(swatch);
-		cell.appendChild(label);
-		cell.appendChild(chevron);
+		if (isIos) {
+			cell.appendChild(label);
+			cell.appendChild(swatch);
+			cell.appendChild(chevron);
+		} else {
+			cell.appendChild(swatch);
+			cell.appendChild(label);
+			cell.appendChild(chevron);
+		}
 		cell.onclick = onPick;
 		cell.setAttribute('aria-label', title);
 		return cell;

@@ -2,6 +2,7 @@
 class MobileDocumentPanelViewport {
 	private nativeHeight?: number;
 	private nativeVisibleHeight?: number;
+	private keyboardTop = Infinity;
 	private listening = false;
 	private readonly refresh = (): void => this.update();
 	private readonly keyboard = (event: Event): void => {
@@ -29,14 +30,21 @@ class MobileDocumentPanelViewport {
 			((callback: FrameRequestCallback) => window.setTimeout(callback, 0));
 		schedule(() => {
 			if (!this.listening || !this.root.contains(target)) return;
-			const panel = this.root.querySelector<HTMLElement>(
-				'.writer-function-sheet__body, .mobile-ai-sheet-body, .writer-find-sheet__main',
-			);
+			const overlay = Number.isFinite(this.keyboardTop);
+			const panel = overlay
+				? target.closest<HTMLElement>('.writer-function-inline-subpage__body, .mobile-ai-sheet-body')
+				: this.root.querySelector<HTMLElement>(
+					'.writer-function-sheet__body, .mobile-ai-sheet-body, .writer-find-sheet__main',
+				);
 			if (!panel || !panel.contains(target)) return;
 			const field = target.getBoundingClientRect();
 			const bounds = panel.getBoundingClientRect();
-			if (field.bottom > bounds.bottom - 8)
-				panel.scrollTop += field.bottom - bounds.bottom + 8;
+			const visibleBottom = Math.min(bounds.bottom, this.keyboardTop);
+			let delta = field.bottom - visibleBottom + 8;
+			// Keep the first line visible even when the keyboard covers most of the field.
+			if (overlay) delta = Math.min(delta, field.top - bounds.top - 8);
+			if (delta > 0)
+				panel.scrollTop += delta;
 			else if (field.top < bounds.top + 8)
 				panel.scrollTop -= bounds.top - field.top + 8;
 		});
@@ -77,16 +85,6 @@ class MobileDocumentPanelViewport {
 
 	private update(): void {
 		if (!this.listening) return;
-		const viewport = window.visualViewport;
-		const top = Math.max(0, viewport?.offsetTop ?? 0);
-		let bottom = viewport
-			? viewport.offsetTop + viewport.height
-			: window.innerHeight;
-		if (this.nativeHeight && this.nativeVisibleHeight !== undefined)
-			bottom = Math.min(
-				bottom,
-				(this.nativeVisibleHeight * window.innerHeight) / this.nativeHeight,
-			);
 		const angle = (window as any).orientation;
 		const nativeLandscape = (window as any).__coolDocumentWindowLandscape;
 		const landscape =
@@ -96,16 +94,39 @@ class MobileDocumentPanelViewport {
 				: window.screen?.orientation?.type
 					? window.screen.orientation.type.startsWith('landscape')
 					: window.innerWidth > window.innerHeight;
+		const iosFunctionSheet =
+			!!(window as any).ThisIsTheiOSApp &&
+			this.root.classList.contains('writer-function-sheet');
+		const iosLandscapeKeepSize = landscape && !!window.ThisIsTheiOSApp &&
+			!this.root.classList.contains('mobile-ai-assistant-root') &&
+			(this.root.classList.contains('mobile-ai-sheet-root') ||
+				!!this.root.querySelector('.writer-comment-sheet'));
+		// With the fixed 1:1 app viewport, WKWebView bounds stay stable even
+		// when WebKit subtracts the bottom safe area from innerHeight during IME.
+		const layoutHeight = iosLandscapeKeepSize && this.nativeHeight
+			? this.nativeHeight : window.innerHeight;
+		const viewport = window.visualViewport;
+		const top = Math.max(0, viewport?.offsetTop ?? 0);
+		let bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+		if (this.nativeHeight && this.nativeVisibleHeight !== undefined)
+			bottom = Math.min(bottom, this.nativeVisibleHeight * layoutHeight / this.nativeHeight);
+		this.keyboardTop = iosLandscapeKeepSize ? bottom : Infinity;
+		if (window.ThisIsTheiOSApp) {
+			const overlap = Math.max(0, layoutHeight - this.keyboardTop);
+			this.root.style.setProperty('--document-panel-overlap', `${overlap}px`);
+		}
 		this.root.classList.add('mobile-document-panel-viewport');
 		this.root.classList.toggle(
 			'mobile-document-panel-viewport--landscape',
 			landscape && !window.ThisIsTheAndroidApp,
 		);
-		this.root.style.setProperty('--document-panel-top', `${top}px`);
-		this.root.style.setProperty(
-			'--document-panel-height',
-			`${Math.max(0, bottom - top)}px`,
-		);
+		// Native keeps the WebView full height for landscape comments and AI tasks.
+		// Only their scrollable content needs to avoid the covered portion.
+		const fullHeight = iosFunctionSheet || iosLandscapeKeepSize;
+		this.root.style.setProperty('--document-panel-top', fullHeight ? '0px' : `${top}px`);
+		this.root.style.setProperty('--document-panel-height', fullHeight
+			? (landscape ? `${layoutHeight}px` : '100%')
+			: `${Math.max(0, bottom - top)}px`);
 		const active = document.activeElement;
 		if (active && this.root.contains(active))
 			this.focus({ target: active } as unknown as Event);
@@ -426,6 +447,23 @@ class MobileAiSheet {
 
 	private updateKeyboardViewport(): void {
 		if (!this.keyboardAvoidance || !this.root.parentElement) {
+			return;
+		}
+		const nativeLandscape = (window as any).__coolDocumentWindowLandscape;
+		const landscape =
+			typeof nativeLandscape === 'boolean'
+				? nativeLandscape
+				: window.innerWidth > window.innerHeight;
+		if (
+			landscape &&
+			!!(window as any).ThisIsTheiOSApp &&
+			!this.root.classList.contains('mobile-ai-assistant-root')
+		) {
+			// Let the shared document viewport size the task, including after rotation.
+			this.root.classList.remove('mobile-ai-sheet-root--compact-keyboard');
+			this.root.style.removeProperty('height');
+			this.root.style.removeProperty('top');
+			this.panel.style.removeProperty('max-height');
 			return;
 		}
 		const top = this.visualViewport?.offsetTop ?? 0;

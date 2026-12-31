@@ -552,6 +552,15 @@ class WriterEditorController {
 	}
 
 	/** Opens the core size dialog or dispatches an image operation. */
+	static isEditableImageSelection(): boolean {
+		const docType = app.map.getDocType();
+		const info = GraphicSelection.extraInfo;
+		if (docType === 'text') return !!info?.isWriterGraphic;
+		// Calc and Impress expose SdrObjKind::Graphic, not the Writer fly-frame flag.
+		return !!window.ThisIsTheiOSApp && (docType === 'presentation' || docType === 'spreadsheet') &&
+			Number(info?.type) === 22;
+	}
+
 	editImage(
 		action: 'size' | 'rotateLeft' | 'rotateRight' | 'crop',
 		widthTwips?: number,
@@ -562,8 +571,8 @@ class WriterEditorController {
 	): WriterEditorRunResult {
 		const selection = GraphicSelection.extraInfo;
 		const handles = GraphicSelection.handlesSection;
-		if (!(window.ThisIsTheiOSApp || window.ThisIsTheAndroidApp) || app.map.getDocType() !== 'text' || !app.map.isEditMode() ||
-			!GraphicSelection.hasActiveSelection() || !selection?.isWriterGraphic || !handles || !GraphicSelection.rectangle ||
+		if (!(window.ThisIsTheiOSApp || window.ThisIsTheAndroidApp) || !app.map.isEditMode() ||
+			!GraphicSelection.hasActiveSelection() || !WriterEditorController.isEditableImageSelection() || !handles || !GraphicSelection.rectangle ||
 			!selection.handles?.kinds?.rectangle || String(selection.id) !== expectedSelectionId ||
 			app.map._docLayer._viewId !== expectedViewId || app.map.options.doc !== expectedDocument) {
 			return { dispatched: 'none', reason: 'image_selection_changed' };
@@ -582,9 +591,13 @@ class WriterEditorController {
 		}
 		let command = '.uno:Crop';
 		if (action === 'size') {
+			// LOK reads Calc/Impress transform dimensions as sal_Int32 before
+			// converting twips to hundredths of a millimetre.
+			const drawing = window.ThisIsTheiOSApp && app.map.getDocType() !== 'text';
+			const dimensionType = drawing ? 'long' : 'unsigned long';
 			command = '.uno:TransformDialog ' + JSON.stringify({
-				TransformWidth: { type: 'unsigned long', value: widthTwips },
-				TransformHeight: { type: 'unsigned long', value: heightTwips },
+				TransformWidth: { type: dimensionType, value: widthTwips },
+				TransformHeight: { type: dimensionType, value: heightTwips },
 			});
 		} else if (action === 'rotateLeft' || action === 'rotateRight') {
 			const center = GraphicSelection.rectangle.center;

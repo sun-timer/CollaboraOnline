@@ -391,10 +391,9 @@ class MobileWriterComments {
 			(item: any) => String(item.sectionProperties?.data?.id) === id,
 		);
 		const data = comment?.sectionProperties?.data;
-		const author = app.map.getViewName?.(app.map._docLayer?._viewId);
-		return data && author && data.author === author && String(data.id) === id &&
+		return data && String(data.id) === id &&
 			id !== 'new' && !data.trackchange && data.resolved !== true &&
-			data.resolved !== 'true' && data.text === text ? comment : null;
+			data.resolved !== 'true' && (data.text || '') === text ? comment : null;
 	}
 
 	static performListAction(id: string, text: string, remove: boolean): boolean {

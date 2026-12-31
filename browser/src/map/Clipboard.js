@@ -900,15 +900,19 @@ window.L.Clipboard = window.L.Class.extend({
 		// bridge. Keep the existing selection restrictions in every other client.
 		const iosWriterComplex = window.ThisIsTheiOSApp && this._map.getDocType() === 'text' &&
 			this._selectionType === 'complex';
-		if (this._selectionType !== 'text' && this._selectionType !== 'slide' && !iosWriterComplex) {
+		// Cut clears the graphic selection before the command result arrives.
+		const writerImageCut = window.ThisIsTheiOSApp && this._map.getDocType() === 'text' &&
+			this._unoCommandForCopyCutPaste === '.uno:Cut' && GraphicSelection.hasActiveSelection() &&
+			GraphicSelection.extraInfo && !!GraphicSelection.extraInfo.isWriterGraphic;
+		if (this._selectionType !== 'text' && this._selectionType !== 'slide' && !iosWriterComplex && !writerImageCut) {
 			return false;
 		}
 
-		this._asyncAttemptNavigatorClipboardWrite(params);
+		this._asyncAttemptNavigatorClipboardWrite(params, writerImageCut);
 		return true;
 	},
 
-	_asyncAttemptNavigatorClipboardWrite: async function(params) {
+	_asyncAttemptNavigatorClipboardWrite: async function(params, writerImageCut) {
 		const command = this._unoCommandForCopyCutPaste;
 		const check_ = this._sendCommandAndWaitForCompletion(command, params);
 
@@ -926,7 +930,7 @@ window.L.Clipboard = window.L.Class.extend({
 				return; // Either wrong command or a pending event.
 
 			try {
-				await window.webkit.messageHandlers.clipboard.postMessage(`write`);
+				await window.webkit.messageHandlers.clipboard.postMessage(writerImageCut ? 'writeGraphicCut' : 'write');
 			} catch (error) {
 				window.app.console.error('Native clipboard write failed: ' + error.message);
 				this._warnCopyPaste();

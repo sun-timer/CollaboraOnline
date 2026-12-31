@@ -140,10 +140,13 @@ class MobileAiAssistantPanel {
 		if (enabled) {
 			const tabs = this.tabDocQaCell.parentElement;
 			this.content.insertBefore(this.contextArea, this.content.firstChild);
-			if (tabs) this.contextArea.appendChild(tabs);
+			if (tabs) {
+				tabs.style.flexShrink = '0';
+				this.contextArea.appendChild(tabs);
+			}
 			this.contextArea.append(this.messages, this.status);
 			this.contextArea.style.cssText =
-				'display:flex;flex-direction:column;gap:12px;flex:1 1 auto;min-height:0;overflow:auto;';
+				'display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0;overflow:hidden;';
 		} else if (this.contextArea.parentElement) {
 			while (this.contextArea.firstChild) {
 				this.content.insertBefore(this.contextArea.firstChild, this.contextArea);
@@ -151,10 +154,12 @@ class MobileAiAssistantPanel {
 			this.contextArea.remove();
 		}
 		this.content.style.flex = enabled ? '1 1 auto' : '';
+		this.content.style.height = enabled ? '100%' : '';
 		this.content.style.minHeight = enabled ? '0' : '300px';
 		this.messages.style.flex = enabled ? '1 1 auto' : '';
 		this.messages.style.minHeight = enabled ? '0' : '160px';
-		this.messages.style.overflow = enabled ? 'auto' : '';
+		this.messages.style.overflowX = enabled ? 'hidden' : '';
+		this.messages.style.overflowY = enabled ? 'auto' : '';
 		this.messages.style.setProperty(
 			'-webkit-overflow-scrolling',
 			enabled ? 'touch' : '',

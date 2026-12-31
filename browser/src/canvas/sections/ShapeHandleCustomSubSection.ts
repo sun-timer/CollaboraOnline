@@ -32,13 +32,26 @@ class ShapeHandleCustomSubSection extends CanvasSectionObject {
 	}
 
 	onDraw(frameCount?: number, elapsedTime?: number): void {
-		this.context.fillStyle = 'yellow';
-		this.context.strokeStyle = 'black';
+		const isIos = !!(window as any).ThisIsTheiOSApp;
+		const isPoly = String(this.sectionProperties.ownInfo?.kind) === '9';
+		const radius = isIos
+			? Math.min(this.size[0], this.size[1], 10 * app.dpiScale) * 0.5
+			: this.size[0] * 0.5;
+		this.context.save();
+		if (isIos && isPoly && ShapeHandlesSection.usesImpressSelectionStyle()) {
+			this.context.fillStyle = ShapeHandlesSection.impressSelectionStrokeColor;
+			this.context.strokeStyle = 'white';
+			this.context.lineWidth = Math.max(1, 0.75 * app.dpiScale);
+		} else {
+			this.context.fillStyle = 'yellow';
+			this.context.strokeStyle = 'black';
+		}
 		this.context.beginPath();
-		this.context.arc(this.size[0] * 0.5, this.size[1] * 0.5, this.size[0] * 0.5, 0, Math.PI * 2);
+		this.context.arc(this.size[0] * 0.5, this.size[1] * 0.5, radius, 0, Math.PI * 2);
 		this.context.closePath();
 		this.context.fill();
 		this.context.stroke();
+		this.context.restore();
 	}
 
 	onInitialize(): void {
@@ -68,6 +81,13 @@ class ShapeHandleCustomSubSection extends CanvasSectionObject {
 		if (this.containerObject.isDraggingSomething()) {
 			this.stopPropagating();
 			e.stopPropagation();
+			if ((window as any).ThisIsTheiOSApp && point) {
+				this.setPosition(
+					this.position[0] + point.pX - this.size[0] * 0.5,
+					this.position[1] + point.pY - this.size[1] * 0.5,
+				);
+				this.containerObject.requestReDraw();
+			}
 		}
 	}
 }

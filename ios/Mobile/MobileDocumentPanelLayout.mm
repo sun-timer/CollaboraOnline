@@ -29,7 +29,7 @@ static const void *MobilePanelTransitionKey = &MobilePanelTransitionKey;
     self.sidePanel = landscape;
     [NSLayoutConstraint deactivateConstraints:landscape ? self.portrait : self.landscape];
     [NSLayoutConstraint activateConstraints:landscape ? self.landscape : self.portrait];
-    self.panel.layer.cornerRadius = landscape ? 16 : 24;
+    self.panel.layer.cornerRadius = landscape ? 20 : 24;
     self.panel.layer.maskedCorners = landscape ? (kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner |
         kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner) : (kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner);
 }
@@ -52,7 +52,7 @@ static void TrackPanel(UIView *panel, UIView *host, NSArray<NSLayoutConstraint *
         [panel.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:12],
         width,
         [panel.topAnchor constraintEqualToAnchor:safe.topAnchor constant:12],
-        [panel.bottomAnchor constraintEqualToAnchor:host.keyboardLayoutGuide.topAnchor constant:-12],
+        [panel.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-12],
     ];
     if (centered) {
         NSLayoutConstraint *height = [panel.heightAnchor constraintEqualToConstant:313];
@@ -64,7 +64,7 @@ static void TrackPanel(UIView *panel, UIView *host, NSArray<NSLayoutConstraint *
             [panel.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:12],
             [panel.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor constant:-12],
             [panel.topAnchor constraintGreaterThanOrEqualToAnchor:safe.topAnchor constant:12],
-            [panel.bottomAnchor constraintLessThanOrEqualToAnchor:host.keyboardLayoutGuide.topAnchor constant:-12],
+            [panel.bottomAnchor constraintLessThanOrEqualToAnchor:safe.bottomAnchor constant:-12],
         ];
     }
     MobilePanelLayoutProbe *probe = [[MobilePanelLayoutProbe alloc] initWithFrame:host.bounds];
@@ -97,15 +97,15 @@ void MobileTrackCenteredDocumentPanel(UIView *panel, UIView *host, NSArray<NSLay
     UIView *container = self.containerView;
     CGRect bounds = container.bounds;
     UIEdgeInsets safe = container.safeAreaInsets;
+    BOOL landscape = bounds.size.width > bounds.size.height;
     CGFloat top = CGRectGetMinY(bounds) + safe.top + 12;
     CGFloat bottom = CGRectGetMaxY(bounds) - safe.bottom - 12;
-    if (!CGRectIsEmpty(self.keyboardFrame)) {
+    if (!landscape && !CGRectIsEmpty(self.keyboardFrame)) {
         CGRect keyboard = [container convertRect:self.keyboardFrame fromView:nil];
         CGRect overlap = CGRectIntersection(bounds, keyboard);
         if (!CGRectIsNull(overlap) && CGRectGetMaxY(overlap) >= CGRectGetMaxY(bounds) - safe.bottom)
             bottom = MIN(bottom, CGRectGetMinY(overlap) - 12);
     }
-    BOOL landscape = bounds.size.width > bounds.size.height;
     CGFloat width = landscape ? MIN(375, MAX(1, bounds.size.width - safe.left - safe.right - 24)) : bounds.size.width;
     CGFloat height = MAX(1, bottom - top);
     if (!landscape && !self.expanded) height = MIN(height, bounds.size.height * 0.5);

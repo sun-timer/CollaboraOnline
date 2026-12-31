@@ -210,7 +210,7 @@ test('image ratio list opens above its button and reports the selected ratio', t
 	assert.equal(list.isConnected, false);
 });
 
-test('iOS comment list actions recheck author, text, edit permission and resolved state', t => {
+test('iOS comment list actions recheck text, edit permission and resolved state', t => {
 	const { ctx } = setup(t, ['MobileWriterComments']);
 	const data = { id: '7', author: 'Alice', text: 'Test' };
 	const comment = { sectionProperties: { data } };
@@ -230,7 +230,7 @@ test('iOS comment list actions recheck author, text, edit permission and resolve
 	assert.equal(act('7', 'Test', false), true);
 	assert.equal(act('7', 'stale', true), false);
 	data.author = 'Bob';
-	assert.equal(act('7', 'Test', true), false);
+	assert.equal(act('7', 'Test', false), true);
 	data.author = 'Alice';
 	data.resolved = true;
 	assert.equal(act('7', 'Test', true), false);
@@ -239,7 +239,7 @@ test('iOS comment list actions recheck author, text, edit permission and resolve
 	assert.equal(act('7', 'Test', true), false);
 	editable = true;
 	assert.equal(act('7', 'Test', true), true);
-	assert.deepEqual(actions, [['edit', '7'], ['delete', '7']]);
+	assert.deepEqual(actions, [['edit', '7'], ['edit', '7'], ['delete', '7']]);
 });
 
 test('iOS translation keeps language picks on swap and hides the completion line', t => {
@@ -266,3 +266,60 @@ test('iOS translation keeps language picks on swap and hides the completion line
 	assert.equal(dialog.layout.status.textContent, '');
 	assert.equal(dialog.resultPlaceholder.hidden, true);
 });
+
+test('iOS Word review displays three switches without a divider between spelling and tracking', t => {
+	const { ctx, document, sent } = setup(t, ['WriterEditorCatalog', 'WriterEditorController', 'WriterEditorPanel']);
+	ctx.window.app.map.getDocType = () => 'text';
+	const controller = Object.assign(Object.create(ctx.WriterEditorController.prototype), {
+		adapter: ctx.window.app.map, getCommandValues: () => undefined, isWriterDocument: () => true,
+	});
+	const panel = Object.assign(Object.create(ctx.WriterEditorPanel.prototype), {
+		content: document.body, reviewToggleInputs: {}, controller, isFeatureGated: () => false,
+	});
+	panel.renderReviewTab();
+	const switches = document.querySelectorAll('[role=switch]');
+	assert.deepEqual(Array.from(switches, el => el.getAttribute('aria-label')), ['拼写检查', '追踪修订', '显示修订']);
+	assert.equal(switches[0].parentElement.nextElementSibling, switches[1].parentElement);
+	switches[0].click();
+	assert.deepEqual(sent, ['.uno:SpellOnline']);
+});
+
+for (const type of ['spreadsheet', 'presentation']) {
+	test('iOS ' + type + ' image size sends numeric LOK dimensions with and without aspect lock', t => {
+		const { ctx, document, sent } = setup(t, ['WriterEditorController', 'WriterEditorImageDialog']);
+		ctx.app = ctx.window.app;
+		Object.assign(ctx.app.map, {
+			getDocType: () => type, isEditMode: () => true, _docLayer: { _viewId: 1 }, options: { doc: 'test' },
+		});
+		const point = (x, y) => [{ point: { x, y } }];
+		const rectangle = { 2: point(2268, 0), 4: point(0, 1134), 5: point(4536, 1134), 7: point(2268, 2268) };
+		ctx.GraphicSelection = {
+			extraInfo: { type: 22, id: 'pic', handles: { kinds: { rectangle } } },
+			handlesSection: {}, rectangle: {}, hasActiveSelection: () => true,
+		};
+		ctx.cool = { SimplePoint: class {
+			constructor(x, y) { this.distanceTo = ([a, b]) => Math.hypot(x - a, y - b); }
+		} };
+		vm.runInContext('new WriterEditorImageEditDialog(WriterEditorController.getInstance()).open()', ctx);
+		const [width, height, lock] = document.querySelectorAll('input');
+		const apply = document.querySelector('.writer-image-option');
+		const edit = (field, value) => {
+			field.value = value;
+			field.dispatchEvent(new ctx.window.Event('input'));
+		};
+		assert.equal(apply.disabled, true);
+		edit(width, '4');
+		assert.equal(Number(height.value), 2);
+		if (type === 'presentation') {
+			lock.click();
+			edit(height, '3');
+		}
+		apply.click();
+		assert.equal(sent.length, 1);
+		assert.ok(sent[0].startsWith('.uno:TransformDialog '));
+		assert.deepEqual(JSON.parse(sent[0].slice('.uno:TransformDialog '.length)), {
+			TransformWidth: { type: 'long', value: 2268 },
+			TransformHeight: { type: 'long', value: type === 'presentation' ? 1701 : 1134 },
+		});
+	});
+}

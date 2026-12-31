@@ -40,3 +40,30 @@ test('a detached assistant marker does not hide document chrome', async t => {
     vm.runInNewContext(script, { window: dom.window, document: dom.window.document, MutationObserver: dom.window.MutationObserver });
     assert.deepEqual(messages, [false]);
 });
+
+test('editor chrome toggles keyboard overlay on inline comment and AI task transitions', async t => {
+    const dom = new JSDOM('<!doctype html><body></body>');
+    t.after(() => dom.window.close());
+    const { window } = dom;
+    const { document, MutationObserver } = window;
+    const messages = [];
+    window.webkit = { messageHandlers: { editorChrome: { postMessage: state => messages.push(state.overlayKeyboard) } } };
+    const editor = source.split('NSString *editorChromeScript =')[1].split('[userContentController addUserScript:')[0];
+    const code = [...editor.matchAll(/@?"((?:\\.|[^"\\])*)"/g)].map(m => JSON.parse('"' + m[1] + '"')).join('');
+    vm.runInNewContext(code, { window, document, MutationObserver });
+    const tick = () => new Promise(resolve => setImmediate(resolve));
+    document.body.innerHTML = '<div class="writer-function-sheet"></div>';
+    await tick();
+    const sheet = document.body.firstElementChild;
+    sheet.innerHTML = '<div class="writer-comment-sheet"></div>';
+    await tick();
+    sheet.replaceChildren();
+    await tick();
+    document.body.innerHTML = '<div class="mobile-ai-sheet-root"></div>';
+    await tick();
+    document.body.innerHTML = '<div class="mobile-ai-sheet-root mobile-ai-assistant-root"></div>';
+    await tick();
+    document.body.innerHTML = '<div class="writer-find-sheet"></div>';
+    await tick();
+    assert.deepEqual(messages, [false, false, true, false, true, false]);
+});

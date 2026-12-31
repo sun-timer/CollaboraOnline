@@ -4764,12 +4764,13 @@ button[data-ios-ai-picker] .mobile-ai-task-dialog__picker-card-chevron::after {
 	transform: translateY(-2px) rotate(45deg);
 }
 
-[data-ios-editor][data-mobile-doc-theme='impress'] .writer-comment-actions {
+/* Figma #11b: comment Save button matches doc theme (Writer blue, Calc green, Impress orange). */
+[data-ios-editor] .writer-comment-actions {
 	gap: 20px;
 	margin-top: 8px;
 }
 
-[data-ios-editor][data-mobile-doc-theme='impress'] .writer-comment-btn {
+[data-ios-editor] .writer-comment-btn {
 	height: 35px;
 	padding: 0 12px;
 	border-radius: 18px;
@@ -4777,9 +4778,9 @@ button[data-ios-ai-picker] .mobile-ai-task-dialog__picker-card-chevron::after {
 	background: #f0f0f0;
 }
 
-[data-ios-editor][data-mobile-doc-theme='impress'] .writer-comment-btn--save {
-	background: #fa6800;
-	color: white;
+[data-ios-editor] .writer-comment-btn--save {
+	background: var(--writer-function-accent);
+	color: #fff;
 }
 
 [data-ios-editor] .writer-function-impress-apply-all-row {
@@ -4940,7 +4941,7 @@ button[data-ios-ai-picker] {
 	border: none;
 	transform: none;
 	margin: 0;
-	background: url("images/ios-ai-language-chevron.svg") center / contain no-repeat;
+	background: url('images/ios-ai-language-chevron.svg') center / contain no-repeat;
 }
 
 [data-ios-ai-task='translate'] .mobile-ai-task-dialog__lang-swap {
@@ -4954,7 +4955,7 @@ button[data-ios-ai-picker] {
 	padding: 0;
 	border: none;
 	border-radius: 0;
-	background: url("images/ios-ai-swap.svg") center / 20px no-repeat;
+	background: url('images/ios-ai-swap.svg') center / 20px no-repeat;
 	box-shadow: none;
 }
 
@@ -5132,6 +5133,14 @@ button[data-ios-ai-picker] {
 		center / 12px 12px no-repeat;
 }
 
+[data-ios-editor] .writer-function-sheet__body--edit {
+	padding-bottom: 0;
+}
+
+[data-ios-editor] .writer-function-sheet__body--edit .writer-function-content {
+	padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
 /* Writer review uses the standard rounded panel. */
 [data-ios-editor] .writer-function-panel:has(.writer-function-toggle-row) .writer-function-tab-bar {
 	border-bottom-color: transparent;
@@ -5139,6 +5148,110 @@ button[data-ios-ai-picker] {
 
 [data-ios-editor] .writer-function-panel:has(.writer-function-toggle-row) .writer-function-content {
 	padding-top: 16px;
+}
+
+/* Figma 217:6606 — the first two switches share one card. */
+[data-ios-editor] .writer-function-stack > .writer-function-toggle-row {
+	box-sizing: border-box;
+	min-height: 56px;
+	padding: 0 12px;
+	margin-bottom: 0;
+}
+
+[data-ios-editor] .writer-function-stack > .writer-function-toggle-row:first-child {
+	border-radius: 12px 12px 0 0;
+}
+
+[data-ios-editor] .writer-function-stack > .writer-function-toggle-row:nth-child(2) {
+	border-radius: 0 0 12px 12px;
+	margin-bottom: 12px;
+}
+
+/* Figma #15: Calc character style buttons spacing (6-col grid, 8px gap, 12px radius). */
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-char-tools--calc {
+	gap: 8px;
+	margin-bottom: 10px;
+}
+
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-char-tools__row--calc {
+	display: grid;
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+	gap: 8px;
+}
+
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-char-tools--calc .writer-function-char-tools__btn {
+	flex: none;
+	width: auto;
+	min-width: 0;
+	height: 50px;
+	min-height: 50px;
+	padding: 12px;
+	border-radius: 12px;
+}
+
+/* Figma #25a: Calc 合并单元格 card with #f2f3f5 background and right chevron. */
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-calc-flat-action-row {
+	justify-content: space-between;
+	min-height: 51px;
+	margin-bottom: 10px;
+	padding: 0 12px;
+	border-radius: 12px;
+	background: var(--writer-function-tile-bg);
+}
+
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-calc-flat-action-row__label {
+	margin-left: 0;
+	font-size: 16px;
+	color: #333;
+}
+
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-calc-flat-action-row__chevron {
+	display: flex;
+	align-items: center;
+	opacity: 0.4;
+}
+
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-calc-flat-action-row__chevron svg {
+	width: 16px;
+	height: 16px;
+}
+
+/* Figma #25b: Calc 背景颜色 & 边框颜色 buttons — left label + right 24px circular swatch + chevron. */
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-calc-color-pair {
+	gap: 6px;
+}
+
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-calc-color-half {
+	min-height: 51px;
+	padding: 0 12px;
+	gap: 4px;
+	border-radius: 12px;
+}
+
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-calc-color-half__label {
+	margin-left: 0;
+	font-size: 16px;
+	color: #333;
+}
+
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-calc-color-half__swatch {
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	background-color: #fff;
+	border: 1px solid rgba(0, 0, 0, 0.3);
+}
+
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-calc-color-half__swatch.calc-format-state-unknown {
+	background-image: none;
+	background-color: #fff;
+	border: 1px solid rgba(0, 0, 0, 0.3);
+}
+
+[data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-calc-color-half__chevron {
+	opacity: 0.4;
 }
 
 [data-ios-editor] .writer-function-panel:has(.writer-function-toggle-row) .writer-function-action-row[aria-label='接收修订'],
@@ -5294,20 +5407,20 @@ button[data-ios-ai-picker] {
 	-webkit-tap-highlight-color: transparent;
 }
 
-[data-ios-editor] :is(.mobile-ai-sheet-root, .writer-function-sheet, .writer-find-sheet) :is(input, textarea, [contenteditable="true"]):focus {
+[data-ios-editor] :is(.mobile-ai-sheet-root, .writer-function-sheet, .writer-find-sheet) :is(input, textarea, [contenteditable='true']):focus {
 	outline: none !important;
 	box-shadow: none !important;
 	-webkit-user-select: text;
 	user-select: text;
 }
 
-[data-ios-editor] .mobile-ai-assistant-root :is(.mobile-ai-sheet-body, [aria-live="polite"]) {
+[data-ios-editor] .mobile-ai-assistant-root :is(.mobile-ai-sheet-body, [aria-live='polite']) {
 	min-width: 0;
 	overflow-x: hidden !important;
 	overflow-wrap: anywhere;
 }
 
-[data-ios-editor] .mobile-ai-assistant-root [aria-live="polite"] > * {
+[data-ios-editor] .mobile-ai-assistant-root [aria-live='polite'] > * {
 	flex-shrink: 0;
 	max-width: 100%;
 	box-sizing: border-box;
@@ -5325,19 +5438,25 @@ button[data-ios-ai-picker] {
 	width: 16px;
 	height: 16px;
 	font-size: 0;
-	background: url("data:image/svg+xml,%3Csvg%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cpath%20d%3D%22M12.4965%203.56478L12.5607%203.6253L22.4602%2013.5248C23.7985%2014.8632%2023.8264%2017.0157%2022.5438%2018.388L22.4602%2018.4745L12.5607%2028.374C12.3029%2028.6318%2011.9747%2028.7761%2011.638%2028.8071L11.5461%2028.8127H11.4539C11.0856%2028.8014%2010.7205%2028.6552%2010.4393%2028.374C9.87447%2027.8092%209.8543%2026.9059%2010.3788%2026.3168L10.4393%2026.2527L19.6317%2017.0603C20.1966%2016.4955%2020.2168%2015.5922%2019.6922%2015.0031L19.6317%2014.939L10.4393%205.74662C9.85355%205.16084%209.85355%204.21109%2010.4393%203.6253C10.7218%203.34287%2011.0888%203.19661%2011.4589%203.18652L11.5514%203.18684C11.8906%203.1984%2012.2266%203.32438%2012.4965%203.56478Z%22%20fill%3D%22black%22%20fill-opacity%3D%220.4%22%2F%3E%0A%3C%2Fsvg%3E%0A") center / contain no-repeat;
+	background: url('data:image/svg+xml,%3Csvg%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cpath%20d%3D%22M12.4965%203.56478L12.5607%203.6253L22.4602%2013.5248C23.7985%2014.8632%2023.8264%2017.0157%2022.5438%2018.388L22.4602%2018.4745L12.5607%2028.374C12.3029%2028.6318%2011.9747%2028.7761%2011.638%2028.8071L11.5461%2028.8127H11.4539C11.0856%2028.8014%2010.7205%2028.6552%2010.4393%2028.374C9.87447%2027.8092%209.8543%2026.9059%2010.3788%2026.3168L10.4393%2026.2527L19.6317%2017.0603C20.1966%2016.4955%2020.2168%2015.5922%2019.6922%2015.0031L19.6317%2014.939L10.4393%205.74662C9.85355%205.16084%209.85355%204.21109%2010.4393%203.6253C10.7218%203.34287%2011.0888%203.19661%2011.4589%203.18652L11.5514%203.18684C11.8906%203.1984%2012.2266%203.32438%2012.4965%203.56478Z%22%20fill%3D%22black%22%20fill-opacity%3D%220.4%22%2F%3E%0A%3C%2Fsvg%3E%0A') center / contain no-repeat;
 }
 
 [data-ios-editor][data-mobile-doc-theme='calc'] .writer-function-calc-validation__check--on {
 	border: none;
-	background: url("data:image/svg+xml,%3Csvg%20width%3D%2240%22%20height%3D%2240%22%20viewBox%3D%220%200%2040%2040%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cg%20clip-path%3D%22url(%23clip0_5279_57820)%22%3E%0A%3Ccircle%20cx%3D%2220%22%20cy%3D%2220%22%20r%3D%2218.75%22%20fill%3D%22%233B8040%22%2F%3E%0A%3Cpath%20d%3D%22M11.25%2019.9434L17.4753%2026.1687L28.669%2014.9751%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke%3D%22white%22%2F%3E%0A%3C%2Fg%3E%0A%3Cdefs%3E%0A%3CclipPath%20id%3D%22clip0_5279_57820%22%3E%0A%3Crect%20width%3D%2240%22%20height%3D%2240%22%20fill%3D%22white%22%2F%3E%0A%3C%2FclipPath%3E%0A%3C%2Fdefs%3E%0A%3C%2Fsvg%3E%0A") center / contain no-repeat;
+	background: url('data:image/svg+xml,%3Csvg%20width%3D%2240%22%20height%3D%2240%22%20viewBox%3D%220%200%2040%2040%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cg%20clip-path%3D%22url(%23clip0_5279_57820)%22%3E%0A%3Ccircle%20cx%3D%2220%22%20cy%3D%2220%22%20r%3D%2218.75%22%20fill%3D%22%233B8040%22%2F%3E%0A%3Cpath%20d%3D%22M11.25%2019.9434L17.4753%2026.1687L28.669%2014.9751%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke%3D%22white%22%2F%3E%0A%3C%2Fg%3E%0A%3Cdefs%3E%0A%3CclipPath%20id%3D%22clip0_5279_57820%22%3E%0A%3Crect%20width%3D%2240%22%20height%3D%2240%22%20fill%3D%22white%22%2F%3E%0A%3C%2FclipPath%3E%0A%3C%2Fdefs%3E%0A%3C%2Fsvg%3E%0A') center / contain no-repeat;
 }
 
 [data-ios-editor] .writer-function-calc-validation__check::after {
 	content: none;
 }
 
-[data-ios-editor] .writer-function-sheet__panel:has(.calc-merge-confirm) {
+/* Figma #27: landscape primary and secondary sheets share identical 20px 4-corner radius. */
+[data-ios-editor] .mobile-document-panel-viewport--landscape > .writer-function-sheet__panel {
+	border-radius: 20px;
+	box-shadow: 0 -1px 52px rgba(0, 0, 0, 0.28);
+}
+
+[data-ios-editor] .mobile-document-panel-viewport:not(.mobile-document-panel-viewport--landscape) .writer-function-sheet__panel:has(.calc-merge-confirm) {
 	max-width: 100%;
 	border-radius: 0;
 }
@@ -5349,22 +5468,101 @@ button[data-ios-ai-picker] {
 
 [data-ios-editor] .mobile-ai-sheet-root--ios-keyboard:not(.mobile-ai-assistant-root) .mobile-ai-sheet-body {
 	overflow-y: auto !important;
+	-webkit-overflow-scrolling: touch;
 	overscroll-behavior: contain;
 }
 
 [data-ios-editor] .mobile-ai-sheet-root--ios-keyboard .mobile-ai-sheet-body > :is(.mobile-ai-article-dialog, .mobile-ai-task-dialog),
+[data-ios-editor] .mobile-ai-sheet-root--ios-keyboard .mobile-ai-article-dialog__setup,
+[data-ios-editor] .mobile-ai-sheet-root--ios-keyboard .mobile-ai-article-dialog__form-scroll,
 [data-ios-editor] .mobile-ai-sheet-root--ios-keyboard .mobile-ai-task-dialog__input {
 	flex: none;
 	max-height: none;
 	overflow: visible;
 }
 
-[data-ios-editor] .mobile-ai-assistant-root [aria-live="polite"] table {
+/* Figma #13: 文案生成 spacing between subtype picker and first field matches spacing between fields (12px). */
+[data-ios-editor] .mobile-ai-article-dialog__form-scroll {
+	margin-top: 12px;
+}
+
+/* Figma #8a: prevent text selection / iOS callout on AI dialog dropdowns & pickers. */
+[data-ios-editor] :is(
+.mobile-ai-task-dialog__lang-row,
+.mobile-ai-task-dialog__lang-row *,
+.mobile-ai-task-dialog__select-card,
+.mobile-ai-task-dialog__select-card *,
+.mobile-ai-wai-dropdown-panel,
+.mobile-ai-wai-dropdown-panel *,
+.mobile-ai-sheet-header,
+.mobile-ai-sheet-header *
+) {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+
+/* Figma #14: keep translate source textarea readable and scrollable when portrait keyboard opens. */
+[data-ios-editor] [data-ios-ai-task='translate'] .mobile-ai-task-dialog__card {
+	flex-shrink: 0;
+}
+
+[data-ios-editor] [data-ios-ai-task='translate'] .mobile-ai-task-dialog__textarea {
+	min-height: 96px;
+}
+
+/* Figma #6 & #16: AI assistant vertical-only scroll and landscape bottom-pinned input with visible chat. */
+[data-ios-editor] .mobile-ai-assistant-root [aria-live='polite'] {
+	overflow-x: hidden !important;
+	overflow-y: auto !important;
+	overscroll-behavior-x: none;
+}
+
+[data-ios-editor] .mobile-ai-assistant-root [role='status']:empty {
+	display: none;
+	min-height: 0;
+}
+
+[data-ios-editor] .mobile-ai-assistant-root.mobile-document-panel-viewport--landscape {
+	padding-top: max(8px, env(safe-area-inset-top));
+	padding-bottom: 0;
+}
+
+[data-ios-editor] .mobile-ai-assistant-root.mobile-document-panel-viewport--landscape > .mobile-ai-sheet-panel {
+	height: 100%;
+	max-height: 100%;
+	display: flex;
+	flex-direction: column;
+}
+
+[data-ios-editor] .mobile-ai-assistant-root.mobile-document-panel-viewport--landscape .mobile-ai-sheet-header {
+	min-height: 44px;
+	padding: 4px 16px;
+}
+
+[data-ios-editor] .mobile-ai-assistant-root.mobile-document-panel-viewport--landscape .mobile-ai-sheet-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	padding: 8px 24px max(8px, env(safe-area-inset-bottom));
+}
+
+[data-ios-editor] .mobile-ai-assistant-root.mobile-document-panel-viewport--landscape .mobile-ai-sheet-body > div {
+	gap: 8px !important;
+}
+
+[data-ios-editor] .mobile-ai-assistant-root.mobile-document-panel-viewport--landscape [aria-live='polite'] {
+	min-height: 60px !important;
+}
+
+[data-ios-editor] .mobile-ai-assistant-root [aria-live='polite'] table {
 	table-layout: fixed;
 	overflow-wrap: anywhere;
 }
 
-[data-ios-editor] .mobile-ai-assistant-root [aria-live="polite"] pre {
+[data-ios-editor] .mobile-ai-assistant-root [aria-live='polite'] pre {
 	white-space: pre-wrap;
 }
 
@@ -5383,8 +5581,22 @@ button[data-ios-ai-picker] {
 :is([data-ios-ai-task='outline'], [data-ios-ai-task='translate']) .mobile-ai-task-dialog__input {
 	gap: 12px;
 }
-:is([data-ios-ai-task='outline'], [data-ios-ai-task='translate']) .mobile-ai-task-dialog {
+[data-ios-ai-task='outline'] .mobile-ai-task-dialog {
 	gap: 0;
+}
+[data-ios-ai-task='translate'] .mobile-ai-task-dialog {
+	gap: 12px;
+}
+
+/* Figma 326:30597. Keep the source fully in flow when the result replaces the placeholder. */
+[data-ios-ai-task='translate'] .mobile-ai-task-dialog:has(.mobile-ai-task-dialog__result:not([hidden])) > .mobile-ai-task-dialog__input {
+	flex: none;
+	max-height: none;
+}
+
+[data-ios-ai-task='translate'] .mobile-ai-task-dialog__input + .mobile-ai-task-dialog__result:not([hidden]) {
+	margin-top: 8px;
+	flex-shrink: 0;
 }
 :is([data-ios-ai-task='outline'], [data-ios-ai-task='translate']) .mobile-ai-sheet-body--writer {
 	padding-bottom: 0;
@@ -5403,7 +5615,7 @@ button[data-ios-ai-picker] {
 	content: '';
 	flex: 0 0 20px;
 	height: 20px;
-	background: url("images/ios-ai-generate.svg") center / contain no-repeat;
+	background: url('images/ios-ai-generate.svg') center / contain no-repeat;
 }
 [data-ios-ai-task='outline'] .mobile-ai-task-dialog__textarea {
 	height: 138px;
@@ -5411,7 +5623,7 @@ button[data-ios-ai-picker] {
 [data-ios-ai-task='outline'] .mobile-ai-task-dialog__picker-card-chevron {
 	width: 16px;
 	height: 16px;
-	background: url("images/ios-ai-outline-chevron.svg") center / contain no-repeat;
+	background: url('images/ios-ai-outline-chevron.svg') center / contain no-repeat;
 	transform: none;
 }
 [data-ios-ai-task='outline'] button[data-ios-ai-picker] .mobile-ai-task-dialog__picker-card-chevron::after {
@@ -5424,7 +5636,7 @@ button[data-ios-ai-picker] {
 }
 :is([data-ios-ai-task='image_generate'], [data-ios-ai-task='format_batch']:has(.mobile-ai-ppt-batch)) .mobile-ai-sheet-close {
 	right: 16px;
-	background: url("images/ios-ai-close.svg") center / 40px no-repeat;
+	background: url('images/ios-ai-close.svg') center / 40px no-repeat;
 }
 [data-ios-ai-task='image_generate'] .mobile-ai-sheet-panel {
 	max-width: 335px;
@@ -5461,7 +5673,7 @@ button[data-ios-ai-picker] {
 	content: '';
 	width: 16px;
 	height: 16px;
-	background: url("images/ios-ai-ratio-chevron.svg") center / contain no-repeat;
+	background: url('images/ios-ai-ratio-chevron.svg') center / contain no-repeat;
 }
 .mobile-ai-wai-dropdown-panel[data-ios-ratio] {
 	padding: 8px;
@@ -5488,12 +5700,12 @@ button[data-ios-ai-picker] {
 	height: 24px;
 	background: center / contain no-repeat;
 }
-[data-ios-ratio] .mobile-ai-wai-dropdown-row:nth-child(1)::before { background-image: url("images/ios-ai-portrait.svg"); }
-[data-ios-ratio] .mobile-ai-wai-dropdown-row:nth-child(2)::before { background-image: url("images/ios-ai-square.svg"); }
-[data-ios-ratio] .mobile-ai-wai-dropdown-row:nth-child(3)::before { background-image: url("images/ios-ai-landscape.svg"); }
+[data-ios-ratio] .mobile-ai-wai-dropdown-row:nth-child(1)::before { background-image: url('images/ios-ai-portrait.svg'); }
+[data-ios-ratio] .mobile-ai-wai-dropdown-row:nth-child(2)::before { background-image: url('images/ios-ai-square.svg'); }
+[data-ios-ratio] .mobile-ai-wai-dropdown-row:nth-child(3)::before { background-image: url('images/ios-ai-landscape.svg'); }
 [data-ios-ratio] .mobile-ai-wai-dropdown-row--selected .mobile-ai-wai-dropdown-row__check {
 	margin-left: auto;
-	background-image: url("images/ios-ai-check.svg");
+	background-image: url('images/ios-ai-check.svg');
 }
 
 /* PPT format batch, Figma 517:23713. */
@@ -5517,10 +5729,10 @@ button[data-ios-ai-picker] {
 	margin: 0;
 	padding: 0;
 	border: 0;
-	background: url("images/ios-ai-batch-empty.svg") center / contain no-repeat;
+	background: url('images/ios-ai-batch-empty.svg') center / contain no-repeat;
 }
 .mobile-ai-ppt-batch .mobile-ai-task-dialog__rule-row input:checked {
-	background-image: url("images/ios-ai-batch-checked.svg");
+	background-image: url('images/ios-ai-batch-checked.svg');
 }
 .mobile-ai-ppt-batch .mobile-ai-task-dialog__btn {
 	margin-top: 24px;
@@ -5609,11 +5821,25 @@ button[data-ios-ai-picker] {
 	width: 16px;
 	height: 16px;
 	font-size: 0;
-	background: url("data:image/svg+xml,%3Csvg%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cpath%20d%3D%22M28.4342%2012.4965L28.3737%2012.5607L18.4742%2022.4602C17.1359%2023.7985%2014.9833%2023.8264%2013.611%2022.5438L13.5245%2022.4602L3.62498%2012.5607C3.36724%2012.3029%203.2229%2011.9747%203.19197%2011.638L3.18635%2011.5461L3.18635%2011.4539C3.1976%2011.0856%203.34381%2010.7205%203.62498%2010.4393C4.18985%209.87447%205.09314%209.8543%205.68218%2010.3788L5.7463%2010.4393L14.9387%2019.6317C15.5036%2020.1966%2016.4069%2020.2168%2016.9959%2019.6923L17.06%2019.6317L26.2524%2010.4393C26.8382%209.85355%2027.7879%209.85355%2028.3737%2010.4393C28.6562%2010.7218%2028.8024%2011.0888%2028.8125%2011.4589L28.8122%2011.5514C28.8006%2011.8906%2028.6746%2012.2266%2028.4342%2012.4965Z%22%20fill%3D%22%23333333%22%2F%3E%0A%3C%2Fsvg%3E%0A") center / contain no-repeat;
+	background: url('data:image/svg+xml,%3Csvg%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cpath%20d%3D%22M28.4342%2012.4965L28.3737%2012.5607L18.4742%2022.4602C17.1359%2023.7985%2014.9833%2023.8264%2013.611%2022.5438L13.5245%2022.4602L3.62498%2012.5607C3.36724%2012.3029%203.2229%2011.9747%203.19197%2011.638L3.18635%2011.5461L3.18635%2011.4539C3.1976%2011.0856%203.34381%2010.7205%203.62498%2010.4393C4.18985%209.87447%205.09314%209.8543%205.68218%2010.3788L5.7463%2010.4393L14.9387%2019.6317C15.5036%2020.1966%2016.4069%2020.2168%2016.9959%2019.6923L17.06%2019.6317L26.2524%2010.4393C26.8382%209.85355%2027.7879%209.85355%2028.3737%2010.4393C28.6562%2010.7218%2028.8024%2011.0888%2028.8125%2011.4589L28.8122%2011.5514C28.8006%2011.8906%2028.6746%2012.2266%2028.4342%2012.4965Z%22%20fill%3D%22%23333333%22%2F%3E%0A%3C%2Fsvg%3E%0A') center / contain no-repeat;
 }
 
-[data-ios-editor][data-mobile-doc-theme='impress'] .writer-function-sheet__panel--edit:has(.writer-comment-sheet) {
-	height: min(340px, 88dvh);
+/* Figma 7118:73882 and 7118:75059. The keyboard covers the lower part
+   of the landscape sheet. Keep enough scroll range to reach its last row. */
+[data-ios-editor] .mobile-document-panel-viewport--landscape .writer-function-inline-subpage__body:has(.writer-comment-sheet)::after,
+[data-ios-editor] .mobile-document-panel-viewport--landscape:not(.mobile-ai-assistant-root) .mobile-ai-sheet-body::after {
+	content: '';
+	display: block;
+	height: var(--document-panel-overlap, 0px);
+	flex: none;
+	/* Extend scrollable overflow without increasing the intrinsic dialog height. */
+	margin-bottom: calc(0px - var(--document-panel-overlap, 0px));
+}
+
+/* Figma #11a: use percentage height (not dvh) so comment sheet never bounces when keyboard dismisses. */
+[data-ios-editor] .mobile-document-panel-viewport:not(.mobile-document-panel-viewport--landscape) .writer-function-sheet__panel--edit:has(.writer-comment-sheet) {
+	height: min(340px, 88%);
+	max-height: min(340px, 88%);
 }
 [data-ios-editor] .writer-function-subpage-host--active:has(.writer-comment-sheet) {
 	min-height: 0;
@@ -5621,6 +5847,125 @@ button[data-ios-ai-picker] {
 [data-ios-editor] .writer-function-inline-subpage__body:has(.writer-comment-sheet) {
 	padding-top: 12px;
 	overflow-y: auto;
+}
+
+/* Figma #19 & #20b: no dark backdrop scrim behind Find/Replace in portrait or landscape. */
+[data-ios-editor] .writer-find-sheet {
+	background: transparent;
+	pointer-events: none;
+}
+
+[data-ios-editor] .writer-find-sheet__panel {
+	pointer-events: auto;
+	box-shadow: 0 -1px 52px rgba(0, 0, 0, 0.28);
+}
+
+/* Figma #18, #20a, #21, #23: Landscape Find & Replace exact layout (7116:60447, 7116:60738, 7116:60977). */
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape {
+	padding: 0;
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape > .writer-find-sheet__panel {
+	padding: 0 0 max(12px, env(safe-area-inset-bottom));
+	border-radius: 24px 24px 0 0;
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__main {
+	padding: 0 max(24px, env(safe-area-inset-right)) 4px max(24px, env(safe-area-inset-left));
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__header {
+	min-height: 58px;
+	padding: 0;
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__icon-btn--settings svg {
+	width: 28px;
+	height: 28px;
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__icon-btn--close svg {
+	width: 18px;
+	height: 18px;
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__tabs {
+	position: absolute;
+	top: 10px;
+	left: 50%;
+	transform: translateX(-50%);
+	width: min(343px, calc(100% - 120px));
+	height: 38px;
+	box-sizing: border-box;
+	padding: 4px;
+	gap: 4px;
+	border-radius: 6px;
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__tab {
+	min-height: 30px;
+	height: 30px;
+	border-radius: 4px;
+	font-size: 16px;
+	line-height: 30px;
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__section {
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: center;
+	gap: 12px;
+	margin-top: 6px;
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__section[style*='display: none'] {
+	display: none !important;
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__field {
+	flex: 1 1 0;
+	min-width: 120px;
+	height: 40px;
+	padding: 0 16px;
+	border: 1px solid #d8d8d8;
+	border-radius: 999px;
+	background: #fff;
+	font-size: 16px;
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__nav-row {
+	display: flex;
+	flex: 0 0 auto;
+	flex-wrap: nowrap;
+	gap: 8px;
+	margin: 0;
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__nav-btn {
+	flex: 0 0 auto;
+	min-width: 100px;
+	height: 35px;
+	min-height: 35px;
+	padding: 0 14px;
+	border-radius: 999px;
+	white-space: nowrap;
+	font-size: 15px;
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__nav-row--replace .writer-find-sheet__nav-btn {
+	min-width: 68px;
+	padding: 0 12px;
+	font-size: 14px;
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__nav-btn--primary {
+	background: #1278d9;
+	color: #fff;
+	opacity: 0.6;
+}
+
+[data-ios-editor] .writer-find-sheet.mobile-document-panel-viewport--landscape .writer-find-sheet__nav-btn--primary.writer-find-sheet__nav-btn--enabled {
+	opacity: 1;
 }
 
 [data-ios-editor] .fabric-selection-menu__icon img {

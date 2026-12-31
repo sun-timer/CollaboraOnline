@@ -32,7 +32,7 @@ function createHarness(docType = 'presentation', editable = true) {
 		open() {}
 		close() {}
 	}
-	const context = vm.createContext({ NativeBridge: {getInstance:()=>({getDocumentSessionId:()=> 'deck'})}, window, document: window.document, console,
+	const context = vm.createContext({ CustomEvent: window.CustomEvent, NativeBridge: {getInstance:()=>({getDocumentSessionId:()=> 'deck'})}, window, document: window.document, console,
 		MobileAiOperationDialog: dialog('operation'),
 		MobileAiArticleGenerateDialog: dialog('article'),
 		MobileAiFormatBatchDialog: dialog('formatBatch'),
@@ -183,3 +183,25 @@ test('a stale Word outline item cannot open the Word dialog inside PPT', () => {
         h.menu.runAction(items[0]); assert.equal(calls,1);
     } finally {h.close();}
  });
+
+test('iOS Impress selection refresh leaves an open character panel alone', () => {
+	const h = createHarness();
+	h.window.ThisIsTheiOSApp = true;
+	h.window.__coolWriterCharPanel = {isOpen: () => true};
+	const menu = Object.create(h.menu.prototype);
+	menu.hide = () => assert.fail('late selection event replaced the toolbar');
+	menu.show({detail: {anchorX: 50, anchorY: 50}});
+	h.close();
+});
+
+for (const type of ['presentation', 'spreadsheet']) {
+	test('iOS image editing opens the dialog in ' + type, () => {
+		const h = createHarness(type);
+		h.window.ThisIsTheiOSApp = true;
+		let opened = 0;
+		h.window.addEventListener('fabric:image:edit', () => ++opened);
+		h.menu.runAction(h.menu.graphicMenuItems().find(item => item.id === 'image_edit'));
+		assert.equal(opened, 1);
+		h.close();
+	});
+}

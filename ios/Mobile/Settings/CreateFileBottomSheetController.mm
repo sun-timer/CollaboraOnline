@@ -988,9 +988,10 @@ static NSString *ImpressTrimmed(NSString *text) {
     if (!prompt) return;
     BOOL filled = prompt.text.length > 0;
     self.writerPromptHint.hidden = filled;
-    prompt.backgroundColor = filled ? UIColor.whiteColor : UIColor.clearColor;
-    prompt.layer.borderColor = filled ? prompt.textColor.CGColor :
-        [UIColor colorWithRed:203/255.0 green:209/255.0 blue:215/255.0 alpha:1].CGColor;
+    prompt.backgroundColor = UIColor.whiteColor;
+    prompt.layer.borderColor = filled
+        ? [UIColor colorWithRed:203/255.0 green:209/255.0 blue:215/255.0 alpha:1].CGColor
+        : [UIColor colorWithRed:162/255.0 green:169/255.0 blue:178/255.0 alpha:1].CGColor;
     CGFloat width = MAX(1, CGRectGetWidth(self.view.bounds) - 56);
     CGFloat desired = ceil([prompt sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)].height);
     self.writerMinHeight.constant = self.aiSwitchOn ? 80 : 0;

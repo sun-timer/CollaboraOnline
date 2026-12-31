@@ -60,7 +60,7 @@ class ShapeHandleScalingSubSection extends CanvasSectionObject {
 
 	onDraw(frameCount?: number, elapsedTime?: number): void {
 		const kind = String(this.sectionProperties.ownInfo.kind);
-		if (window.ThisIsTheAndroidApp && app.map.getDocType() === 'presentation' &&
+		if ((window.ThisIsTheAndroidApp || window.ThisIsTheiOSApp) && app.map.getDocType() === 'presentation' &&
 			!this.sectionProperties.cropModeEnabled && ['1', '2', '3', '4', '5', '6', '7', '8'].includes(kind)) {
 			// Draw inside the existing handle section so the hit target and drag logic stay unchanged.
 			const corner = ['1', '3', '6', '8'].includes(kind);
@@ -90,6 +90,10 @@ class ShapeHandleScalingSubSection extends CanvasSectionObject {
 		this.context.beginPath();
 		if (this.sectionProperties.cropModeEnabled)
 			this.drawCropHandles();
+		else if ((window as any).ThisIsTheiOSApp) {
+			const vis = Math.min(this.size[0], this.size[1], 10 * app.dpiScale);
+			this.context.rect((this.size[0] - vis) * 0.5, (this.size[1] - vis) * 0.5, vis, vis);
+		}
 		else
 			this.context.rect(0, 0, this.size[0], this.size[1]);
 		this.context.closePath();
@@ -402,15 +406,21 @@ class ShapeHandleScalingSubSection extends CanvasSectionObject {
 			subSection.setPosition(x - halfWidth, y - halfHeight);
 		}
 
-		if (!this.sectionProperties.cropModeEnabled)
+		if (!this.sectionProperties.cropModeEnabled) {
 			this.adjustSVGProperties(shapeRecProps);
+			if ((window as any).ThisIsTheiOSApp) {
+				this.sectionProperties.parentHandlerSection.setIOSPreviewRect(shapeRecProps);
+			}
+		}
 	}
 
 	onMouseMove(point: cool.SimplePoint, dragDistance: Array<number>, e: MouseEvent) {
 		if (this.containerObject.isDraggingSomething()) {
 			this.stopPropagating();
 			e.stopPropagation();
-			this.sectionProperties.parentHandlerSection.sectionProperties.svg.style.opacity = 0.5;
+			if (this.sectionProperties.parentHandlerSection.sectionProperties.svg) {
+				this.sectionProperties.parentHandlerSection.sectionProperties.svg.style.opacity = 0.5;
+			}
 			this.moveHandlesOnDrag(point, e);
 
 			// Here we are checking a point, so the size 0. dragDistance is also 0 because we already set the new position (moveHandlesOnDrag).

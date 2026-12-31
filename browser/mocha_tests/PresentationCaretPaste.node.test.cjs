@@ -25,7 +25,7 @@ function harness(ios = false, type = 'presentation') {
   const window = { ThisIsTheAndroidApp: false, ThisIsTheiOSApp: false, innerWidth: 1000, innerHeight: 1000,
     setTimeout: fn => {timers.set(++id, fn); return id;}, clearTimeout: n => timers.delete(n),
     postMobileMessage: m => calls.push(m) };
-  const context = { window, app, HTMLElement:Element, document: { addEventListener:(name,fn)=>{
+  const context = { window, app, Element, HTMLElement:Element, document: { addEventListener:(name,fn)=>{
     if(!listeners.has(name)) listeners.set(name,[]); listeners.get(name).push(fn);
   }, querySelector: () => null, getElementById: id => id === 'document-canvas' ? canvas : null }, console, Date,
     MobileSelectionMagnifier: { install() {}, hide() {}, startAt() {}, updateAt() {} },
@@ -206,4 +206,34 @@ test('the lens enables Impress only in iOS text editing', () => {
     h.setEditable(false);
     assert.equal(magnifier.isEnabled(), false);
   }
+});
+
+test('iOS Impress accepts a one-character range in core pixels', () => {
+  const { m, app, context } = harness(true);
+  app.pixelsToTwips = 15;
+  const rect = {pX1: 10, pX2: 22, pY1: 20, pY2: 38};
+  context.TextSelections = {isActive: () => true, getStartRectangle: () => rect, getEndRectangle: () => rect};
+  assert.equal(m.hasNonDegenerateSelection(), true);
+  context.TextSelections.isActive = () => false;
+  assert.equal(m.hasNonDegenerateSelection(), false);
+});
+
+test('iOS Writer sends graphic cut to the native bridge after core clears the selection', async () => {
+  const writes = [];
+  const window = {ThisIsTheiOSApp:true, L:{Class:{extend: spec => spec}, Browser:{}},
+    webkit:{messageHandlers:{clipboard:{postMessage: msg => writes.push(msg)}}}};
+  const GraphicSelection = {hasActiveSelection: () => true, extraInfo:{isWriterGraphic:true}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/map/Clipboard.js'), 'utf8'), {window, GraphicSelection});
+  const clip = Object.create(window.L.Clipboard);
+  clip._map = {getDocType: () => 'text'};
+  clip._unoCommandForCopyCutPaste = '.uno:Cut';
+  clip._selectionType = null;
+  clip._sendCommandAndWaitForCompletion = () => { GraphicSelection.extraInfo = null; return Promise.resolve(); };
+  assert.equal(clip._navigatorClipboardWrite(), true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(writes, ['writeGraphicCut']);
+  clip._selectionType = 'text';
+  assert.equal(clip._navigatorClipboardWrite(), true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(writes, ['writeGraphicCut', 'write']);
 });

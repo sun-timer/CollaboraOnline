@@ -36,6 +36,7 @@ class MobileAiTranslateDialog {
 			title: 'AI 翻译',
 			presentation: 'writer',
 			taskType: 'translate',
+			keyboardAvoidance: () => !!(window as any).ThisIsTheiOSApp,
 			onClose: () => this.dispose(),
 		});
 
