@@ -1538,12 +1538,28 @@ class AndroidSelectionMenu {
 		// textselection: instead of cancelling here. onEmptyTextSelection handles
 		// genuine zero-width failures.
 		AndroidSelectionMenu.scheduleTryShowAfterGesture();
+		if (AndroidSelectionMenu.isAndroid() && AndroidSelectionMenu.isWriterDoc() &&
+			AndroidSelectionMenu.isEditMode() && endTwips && AndroidSelectionMenu.selectionStartTwips &&
+			Math.abs(endTwips.x - AndroidSelectionMenu.selectionStartTwips.x) < AndroidSelectionMenu.minSelectionSpanTwips &&
+			Math.abs(endTwips.y - AndroidSelectionMenu.selectionStartTwips.y) < AndroidSelectionMenu.minSelectionSpanTwips) {
+			const layer = app.map._docLayer;
+			window.clearTimeout(AndroidSelectionMenu.androidWriterCaretMenuTimer);
+			AndroidSelectionMenu.androidWriterCaretMenuTimer = window.setTimeout(() => {
+				AndroidSelectionMenu.androidWriterCaretMenuTimer = 0;
+				if (app.map?._docLayer === layer && !AndroidSelectionMenu.nativeSelectionDragActive)
+					AndroidSelectionMenu.showAndroidWriterCaretMenu();
+			}, 320);
+		}
 	}
 
 	/**
 	 * 长按入口。Android 由原生手势调用，iOS 由 installIosLongPress 调用。
 	 * 先关掉内核菜单，再选中按下位置的文字；菜单等松手后再出。
 	 */
+	static hasSelectedGraphic(): boolean {
+		return typeof GraphicSelection !== 'undefined' && !!GraphicSelection.hasActiveSelection();
+	}
+
 	static onLongPressAt(viewX: number, viewY: number): void {
 		if (AndroidSelectionMenu.isIOS() && app.map?.getDocType() === 'spreadsheet') return;
 		if (AndroidSelectionMenu.isPresentation() &&

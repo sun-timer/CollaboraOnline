@@ -63,11 +63,11 @@ public class SelectionMenuController {
 
         void executeUnoCommand(String command);
 
-        boolean isWriterDocument();
+        void executeGraphicClipboardCommand(String command);
 
         boolean isImpressDocument();
 
-        void openWriterImageEdit();
+        void openSelectedImageEditor();
 
         void copySelectionToSystemClipboard();
 
@@ -412,7 +412,11 @@ public class SelectionMenuController {
 
     private void onCopy() {
         if (!requireTextSelection()) return;
-        host.copySelectionToSystemClipboard();
+        if (graphicMode) {
+            host.executeGraphicClipboardCommand(".uno:Copy");
+        } else {
+            host.copySelectionToSystemClipboard();
+        }
         hide();
     }
 
@@ -436,7 +440,12 @@ public class SelectionMenuController {
         if (!host.isEditModeActive()) {
             return;
         }
-        host.cutSelectionToSystemClipboard();
+        if (graphicMode) {
+            // Never query the text selection on a worker while Core removes a drawing.
+            host.executeGraphicClipboardCommand(".uno:Cut");
+        } else {
+            host.cutSelectionToSystemClipboard();
+        }
         hide();
     }
 
@@ -463,11 +472,7 @@ public class SelectionMenuController {
             toastReadOnlyDocument();
             return;
         }
-        if (host.isWriterDocument()) {
-            host.ensureEditModeThen(host::openWriterImageEdit);
-            return;
-        }
-        host.ensureEditModeThen(() -> host.executeUnoCommand(".uno:Crop"));
+        host.ensureEditModeThen(host::openSelectedImageEditor);
     }
 
     private void onSave() {

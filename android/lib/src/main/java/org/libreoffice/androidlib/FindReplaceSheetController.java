@@ -1,6 +1,7 @@
 package org.libreoffice.androidlib;
 
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.util.Log;
@@ -55,8 +56,8 @@ public class FindReplaceSheetController {
     private BottomSheetDialog settingsDialog;
     private View mainPanel;
     private View settingsPanel;
-    private AlertDialog floatingDialog;
-    private AlertDialog floatingSettingsDialog;
+    private Dialog floatingDialog;
+    private Dialog floatingSettingsDialog;
     private boolean replaceTabActive = false;
     /** 编辑模式才有替换；预览只查找。 */
     private boolean replaceEnabled = false;
@@ -84,6 +85,13 @@ public class FindReplaceSheetController {
         this.host = host;
     }
 
+    public boolean isShowing() {
+        return (floatingDialog != null && floatingDialog.isShowing())
+                || (floatingSettingsDialog != null && floatingSettingsDialog.isShowing())
+                || (mainDialog != null && mainDialog.isShowing())
+                || (settingsDialog != null && settingsDialog.isShowing());
+    }
+
     public void show() {
         dismiss();
         host.hideKeyboardForBottomSheet();
@@ -99,34 +107,11 @@ public class FindReplaceSheetController {
         reflowFindWindow(floatingSettingsDialog, settingsPanel);
     }
 
-    private void reflowFindWindow(AlertDialog dialog, View panel) {
+    private void reflowFindWindow(Dialog dialog, View panel) {
         if (dialog == null || !dialog.isShowing() || dialog.getWindow() == null || panel == null) return;
-        Window window = dialog.getWindow();
-        android.util.DisplayMetrics metrics = host.getContext().getResources().getDisplayMetrics();
-        androidx.core.view.WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(window.getDecorView());
-        androidx.core.graphics.Insets safe = insets == null ? androidx.core.graphics.Insets.NONE :
-                insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-        int keyboard = insets == null ? 0 : insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
         boolean landscape = BottomSheetAnchorHelper.isLandscape(host.getContext());
-        int padding = host.dpToPx(24); // top shadow gutter
-        int gap = host.dpToPx(12);
-        int width = Math.max(1, metrics.widthPixels - safe.left - safe.right);
         adaptFindContent(panel, landscape);
-        ViewGroup.LayoutParams params = panel.getLayoutParams();
-        if (params != null && params.width != width) { params.width = width; panel.setLayoutParams(params); }
-        panel.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        int available = Math.max(1, metrics.heightPixels - safe.top - Math.max(safe.bottom, keyboard) - 2 * gap);
-        int height = Math.min(available, panel.getMeasuredHeight() + padding);
-        WindowManager.LayoutParams attrs = window.getAttributes();
-        int x = safe.left;
-        int y = metrics.heightPixels - Math.max(safe.bottom, keyboard) - height;
-        if (attrs.width != width || attrs.height != height || attrs.x != x || attrs.y != y ||
-                attrs.gravity != (Gravity.TOP | Gravity.START)) {
-            attrs.gravity = Gravity.TOP | Gravity.START;
-            attrs.width = width; attrs.height = height; attrs.x = x; attrs.y = y;
-            window.setAttributes(attrs);
-        }
+        ViewCompat.requestApplyInsets(dialog.getWindow().getDecorView());
     }
 
     private void adaptFindContent(View panel, boolean landscape) {
@@ -256,50 +241,66 @@ public class FindReplaceSheetController {
         }
     }
 
-    private AlertDialog showBottomFindDialog(View panel) {
-        AlertDialog dialog = new AlertDialog.Builder(host.getContext()).create();
-        final int[] bottomInset = {0};
-        android.widget.ScrollView scroll = new android.widget.ScrollView(host.getContext()) {
-            @Override protected void onMeasure(int widthSpec, int heightSpec) {
-                int available = Math.max(host.dpToPx(80),
-                        getResources().getDisplayMetrics().heightPixels - bottomInset[0] - host.dpToPx(24));
-                int mode = MeasureSpec.getMode(heightSpec);
-                int size = MeasureSpec.getSize(heightSpec);
-                int limit = mode == MeasureSpec.UNSPECIFIED ? available : Math.min(size, available);
-                super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST));
-            }
-        };
-        panel.setBackgroundResource(R.drawable.lolib_bg_find_bottom_panel);
+    private Dialog showBottomFindDialog(View panel) {
+        Dialog dialog = new Dialog(host.getContext(), android.R.style.Theme_Translucent_NoTitleBar);
+        dialog.setCancelable(false);
+        dialog.setCanceledOnTouchOutside(false);
+
+        FrameLayout root = new FrameLayout(host.getContext());
+        root.setClipToPadding(false);
+        root.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(host.getContext());
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.setPadding(0, host.dpToPx(24), 0, 0);
         scroll.setClipToPadding(false);
+        panel.setBackgroundResource(R.drawable.lolib_bg_find_bottom_panel);
+        adaptFindContent(panel, BottomSheetAnchorHelper.isLandscape(host.getContext()));
         scroll.addView(panel, new android.widget.ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        FrameLayout.LayoutParams scrollLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM);
+        root.addView(scroll, scrollLp);
         panel.post(() -> SheetShadowHelper.install(panel));
-        dialog.setView(scroll, 0, 0, 0, 0);
-        AiDialogHelper.applyCloseOnlyDismiss(dialog);
-        AiDialogHelper.applyTransparentWindow(dialog);
-        dialog.show();
+
+        dialog.setContentView(root);
         Window window = dialog.getWindow();
         if (window != null) {
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false);
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
-            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            WindowManager.LayoutParams attrs = window.getAttributes();
-            attrs.gravity = Gravity.BOTTOM;
-            attrs.x = 0;
-            window.setAttributes(attrs);
+            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+                    | WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED);
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                WindowManager.LayoutParams attrs = window.getAttributes();
+                attrs.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                window.setAttributes(attrs);
+            }
+            SystemUiHelper.applyDialogChrome(dialog);
+        }
+        dialog.show();
+        if (window != null) {
             View decor = window.getDecorView();
             ViewCompat.setOnApplyWindowInsetsListener(decor, (v, insets) -> {
-                int bottom = insets.isVisible(WindowInsetsCompat.Type.ime())
-                        ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-                        : insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
-                if (bottomInset[0] != bottom) {
-                    bottomInset[0] = bottom;
-                    scroll.requestLayout();
+                androidx.core.graphics.Insets safe = insets.getInsets(
+                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+                int imeBottom = insets.isVisible(WindowInsetsCompat.Type.ime())
+                        ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
+                int bottomPad = Math.max(safe.bottom, imeBottom);
+                int topPad = safe.top + host.dpToPx(12);
+                if (root.getPaddingLeft() != safe.left
+                        || root.getPaddingTop() != topPad
+                        || root.getPaddingRight() != safe.right
+                        || root.getPaddingBottom() != bottomPad) {
+                    root.setPadding(safe.left, topPad, safe.right, bottomPad);
                 }
-                reflowFindWindow(dialog, panel);
-                return insets;
+                adaptFindContent(panel, BottomSheetAnchorHelper.isLandscape(host.getContext()));
+                return WindowInsetsCompat.CONSUMED;
             });
             ViewCompat.requestApplyInsets(decor);
         }

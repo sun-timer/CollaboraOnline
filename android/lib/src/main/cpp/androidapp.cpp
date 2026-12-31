@@ -14,6 +14,7 @@
 #include <cerrno>
 #include <atomic>
 #include <chrono>
+#include <future>
 #include <cstdlib>
 #include <cstdint>
 #include <mutex>
@@ -349,8 +350,14 @@ void androidNotifyCoolwsdServerStopped()
 
 /// Drop JNI callbacks to LOActivity after WebView is destroyed (avoid use-after-destroy crashes).
 extern "C" JNIEXPORT void JNICALL
-Java_org_libreoffice_androidlib_LOActivity_clearNativeActivityCallbacks(JNIEnv* env, jobject)
+Java_org_libreoffice_androidlib_LOActivity_clearNativeActivityCallbacks(JNIEnv* env, jobject instance)
 {
+    // Android can destroy the previous Activity after its replacement has
+    // registered callbacks. Only the current owner may detach the bridge.
+    if (g_loActivityObj && !env->IsSameObject(instance, g_loActivityObj)) {
+        __android_log_print(ANDROID_LOG_INFO, "LOActivity", "preserve_new_activity_callbacks");
+        return;
+    }
     g_javaCallbacksEnabled = false;
     if (g_loActivityObj != nullptr) {
         env->DeleteGlobalRef(g_loActivityObj);
@@ -578,6 +585,73 @@ Java_org_libreoffice_androidlib_LOActivity_createCOOLWSD(JNIEnv *env, jobject in
     ensureCoolwsdThreadRunning();
 }
 
+// Impress PDF export can abort inside liblo. Render each slide like a full-page
+// editor tile. Only the print worker waits; JNI references never leave its thread.
+extern "C"
+JNIEXPORT jintArray JNICALL
+Java_org_libreoffice_androidlib_LOActivity_renderPrintSlide(
+        JNIEnv* env, jobject, jint part, jint expectedSession)
+{
+    const int session = g_coolwsdSessionGeneration.load();
+    auto document = getLOKDocumentForAndroidOnly();
+    auto* poll = KitSocketPoll::getMainPoll();
+    if (!document || !poll || part < 0 || (part && expectedSession != session))
+        return nullptr;
+
+    using Frame = std::vector<jint>;
+    auto render = [document, session, part]() -> Frame {
+        if (session != g_coolwsdSessionGeneration.load()
+                || document != getLOKDocumentForAndroidOnly()
+                || document->getDocumentType() != LOK_DOCTYPE_PRESENTATION)
+            return {};
+        const int count = document->getParts();
+        long width = 0, height = 0;
+        document->getDocumentSize(&width, &height);
+        if (part >= count || width <= 0 || height <= 0 || width > INT_MAX || height > INT_MAX)
+            return {};
+        const double scale = 2048.0 / std::max(width, height);
+        const int w = std::max(1, int(width * scale + 0.5));
+        const int h = std::max(1, int(height * scale + 0.5));
+        Frame frame(4 + w * h);
+        frame[0] = w;
+        frame[1] = h;
+        frame[2] = count;
+        frame[3] = session;
+        auto* pixels = reinterpret_cast<unsigned char*>(frame.data() + 4);
+        document->paintPartTile(pixels, part, 0, w, h, 0, 0, width, height);
+        // Convert premultiplied editor pixels to opaque Android ARGB on white.
+        const bool bgra = document->getTileMode() == LOK_TILEMODE_BGRA;
+        for (int i = 0; i < w * h; ++i, pixels += 4) {
+            const int white = 255 - pixels[3];
+            const int r = std::min(255, pixels[bgra ? 2 : 0] + white);
+            const int g = std::min(255, pixels[1] + white);
+            const int b = std::min(255, pixels[bgra ? 0 : 2] + white);
+            frame[4 + i] = 0xff000000u | (r << 16) | (g << 8) | b;
+        }
+        return frame;
+    };
+    try {
+        auto task = std::make_shared<std::packaged_task<Frame()>>(render);
+        auto result = task->get_future();
+        if (poll->getThreadOwner() == std::this_thread::get_id())
+            (*task)();
+        else
+            poll->addCallback([task]() { (*task)(); });
+        if (result.wait_for(std::chrono::seconds(30)) != std::future_status::ready)
+            return nullptr;
+        auto frame = result.get();
+        if (frame.empty())
+            return nullptr;
+        auto array = env->NewIntArray(frame.size());
+        if (array)
+            env->SetIntArrayRegion(array, 0, frame.size(), frame.data());
+        return array;
+    } catch (const std::exception& e) {
+        __android_log_print(ANDROID_LOG_ERROR, "LOActivity", "print_slide_error: %s", e.what());
+        return nullptr;
+    }
+}
+
 extern "C"
 JNIEXPORT void JNICALL
 Java_org_libreoffice_androidlib_LOActivity_saveAs(JNIEnv *env, jobject,
@@ -589,7 +663,14 @@ Java_org_libreoffice_androidlib_LOActivity_saveAs(JNIEnv *env, jobject,
     if (options_ != nullptr)
         options = env->GetStringUTFChars(options_, 0);
 
-    getLOKDocumentForAndroidOnly()->saveAs(fileUri, format, options);
+    auto doc = getLOKDocumentForAndroidOnly();
+    if (doc) {
+        doc->saveAs(fileUri, format, options);
+    } else {
+        __android_log_print(ANDROID_LOG_WARN, "LOActivity",
+                            "saveAs_skipped reason=null_lok_document format=%s",
+                            format ? format : "");
+    }
 
     env->ReleaseStringUTFChars(fileUri_, fileUri);
     env->ReleaseStringUTFChars(format_, format);

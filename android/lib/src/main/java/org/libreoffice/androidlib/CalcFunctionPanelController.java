@@ -421,6 +421,9 @@ public class CalcFunctionPanelController {
             // Bound the validation root to the viewport. Its own tab scroll views
             // consume the remaining height while the confirmation row stays visible.
             int height = BottomSheetAnchorHelper.resolveTargetHeight(host.getContext(), SHEET_HEIGHT_RATIO);
+            if (BottomSheetAnchorHelper.isLandscape(host.getContext()) && options.functionPanel) {
+                height = Math.min(height, host.dpToPx(313));
+            }
             ViewGroup.LayoutParams panelParams = sheetRoot.getLayoutParams();
             panelParams.height = height;
             sheetRoot.setLayoutParams(panelParams);

@@ -341,6 +341,46 @@ public class AiRequestManager {
         }
     }
 
+    // Signed image URLs are separate requests. Never forward the model API key.
+    private static String downloadGeneratedImage(String source, AiRequestSession session) throws IOException {
+        final int limit = 16 * 1024 * 1024;
+        HttpURLConnection download = null;
+        try {
+            URL url = new URL(source);
+            if (!"https".equalsIgnoreCase(url.getProtocol()) || url.getUserInfo() != null
+                    || url.getHost().isEmpty()) throw new IOException();
+            download = (HttpURLConnection) url.openConnection();
+            download.setInstanceFollowRedirects(false);
+            download.setConnectTimeout(15000);
+            download.setReadTimeout(30000);
+            session.bindConnection(download);
+            if (session.isCancelled()) return "";
+            if (download.getResponseCode() != 200 || download.getContentLengthLong() > limit)
+                throw new IOException();
+            try (InputStream in = download.getInputStream();
+                 ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[16384];
+                int n;
+                while ((n = in.read(buffer)) != -1) {
+                    if (session.isCancelled()) return "";
+                    if (bytes.size() + n > limit) throw new IOException();
+                    bytes.write(buffer, 0, n);
+                }
+                byte[] data = bytes.toByteArray();
+                android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
+                        (long) bounds.outWidth * bounds.outHeight > 24000000L) throw new IOException();
+                return android.util.Base64.encodeToString(data, android.util.Base64.NO_WRAP);
+            }
+        } catch (IOException failure) {
+            throw new IOException("无法下载生成的图片，请检查图片链接、格式或大小");
+        } finally {
+            if (download != null) download.disconnect();
+        }
+    }
+
     /** 非流式图片生成请求（OpenAI images/generations 兼容）。返回 data[].b64_json 列表。 */
     public void executeImageGen(String endpoint, String apiKey, String model, String prompt,
             String size, int count, AiRequestSession session, ImageGenCallback callback) {
@@ -395,13 +435,26 @@ public class AiRequestManager {
                 if (item == null) {
                     continue;
                 }
-                String b64 = item.optString("b64_json", "");
+                String b64 = item.isNull("b64_json") ? "" : item.optString("b64_json", "").trim();
+                if (b64.isEmpty() && !item.isNull("url")) {
+                    String source = item.optString("url", "").trim();
+                    if (source.startsWith("data:image/")) {
+                        b64 = source;
+                    } else if (!source.isEmpty()) {
+                        b64 = downloadGeneratedImage(source, session);
+                    }
+                }
+                if (b64.startsWith("data:image/")) {
+                    int marker = b64.indexOf(";base64,");
+                    b64 = marker < 0 ? "" : b64.substring(marker + 8);
+                }
+                if (session.isCancelled()) return;
                 if (!b64.isEmpty()) {
                     base64List.add(b64);
                 }
             }
             if (base64List.isEmpty()) {
-                callback.onError("no_b64", "返回数据未包含 b64_json 字段");
+                callback.onError("no_image", "模型未返回可用的图片或图片链接");
                 return;
             }
             callback.onImages(base64List);

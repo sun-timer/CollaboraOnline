@@ -733,15 +733,40 @@ describe('WriterEditorController', function () {
 		assert.equal(command, '.uno:CharBackColor {"CharBackColor.Color":{"type":"long","value":16776960}}');
 	});
 
+	it('sends signed twips for Android image resizing in Writer, Calc and Impress', function () {
+		const g = window as any;
+		const saved = [g.ThisIsTheAndroidApp, app.map, GraphicSelection];
+		try {
+			g.ThisIsTheAndroidApp = true;
+			for (const doc of ['text', 'spreadsheet', 'presentation']) {
+				const adapter = createFakeAdapter(doc);
+				const controller = new WriterEditorController(adapter);
+				app.map = { getDocType: () => doc, isEditMode: () => true, options: { doc }, _docLayer: { _viewId: 9 } };
+				GraphicSelection = {
+					extraInfo: { id: 'pic', type: 22, isWriterGraphic: doc === 'text', handles: { kinds: { rectangle: {} } } },
+					handlesSection: {}, rectangle: {}, hasActiveSelection: () => true,
+				};
+				controller.editImage('size', 2268, 1134, 'pic', 9, doc);
+				assert.equal(adapter.calls.sendUnoCommand[0], '.uno:TransformDialog {"TransformWidth":{"type":"long","value":2268},"TransformHeight":{"type":"long","value":1134}}');
+				for (const width of [0, 0x80000000]) {
+					assert.equal(controller.editImage('size', width, 1134, 'pic', 9, doc).dispatched, 'none');
+				}
+				assert.equal(adapter.calls.sendUnoCommand.length, 1);
+			}
+		} finally {
+			[g.ThisIsTheAndroidApp, app.map, GraphicSelection] = saved;
+		}
+	});
+
 	it('dispatches image sizing and 90 degree rotations through core transform args', function () {
 		const adapter = createFakeAdapter('text');
 		const controller = new WriterEditorController(adapter);
-		const previousSelection = (global as any).GraphicSelection;
-		const previousApp = (global as any).app;
-		const previousIOS = (global as any).ThisIsTheiOSApp;
-		(global as any).ThisIsTheiOSApp = true;
-		(global as any).app = { map: { getDocType: () => 'text', isEditMode: () => true, options: { doc: 'doc-a' }, _docLayer: { _viewId: 9 } } };
-		(global as any).GraphicSelection = {
+		const previousSelection = GraphicSelection;
+		const previousMap = app.map;
+		const previousIOS = (window as any).ThisIsTheiOSApp;
+		(window as any).ThisIsTheiOSApp = true;
+		app.map = { getDocType: () => 'text', isEditMode: () => true, options: { doc: 'doc-a' }, _docLayer: { _viewId: 9 } };
+		GraphicSelection = {
 			extraInfo: { id: 'image-1', isWriterGraphic: true, isResizable: true, isRotatable: true, handles: { kinds: { rectangle: {} } } },
 			handlesSection: {},
 			rectangle: { center: [1200, 2400] },
@@ -759,9 +784,9 @@ describe('WriterEditorController', function () {
 			assert.deepEqual(controller.editImage('crop', undefined, undefined, 'stale-image', 9, 'doc-a'), { dispatched: 'none', reason: 'image_selection_changed' });
 			assert.equal(adapter.calls.sendUnoCommand.length, 3);
 		} finally {
-			(global as any).GraphicSelection = previousSelection;
-			(global as any).app = previousApp;
-			(global as any).ThisIsTheiOSApp = previousIOS;
+			GraphicSelection = previousSelection;
+			app.map = previousMap;
+			(window as any).ThisIsTheiOSApp = previousIOS;
 		}
 	});
 });

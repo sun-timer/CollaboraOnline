@@ -878,7 +878,10 @@ public class LOActivity extends AppCompatActivity {
     private CalcObjectBarController calcObjectBarController;
     private Runnable pendingAfterEditMode;
     private boolean documentModified = false;
-    private boolean closeAfterSaveRequested = false;
+    private volatile boolean closeAfterSaveRequested = false;
+    // A new intent must not replace the active URI while the previous save is in flight.
+    private volatile boolean homeClosePending;
+    private boolean previewSavePending;
     private boolean documentStateBridgeInjected = false;
 
     private static final int MODEL_TYPE_BASE = 0;
@@ -1157,9 +1160,11 @@ public class LOActivity extends AppCompatActivity {
             isDocEditable = false;
 
         // Save original file backup for typeset image extraction.
-        // LOKit converts the file to ODF format internally — unconditionally backup
-        // so extractFullTextWithImagesNative can read the original format.
-        if (mTempFile != null && mTempFile.exists()) {
+        // Writer needs the original for typesetting. Avoid a second full file copy for Calc/Impress.
+        String sourceName = getFileName(true);
+        mOriginalTypesetDocx = null;
+        if (mTempFile != null && mTempFile.exists() && !isSpreadsheetFilename(sourceName)
+                && !isPresentationFilename(sourceName)) {
             try {
                 mOriginalTypesetDocx = File.createTempFile("LO_orig_docx_", ".docx", getCacheDir());
                 copyFileStream(mTempFile, mOriginalTypesetDocx);
@@ -1186,27 +1191,36 @@ public class LOActivity extends AppCompatActivity {
                         imeVisible = false;
                         imeInsetBottom = 0;
                     }
-                    applyBottomToolbarImeState(imeVisible, imeInsetBottom,
-                            SystemUiHelper.resolveNavigationBottomInset(LOActivity.this,
-                                    WindowInsetsCompat.toWindowInsetsCompat(windowInsets, v)));
-                    lastSafeAreaInsets = SystemUiHelper.computeSafeAreaInsets(LOActivity.this,
-                            WindowInsetsCompat.toWindowInsetsCompat(windowInsets, v));
-                    updateSystemChromeForIme(imeVisible);
+                    boolean findDialogShowing = findReplaceSheetController != null
+                            && findReplaceSheetController.isShowing();
+                    boolean toolbarImeVisible = imeVisible && mIsEditModeActive && !findDialogShowing;
+                    int toolbarImeInset = toolbarImeVisible ? imeInsetBottom : 0;
+                    WindowInsetsCompat compatInsets =
+                            WindowInsetsCompat.toWindowInsetsCompat(windowInsets, v);
+                    applyBottomToolbarImeState(toolbarImeVisible, toolbarImeInset,
+                            SystemUiHelper.resolveNavigationBottomInset(LOActivity.this, compatInsets));
+                    lastSafeAreaInsets = SystemUiHelper.computeSafeAreaInsets(LOActivity.this, compatInsets);
+                    if (!findDialogShowing) {
+                        updateSystemChromeForIme(toolbarImeVisible);
+                    }
                     View aiFab = findViewById(R.id.ai_fab);
                     if (aiFab != null && aiFab.getVisibility() == View.VISIBLE) {
                         clampAiFabPosition(aiFab);
                     }
 
                     ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
-                    WindowInsetsCompat compatInsets =
-                            WindowInsetsCompat.toWindowInsetsCompat(windowInsets, v);
-                    mlp.leftMargin = SystemUiHelper.resolveHorizontalSafeInsetLeft(compatInsets);
-                    mlp.topMargin = 0;
-                    mlp.rightMargin = SystemUiHelper.resolveHorizontalSafeInsetRight(compatInsets);
+                    int newLeft = SystemUiHelper.resolveHorizontalSafeInsetLeft(compatInsets);
+                    int newRight = SystemUiHelper.resolveHorizontalSafeInsetRight(compatInsets);
                     // Navigation bar inset is applied as bottom-toolbar padding so the white
                     // background extends into the gesture area; keep WebView flush above the toolbar.
-                    mlp.bottomMargin = 0;
-                    v.setLayoutParams(mlp);
+                    if (mlp.leftMargin != newLeft || mlp.topMargin != 0
+                            || mlp.rightMargin != newRight || mlp.bottomMargin != 0) {
+                        mlp.leftMargin = newLeft;
+                        mlp.topMargin = 0;
+                        mlp.rightMargin = newRight;
+                        mlp.bottomMargin = 0;
+                        v.setLayoutParams(mlp);
+                    }
 
                     return WindowInsets.CONSUMED;
                 });
@@ -1354,7 +1368,8 @@ public class LOActivity extends AppCompatActivity {
     protected void onNewIntent(Intent intent) {
 
         Log.i(TAG, "onNewIntent");
-        if (exitingToHome) {
+        if (exitingToHome || homeClosePending || closeAfterSaveRequested) {
+            Log.i(TAG, "queue_open_until_home_close");
             super.onNewIntent(intent);
             pendingOpenAfterExit = intent;
             return;
@@ -1930,7 +1945,7 @@ public class LOActivity extends AppCompatActivity {
                         mTempFile = File.createTempFile("LibreOffice", suffix, mActivity.getCacheDir());
                         outputStream = new FileOutputStream(mTempFile);
 
-                        byte[] buffer = new byte[1024];
+                        byte[] buffer = new byte[65536];
                         int length;
                         long bytes = 0;
                         while ((length = inputStream.read(buffer)) != -1) {
@@ -2724,7 +2739,7 @@ public class LOActivity extends AppCompatActivity {
     private static void copyFileStream(File src, File dst) throws java.io.IOException {
         try (java.io.InputStream in = new java.io.FileInputStream(src);
              java.io.OutputStream out = new java.io.FileOutputStream(dst)) {
-            byte[] buf = new byte[8192];
+            byte[] buf = new byte[65536];
             int len;
             while ((len = in.read(buf)) > 0) {
                 out.write(buf, 0, len);
@@ -2762,10 +2777,13 @@ public class LOActivity extends AppCompatActivity {
             finish();
             return;
         }
+        homeClosePending = true;
         // 退出前先保存：文档有修改且未在保存中 → 先 saveAndCloseDocument（发 save，
         // CO 保存完成回 SAVE → closeAfterSaveRequested=true → 再走本方法 finish）。
         // 避免直接 BYE 退出导致 tmp 修改不拷回原文件。
-        if (documentModified && !closeAfterSaveRequested) {
+        if (closeAfterSaveRequested) return;
+        if (documentModified || previewSavePending) {
+            previewSavePending = false;
             ExitDiagHelper.logProbe("finishWithProgress_save_first", "modified=true");
             saveAndCloseDocument();
             return;
@@ -2826,6 +2844,7 @@ public class LOActivity extends AppCompatActivity {
         hideWriterCommentInfo(false);
         mProgressDialog.determinate(R.string.loading);
         exitingToHome = false;
+        previewSavePending = false;
         aiBridgeInjected = false;
         documentStateBridgeInjected = false;
         documentModified = false;
@@ -2993,7 +3012,10 @@ public class LOActivity extends AppCompatActivity {
             }
             return;
         }
-        Log.d(TAG, "postMobileMessage: " + message);
+        if (BuildConfig.DEBUG && message.length() < 256 && !message.startsWith("tile")
+                && !message.startsWith("clientvisiblearea") && !message.startsWith("clientzoom")) {
+            Log.d(TAG, "postMobileMessage: " + message);
+        }
 
         String[] messageAndParameterArray = message.split(" ", 2); // the command and the rest (that can potentially
                                                                    // contain spaces too)
@@ -3415,6 +3437,8 @@ public class LOActivity extends AppCompatActivity {
                     documentModified = true;
                     closeAfterSaveRequested = false;
                     runOnUiThread(() -> {
+                        homeClosePending = false;
+                        pendingOpenAfterExit = null;
                         mProgressDialog.dismiss();
                         if (switchUri == null) {
                             Toast.makeText(this, "保存失败，原文件保留，请检查图表后重试", Toast.LENGTH_LONG).show();
@@ -3422,8 +3446,11 @@ public class LOActivity extends AppCompatActivity {
                     });
                 }
                 if (closeAfterSaveRequested) {
-                    closeAfterSaveRequested = false;
-                    finishWithProgress();
+                    runOnUiThread(() -> {
+                        if (!closeAfterSaveRequested || isFinishing() || isDestroyed()) return;
+                        closeAfterSaveRequested = false;
+                        finishWithProgress();
+                    });
                 }
                 return false;
             case "DOC_MODIFIED_STATUS":
@@ -4725,6 +4752,8 @@ public class LOActivity extends AppCompatActivity {
 
                         @Override
                         public void onStreamDelta(String callbackRequestId, String delta) throws JSONException {
+                            if (callbackRequestId.startsWith("impress-outline-"))
+                                presentation.previewOutlineDelta(callbackRequestId, delta);
                             enqueueAiStreamDelta(callbackRequestId, delta);
                         }
 
@@ -5782,8 +5811,17 @@ public class LOActivity extends AppCompatActivity {
                 }
 
                 @Override
-                public boolean isWriterDocument() {
-                    return !mIsCalcDocument && !mIsImpressDocument;
+                public void executeGraphicClipboardCommand(String command) {
+                    if (mWebView == null || !documentLoaded) return;
+                    final long generation = documentLifecycleGeneration;
+                    mWebView.evaluateJavascript("window.AndroidSelectionMenu?.hasSelectedGraphic()", result -> {
+                        if (generation != documentLifecycleGeneration || exitingToHome || !documentLoaded) return;
+                        if ("true".equals(result)) {
+                            LOActivity.this.executeUnoCommand(command);
+                        } else {
+                            Toast.makeText(LOActivity.this, "请重新选择图片或对象", Toast.LENGTH_SHORT).show();
+                        }
+                    });
                 }
 
                 @Override
@@ -5792,7 +5830,7 @@ public class LOActivity extends AppCompatActivity {
                 }
 
                 @Override
-                public void openWriterImageEdit() {
+                public void openSelectedImageEditor() {
                     if (mWebView == null || !documentLoaded) return;
                     mWebView.evaluateJavascript(
                             "window.dispatchEvent(new CustomEvent('fabric:image:edit')); true;",
@@ -10356,6 +10394,8 @@ public class LOActivity extends AppCompatActivity {
             finishWithProgress();
             return;
         }
+        if (closeAfterSaveRequested) return;
+        homeClosePending = true;
         closeAfterSaveRequested = true;
         runOnUiThread(() -> mProgressDialog.indeterminate(R.string.exiting));
         postMobileMessageNative("save dontTerminateEdit=1 dontSaveIfUnmodified=0");
@@ -12271,6 +12311,7 @@ public class LOActivity extends AppCompatActivity {
     }
 
     private void switchToViewingMode() {
+        hideKeyboard();
         ensureSelectionMenuController().hide();
         if (calcHyperlinkCellPopupController != null) {
             calcHyperlinkCellPopupController.hide();
@@ -12291,10 +12332,24 @@ public class LOActivity extends AppCompatActivity {
         mobilePreviewSwitchAttempt = 1;
         getMainHandler().removeCallbacks(mobilePreviewAckTimeoutRunnable);
         callFakeWebsocketOnMessage("mobile: readonlymode");
+        // Calc can refocus its input while committing the current cell.
+        if (mWebView != null) {
+            mWebView.postDelayed(() -> {
+                if (!mIsEditModeActive && !isFinishing() && !exitingToHome && mWebView != null
+                        && (getCurrentFocus() == mWebView || getCurrentFocus() == null)) {
+                    hideKeyboardForBottomSheet();
+                }
+            }, 200L);
+        }
+        previewSavePending = true;
+        final long generation = documentLifecycleGeneration;
         // 点「完成」切查看模式：先 readonlymode 提交编辑器内容到 core，再强制保存
         // （覆盖「输入后直接收回键盘未按回车 → documentModified 未更新」的场景，退出不再丢内容）
         getMainHandler().postDelayed(() -> {
-            if (isFinishing() || exitingToHome) {
+            if (generation != documentLifecycleGeneration) return;
+            previewSavePending = false;
+            if (isFinishing() || exitingToHome || homeClosePending || !documentLoaded
+                    || mIsEditModeActive) {
                 return;
             }
             postMobileMessageNative("save dontTerminateEdit=1 dontSaveIfUnmodified=0");
@@ -16628,12 +16683,13 @@ public class LOActivity extends AppCompatActivity {
                 return "";
             }
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-            byte[] chunk = new byte[8192];
-            int read;
-            while ((read = is.read(chunk)) != -1) {
-                buffer.write(chunk, 0, read);
+            try (android.util.Base64OutputStream encoded = new android.util.Base64OutputStream(
+                    buffer, android.util.Base64.NO_WRAP)) {
+                byte[] chunk = new byte[65536];
+                int read;
+                while ((read = is.read(chunk)) != -1) encoded.write(chunk, 0, read);
             }
-            return android.util.Base64.encodeToString(buffer.toByteArray(), android.util.Base64.NO_WRAP);
+            return buffer.toString("US-ASCII");
         } catch (IOException e) {
             Log.e(TAG, "readImageUriAsBase64 failed uri=" + uri, e);
             return "";
@@ -20383,10 +20439,63 @@ public class LOActivity extends AppCompatActivity {
         }
     }
 
+    // Width, height, slide count, session id, then opaque ARGB pixels.
+    native int[] renderPrintSlide(int part, int expectedSession);
+
+    boolean exportDocumentToPdfForPrint(File targetFile, android.os.CancellationSignal cancel) {
+        if (targetFile == null || isFinishing() || exitingToHome || !documentLoaded) {
+            Log.w(TAG, "print_export_skip finishing=" + isFinishing()
+                    + " exiting=" + exitingToHome + " loaded=" + documentLoaded);
+            return false;
+        }
+        synchronized (aiDocumentExportLock) {
+            if (isFinishing() || exitingToHome || !documentLoaded) {
+                return false;
+            }
+            if (targetFile.exists() && !targetFile.delete()) {
+                Log.w(TAG, "print_export_delete_old_failed path=" + targetFile.getAbsolutePath());
+            }
+            Log.i(TAG, "print_export_start impress=" + mIsImpressDocument
+                    + " calc=" + mIsCalcDocument + " path=" + targetFile.getAbsolutePath());
+            if (cancel.isCanceled()) return false;
+            if (mIsImpressDocument) {
+                if (!PrintAdapter.writeSlides(this, targetFile, cancel)) return false;
+            } else {
+                saveAs(targetFile.toURI().toString(), "pdf", null);
+            }
+            boolean ok = targetFile.isFile() && targetFile.length() > 0;
+            Log.i(TAG, "print_export_done ok=" + ok + " bytes=" + (ok ? targetFile.length() : 0));
+            return ok;
+        }
+    }
+
     private void initiatePrint() {
+        if (isFinishing() || exitingToHome || !documentLoaded) {
+            Toast.makeText(this, "文档尚未加载完成，请稍后重试", Toast.LENGTH_SHORT).show();
+            return;
+        }
         PrintManager printManager = (PrintManager) getSystemService(PRINT_SERVICE);
-        PrintDocumentAdapter printAdapter = new PrintAdapter(LOActivity.this);
-        printManager.print("Document", printAdapter, new PrintAttributes.Builder().build());
+        if (printManager == null || !getPackageManager().hasSystemFeature(PackageManager.FEATURE_PRINTING)) {
+            Toast.makeText(this, "当前设备不支持打印服务", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String jobName = getFileName(false);
+        if (jobName == null || jobName.trim().isEmpty()) {
+            jobName = "Document";
+        }
+        PrintDocumentAdapter printAdapter = new PrintAdapter(LOActivity.this, jobName);
+        PrintAttributes.Builder attributes = new PrintAttributes.Builder();
+        if (mIsImpressDocument) {
+            attributes.setMediaSize(PrintAttributes.MediaSize.ISO_A4.asLandscape());
+        }
+        try {
+            if (printManager.print(jobName, printAdapter, attributes.build()) != null) {
+                return;
+            }
+        } catch (RuntimeException e) {
+            Log.e(TAG, "print_start_failed", e);
+        }
+        Toast.makeText(this, "无法启动打印服务，请检查系统打印设置", Toast.LENGTH_SHORT).show();
     }
 
     /** Send message back to the shell (for example for the cloud save). */
@@ -20442,6 +20551,7 @@ public class LOActivity extends AppCompatActivity {
             getMainHandler().removeCallbacks(clipboardPopulateRetryRunnable);
         }
         clipboardPopulateRetryRunnable = () -> {
+            if (!documentLoaded || isFinishing() || exitingToHome || isDestroyed()) return;
             if (populateClipboard()) {
                 return;
             }
@@ -20571,7 +20681,13 @@ public class LOActivity extends AppCompatActivity {
             clipboardSelectionTextSnapshot = "";
             clipboardSelectionHtmlSnapshot = "";
             clipboardSelectionSnapshotGeneration = -1;
-            clipboardManager.setPrimaryClip(clipData);
+            try {
+                clipboardManager.setPrimaryClip(clipData);
+            } catch (RuntimeException failure) {
+                Log.w(TAG, "System clipboard rejected rich content", failure);
+                Toast.makeText(this, "系统剪贴板不可用，请在文档内粘贴", Toast.LENGTH_SHORT).show();
+                return true;
+            }
             Log.i(TAG, "populate_clipboard_rich items=" + clipData.getItemCount()
                     + " image=" + (imageUri != null) + " chars=" + (text == null ? 0 : text.length()));
             return true;

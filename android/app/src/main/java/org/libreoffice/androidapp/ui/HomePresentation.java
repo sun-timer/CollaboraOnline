@@ -92,7 +92,9 @@ final class HomePresentation extends PresentationController {
                                 return AiRequestManager.sanitizeAiTextPayload(key, raw, stage);
                             }
                             @Override public void onStreamingState(String key) {}
-                            @Override public void onStreamDelta(String key, String delta) {}
+                            @Override public void onStreamDelta(String key, String delta) {
+                                if (outline) previewOutlineDelta(key, delta);
+                            }
                             @Override public void onDone(String key, String text) {
                                 deliver(session, () -> {
                                     if (outline) onImpressOutlineDone(key, text);

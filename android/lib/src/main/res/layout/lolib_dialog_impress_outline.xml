@@ -42,19 +42,17 @@
                     <TextView android:textSize="18sp" android:textStyle="bold" android:textColor="#ffffff" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/impress_ppt_start_generate" android:layout_marginStart="8dp"/>
             </LinearLayout>
         </LinearLayout>
-        <LinearLayout android:orientation="vertical" android:id="@+id/impress_outline_generating_group" android:paddingTop="12dp" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content">
-                <FrameLayout android:background="@drawable/lolib_bg_calc_formula_input" android:layout_width="match_parent" android:layout_height="43dp">
-                        <TextView android:textSize="16sp" android:textColor="#999999" android:ellipsize="end" android:gravity="end|center_vertical" android:id="@+id/impress_outline_generating_query" android:layout_width="match_parent" android:layout_height="match_parent" android:maxLines="1" android:paddingStart="10dp" android:paddingEnd="10dp"/>
-                </FrameLayout>
-                <LinearLayout android:gravity="start" android:orientation="vertical" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp">
-                        <TextView android:textSize="14sp" android:id="@+id/impress_outline_generating_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/impress_ppt_generating_outline_status"/>
-                        <ProgressBar android:id="@+id/impress_outline_generating_spinner" android:layout_width="16dp" android:layout_height="16dp" android:layout_marginTop="8dp" android:indeterminate="true" android:indeterminateTint="#333333"/>
+        <LinearLayout android:id="@+id/impress_outline_generating_group" android:orientation="vertical" android:gravity="center_horizontal" android:visibility="gone" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                <LinearLayout android:id="@+id/impress_outline_preview" android:orientation="vertical" android:gravity="center" android:layout_width="166dp" android:layout_height="0dp" android:layout_weight="1">
+                        <TextView android:id="@+id/impress_outline_generating_previous" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginVertical="8dp" android:gravity="center" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:textSize="14sp" android:textColor="#cccccc"/>
+                        <TextView android:id="@+id/impress_outline_generating_query" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginVertical="8dp" android:gravity="center" android:includeFontPadding="false" android:maxLines="2" android:ellipsize="end" android:textSize="14sp" android:textColor="#999999"/>
+                        <TextView android:id="@+id/impress_outline_generating_latest" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginVertical="8dp" android:gravity="center" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:textSize="14sp" android:textColor="#6a6a6a"/>
                 </LinearLayout>
-                <LinearLayout android:gravity="center" android:orientation="horizontal" android:id="@+id/impress_outline_stop_group" android:background="@drawable/lolib_bg_calc_formula_stop_pill" android:focusable="true" android:clickable="true" android:layout_width="match_parent" android:layout_height="35dp" android:layout_marginTop="16dp">
-                        <FrameLayout android:background="@drawable/lolib_bg_calc_formula_stop_icon" android:layout_width="20dp" android:layout_height="20dp">
-                                <ImageView android:layout_gravity="center" android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/lolib_ic_continue_stop" android:contentDescription="@string/impress_ppt_stop_generate"/>
-                        </FrameLayout>
-                        <TextView android:textSize="16sp" android:textColor="#fe3a3a" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/impress_ppt_stop_generate" android:layout_marginStart="8dp"/>
+                <ImageView android:id="@+id/impress_outline_generating_spinner" android:layout_width="32dp" android:layout_height="32dp" android:src="@drawable/lolib_ppt_spinner" android:importantForAccessibility="no"/>
+                <TextView android:id="@+id/impress_outline_generating_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:layout_marginTop="14dp" android:fontFamily="sans-serif-medium" android:textSize="18sp" android:text="@string/impress_ppt_generating_outline_status"/>
+                <LinearLayout android:id="@+id/impress_outline_stop_group" android:gravity="center" android:orientation="horizontal" android:focusable="true" android:clickable="true" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="34dp">
+                        <ImageView android:layout_width="36dp" android:layout_height="36dp" android:src="@drawable/lolib_ppt_stop" android:importantForAccessibility="no"/>
+                        <TextView android:textSize="16sp" android:textColor="#1f1f1f" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/impress_ppt_stop_generate" android:layout_marginStart="12dp"/>
                 </LinearLayout>
         </LinearLayout>
         <LinearLayout android:orientation="vertical" android:id="@+id/impress_outline_completed_group" android:visibility="gone" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">

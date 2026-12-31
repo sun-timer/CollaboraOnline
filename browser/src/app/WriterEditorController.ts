@@ -557,7 +557,8 @@ class WriterEditorController {
 		const info = GraphicSelection.extraInfo;
 		if (docType === 'text') return !!info?.isWriterGraphic;
 		// Calc and Impress expose SdrObjKind::Graphic, not the Writer fly-frame flag.
-		return !!window.ThisIsTheiOSApp && (docType === 'presentation' || docType === 'spreadsheet') &&
+		return !!(window.ThisIsTheiOSApp || window.ThisIsTheAndroidApp) &&
+			(docType === 'presentation' || docType === 'spreadsheet') &&
 			Number(info?.type) === 22;
 	}
 
@@ -577,10 +578,16 @@ class WriterEditorController {
 			app.map._docLayer._viewId !== expectedViewId || app.map.options.doc !== expectedDocument) {
 			return { dispatched: 'none', reason: 'image_selection_changed' };
 		}
+		// Android JsonToPropertyValues and LOK Calc/Impress TransformDialog both
+		// read signed 32-bit twips. iOS Writer still uses unsigned long.
+		const signedDimension = !!window.ThisIsTheAndroidApp ||
+			(!!window.ThisIsTheiOSApp && app.map.getDocType() !== 'text');
+		const dimensionType = signedDimension ? 'long' : 'unsigned long';
+		const maxDimension = signedDimension ? 0x7fffffff : 0xffffffff;
 		if (action === 'size' && (selection.isResizable === false || typeof widthTwips !== 'number' ||
 			typeof heightTwips !== 'number' || !Number.isInteger(widthTwips) ||
 			!Number.isInteger(heightTwips) || widthTwips <= 0 || heightTwips <= 0 ||
-			widthTwips > 0xffffffff || heightTwips > 0xffffffff)) {
+			widthTwips > maxDimension || heightTwips > maxDimension)) {
 			return { dispatched: 'none', reason: 'invalid_image_size' };
 		}
 		if ((action === 'rotateLeft' || action === 'rotateRight') && selection.isRotatable === false) {
@@ -591,10 +598,6 @@ class WriterEditorController {
 		}
 		let command = '.uno:Crop';
 		if (action === 'size') {
-			// LOK reads Calc/Impress transform dimensions as sal_Int32 before
-			// converting twips to hundredths of a millimetre.
-			const drawing = window.ThisIsTheiOSApp && app.map.getDocType() !== 'text';
-			const dimensionType = drawing ? 'long' : 'unsigned long';
 			command = '.uno:TransformDialog ' + JSON.stringify({
 				TransformWidth: { type: dimensionType, value: widthTwips },
 				TransformHeight: { type: dimensionType, value: heightTwips },

@@ -116,7 +116,7 @@
     <dimen name="ai_model_config_slider_label_size">13sp</dimen>
     <dimen name="ai_model_config_slider_track_height">8dp</dimen>
     <dimen name="ai_model_config_slider_label_bar_gap">8dp</dimen>
-    <dimen name="ai_model_config_footer_button_height">35dp</dimen>
+    <dimen name="ai_model_config_footer_button_height">36dp</dimen>
     <dimen name="ai_model_config_footer_button_text_size">16sp</dimen>
     <dimen name="ai_model_config_footer_padding_h">20dp</dimen>
     <dimen name="ai_model_config_footer_padding_v">24dp</dimen>

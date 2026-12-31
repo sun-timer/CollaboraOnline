@@ -277,6 +277,20 @@ class TileManager {
 			this.onWorkerEndTransaction.bind(this),
 		);
 		window.app.socket.addTaskErrorHandler(this.onWorkerError.bind(this));
+		if (window.ThisIsTheAndroidApp && app.map) {
+			let refresh = 0;
+			const map = app.map;
+			map.on('zoomend', () => {
+				if (map.getDocType() !== 'spreadsheet') return;
+				window.clearTimeout(refresh);
+				refresh = window.setTimeout(() => {
+					if (app.map !== map || !map._docLayer || !app.sectionContainer) return;
+					map._docLayer._resetClientVisArea?.();
+					TileManager.update();
+					app.sectionContainer.requestReDraw();
+				}, 150);
+			});
+		}
 	}
 
 	public static appendAfterFirstTileTask(task: AfterFirstTileTask): void {

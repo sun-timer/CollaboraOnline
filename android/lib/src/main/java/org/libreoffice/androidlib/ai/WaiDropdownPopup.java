@@ -196,7 +196,35 @@ public final class WaiDropdownPopup {
         contentWidth = Math.min(contentWidth, Math.max(1, rightEdge - leftEdge));
         int popupLeft = Math.max(leftEdge, Math.min(anchorLocation[0], rightEdge - contentWidth));
         int horizontalOffset = popupLeft - anchorLocation[0];
+        // Figma 326:25950 ends at y=864 and 326:26075 starts at y=874 (5dp gap).
+        // For upward-flipped PPT creation pills (Figma 498:31973 / 490:27123), keep a snug 6dp gap.
+        int gap = Math.round((anchor.getId() == R.id.wai_text_op_polish_style_card
+                ? 5f : (style == Style.CHECK_ORANGE ? 6f : 8f)) * density);
+
+        int screenHeight = activity.getResources().getDisplayMetrics().heightPixels;
+        int safeTop = padPx;
+        int safeBottom = screenHeight - padPx;
+        androidx.core.view.WindowInsetsCompat rootInsets =
+                androidx.core.view.ViewCompat.getRootWindowInsets(host);
+        if (rootInsets != null) {
+            androidx.core.graphics.Insets sys = rootInsets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                            | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            androidx.core.graphics.Insets ime = rootInsets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.ime());
+            safeTop = Math.max(padPx, sys.top + padPx);
+            safeBottom = Math.max(safeTop + rowH,
+                    screenHeight - Math.max(sys.bottom, ime.bottom) - padPx);
+        }
+
+        int anchorTop = anchorLocation[1];
+        int anchorBottom = anchorLocation[1] + anchor.getHeight();
+        int spaceBelow = safeBottom - anchorBottom - gap;
+        int spaceAbove = anchorTop - safeTop - gap;
         int contentHeight = Math.min(listHeight, maxListH);
+        boolean openAbove = spaceBelow < contentHeight && spaceAbove > spaceBelow;
+        int maxAllowedH = Math.max(rowH + padPx * 2, openAbove ? spaceAbove : spaceBelow);
+        contentHeight = Math.min(contentHeight, maxAllowedH);
         scroller.getLayoutParams().height = Math.max(1, contentHeight - padPx * 2);
 
         org.libreoffice.androidlib.RoundedPopupShadow shadow =
@@ -211,6 +239,7 @@ public final class WaiDropdownPopup {
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         popup.setOutsideTouchable(true);
         popup.setFocusable(true);
+        popup.setClippingEnabled(false);
         popup.setElevation(0);
         popup.setOnDismissListener(() -> {
             activePopup = null;
@@ -220,18 +249,35 @@ public final class WaiDropdownPopup {
         });
         activePopup = popup;
 
+        final int finalContentHeight = contentHeight;
+        final boolean finalOpenAbove = openAbove;
+        final int finalSafeTop = safeTop;
+        final int finalSafeBottom = safeBottom;
         Runnable showPopup = () -> {
             if (anchor.getWindowToken() == null) {
                 return;
             }
-            // Figma 326:25950 ends at y=864 and 326:26075 starts at y=874.
-            // The 750px canvas uses 2px per dp, so the polish list gap is 5dp.
-            int gap = Math.round((anchor.getId() == R.id.wai_text_op_polish_style_card
-                    ? 5f : 8f) * density);
-            popup.showAsDropDown(anchor, horizontalOffset - gutter, gap - gutter);
+            int[] curAnchor = new int[2];
+            anchor.getLocationOnScreen(curAnchor);
+            int cardTopOnScreen;
+            if (finalOpenAbove) {
+                cardTopOnScreen = Math.max(finalSafeTop,
+                        curAnchor[1] - gap - finalContentHeight);
+            } else {
+                cardTopOnScreen = Math.min(finalSafeBottom - finalContentHeight,
+                        curAnchor[1] + anchor.getHeight() + gap);
+            }
+            View decor = anchor.getRootView();
+            int[] decorLocation = new int[2];
+            decor.getLocationOnScreen(decorLocation);
+            int popupX = (popupLeft - gutter) - decorLocation[0];
+            int popupY = (cardTopOnScreen - gutter) - decorLocation[1];
+            popup.showAtLocation(decor, Gravity.NO_GRAVITY, popupX, popupY);
             android.util.Log.d("WaiDropdownPopup", "dropdown_position anchor=" + anchor.getId()
-                    + " bottom=" + (anchorLocation[1] + anchor.getHeight())
-                    + " gap=" + gap + " height=" + contentHeight);
+                    + " openAbove=" + finalOpenAbove
+                    + " anchorTop=" + curAnchor[1]
+                    + " cardTop=" + cardTopOnScreen
+                    + " gap=" + gap + " height=" + finalContentHeight);
         };
         if (anchor.getWidth() > 0) {
             showPopup.run();
